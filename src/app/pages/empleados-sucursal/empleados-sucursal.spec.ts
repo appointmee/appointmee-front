@@ -58,6 +58,12 @@ const PUNTUACIONES = [
   },
 ];
 
+/** Configuración por defecto: Ana trabaja lunes y miércoles; Bruno, ningún día. */
+const DIAS_CONFIG = [
+  { empleadoId: 10, diasLaborables: ['MONDAY', 'WEDNESDAY'] },
+  { empleadoId: 11, diasLaborables: [] },
+];
+
 /**
  * Estilos que Angular registra en el documento al renderizar el componente.
  * Se usan para verificar reglas de CSS que jsdom no aplica (alto máximo del
@@ -120,21 +126,33 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
   async function abrir(
     url = RUTA_BASE,
     fotoPerfil: string | null = null,
+    diasApertura: readonly string[] | null = null,
   ): Promise<HTMLElement> {
     await router.navigateByUrl(url);
     fixture.detectChanges();
     await fixture.whenStable();
     const foto = backend.match((request) => request.url.endsWith('/sucursales/7'));
     for (const request of foto) {
-      request.flush({ fotoPerfil });
+      request.flush({ fotoPerfil, diasApertura });
     }
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
+  function responderDiasLaborables(
+    dias: readonly Record<string, unknown>[] = DIAS_CONFIG,
+  ): void {
+    backend
+      .expectOne((request) =>
+        request.url.endsWith('/sucursales/7/empleados/dias-laborables'),
+      )
+      .flush(dias);
+  }
+
   function responderListado(
     usuarios: readonly Record<string, unknown>[] = USUARIOS,
     puntuaciones: readonly Record<string, unknown>[] = PUNTUACIONES,
+    dias: readonly Record<string, unknown>[] = DIAS_CONFIG,
   ): void {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/empleados'))
@@ -142,6 +160,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush(puntuaciones);
+    responderDiasLaborables(dias);
   }
 
   it('muestra el estado de carga con cinco filas skeleton mientras cargan los empleados', async () => {
@@ -245,6 +264,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush([], { status: 500, statusText: 'Error' });
+    responderDiasLaborables();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -270,6 +290,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush([]);
+    responderDiasLaborables();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -282,13 +303,14 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     reintentar?.click();
     fixture.detectChanges();
 
-    // El reintento vuelve a pedir los dos endpoints.
+    // El reintento vuelve a pedir los endpoints de la pantalla.
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/empleados'))
       .flush(USUARIOS);
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush(PUNTUACIONES);
+    responderDiasLaborables();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -397,6 +419,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush(PUNTUACIONES);
+    responderDiasLaborables([...DIAS_CONFIG, { empleadoId: 99, diasLaborables: [] }]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -413,10 +436,12 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     expect(scroll?.querySelectorAll('a').length).toBe(0);
     expect(scroll?.querySelectorAll('.empleado__enlace').length).toBe(0);
 
-    // La única acción de la fila es la eliminación: no hay acciones para
-    // seleccionar al empleado ni para abrir su detalle.
+    // Las únicas acciones de la fila son eliminar y alternar días laborables:
+    // no hay enlaces ni acciones para abrir el detalle del empleado.
     expect(scroll?.querySelectorAll('button.empleado__eliminar').length).toBe(2);
-    expect(scroll?.querySelectorAll('button:not(.empleado__eliminar)').length).toBe(0);
+    expect(scroll?.querySelectorAll('button:not(.empleado__eliminar, .empleado__dia)').length).toBe(
+      0,
+    );
   });
 
   it('no agrega una descripción redundante de la puntuación promedio', async () => {
@@ -631,6 +656,259 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
 
       // La pantalla no navega a la vista de error: el error se resuelve inline.
       expect(router.url).toBe(RUTA_BASE);
+    });
+  });
+
+  describe('SCRUM-374 · Días laborables de los empleados', () => {
+    const TODOS_LOS_DIAS = [
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY',
+    ];
+
+    function textoBoton(boton: HTMLButtonElement): string {
+      return (boton.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    function diasDe(host: HTMLElement, indiceFila = 0): HTMLButtonElement[] {
+      const fila = filas(host)[indiceFila];
+      return Array.from(fila?.querySelectorAll<HTMLButtonElement>('button.empleado__dia') ?? []);
+    }
+
+    function botonDia(
+      host: HTMLElement,
+      indiceFila: number,
+      abreviatura: string,
+    ): HTMLButtonElement | undefined {
+      return diasDe(host, indiceFila).find((boton) => textoBoton(boton) === abreviatura);
+    }
+
+    function botonGuardar(host: HTMLElement): HTMLButtonElement | null {
+      return (
+        Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((boton) => {
+          const texto = textoBoton(boton);
+          return texto.includes('Guardar') || texto.includes('Guardando');
+        }) ?? null
+      );
+    }
+
+    function urlGuardado(request: { url: string }): boolean {
+      return request.url.endsWith('/sucursales/7/empleados/dias-laborables');
+    }
+
+    it('muestra solo los días de apertura de la sucursal en orden LU MA MI JU VI SA DO', async () => {
+      const host = await abrir(RUTA_BASE, null, ['SUNDAY', 'FRIDAY', 'MONDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(diasDe(host, 0).map(textoBoton)).toEqual(['LU', 'VI', 'DO']);
+      expect(diasDe(host, 1).map(textoBoton)).toEqual(['LU', 'VI', 'DO']);
+      expect(texto(host)).not.toContain('MA');
+    });
+
+    it('marca en amarillo los días que trabaja y en apagado los demás', async () => {
+      const host = await abrir(RUTA_BASE, null, TODOS_LOS_DIAS);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(botonDia(host, 0, 'LU')?.getAttribute('aria-pressed')).toBe('true');
+      expect(botonDia(host, 0, 'LU')?.classList.contains('empleado__dia--activo')).toBe(true);
+      expect(botonDia(host, 0, 'MA')?.getAttribute('aria-pressed')).toBe('false');
+      expect(botonDia(host, 0, 'MA')?.classList.contains('empleado__dia--activo')).toBe(false);
+      expect(botonDia(host, 0, 'MI')?.getAttribute('aria-pressed')).toBe('true');
+      expect(botonDia(host, 1, 'LU')?.getAttribute('aria-pressed')).toBe('false');
+
+      const css = estilosRegistrados();
+      expect(css).toMatch(/\.empleado__dia--activo[^{]*\{[^}]*background:\s*var\(--accent\)/);
+      expect(css).toMatch(/\.empleado__dia[^{]*\{[^}]*color:\s*var\(--muted\)/);
+    });
+
+    it('ubica los días en la misma fila compacta, a la izquierda de Eliminar', async () => {
+      const host = await abrir(RUTA_BASE, null, ['MONDAY', 'FRIDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const fila = filas(host)[0];
+      const grupo = fila.querySelector<HTMLElement>('.empleado__dias');
+      const eliminar = fila.querySelector<HTMLButtonElement>('button.empleado__eliminar');
+      expect(grupo?.parentElement?.classList.contains('empleado__acciones')).toBe(true);
+      expect(eliminar?.parentElement).toBe(grupo?.parentElement);
+      expect(grupo?.nextElementSibling).toBe(eliminar);
+      expect(grupo?.getAttribute('aria-label')).toBe('Días laborables de Ana Gómez');
+
+      const css = estilosRegistrados();
+      expect(css).toMatch(/\.empleado__acciones[^{]*\{[^}]*display:\s*flex/);
+      expect(css).toMatch(/\.empleado__dia[^{]*\{[^}]*min-width:\s*26px/);
+    });
+
+    it('alterna un día sin guardar automáticamente y habilita el Guardar global', async () => {
+      const host = await abrir(RUTA_BASE, null, ['MONDAY', 'WEDNESDAY', 'FRIDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(botonGuardar(host)).toBeNull();
+      expect(botonDia(host, 0, 'VI')?.getAttribute('aria-pressed')).toBe('false');
+
+      botonDia(host, 0, 'VI')?.click();
+      fixture.detectChanges();
+
+      expect(botonDia(host, 0, 'VI')?.getAttribute('aria-pressed')).toBe('true');
+      backend.expectNone((request) => request.method === 'PUT');
+      expect(botonGuardar(host)).toBeTruthy();
+      expect(botonGuardar(host)?.disabled).toBe(false);
+      expect(texto(host)).toContain('Cambios sin guardar');
+    });
+
+    it('guarda en una sola petición los cambios pendientes de varios empleados', async () => {
+      const host = await abrir(RUTA_BASE, null, ['MONDAY', 'WEDNESDAY', 'FRIDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      botonDia(host, 0, 'VI')?.click();
+      botonDia(host, 1, 'LU')?.click();
+      fixture.detectChanges();
+
+      botonGuardar(host)?.click();
+      fixture.detectChanges();
+
+      const peticion = backend.expectOne(
+        (request) => request.method === 'PUT' && urlGuardado(request),
+      );
+      expect(peticion.request.body).toEqual({
+        cambios: [
+          { empleadoId: 10, diasLaborables: ['MONDAY', 'WEDNESDAY', 'FRIDAY'] },
+          { empleadoId: 11, diasLaborables: ['MONDAY'] },
+        ],
+      });
+      peticion.flush('Se actualizaron los dias laborables');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(botonGuardar(host)).toBeNull();
+      expect(texto(host)).toContain('Los días laborables se guardaron correctamente.');
+      expect(botonDia(host, 0, 'VI')?.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('bloquea un segundo envío mientras el guardado está en curso', async () => {
+      const host = await abrir(RUTA_BASE, null, ['MONDAY', 'FRIDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      botonDia(host, 0, 'VI')?.click();
+      fixture.detectChanges();
+      botonGuardar(host)?.click();
+      fixture.detectChanges();
+
+      const guardar = botonGuardar(host);
+      expect(guardar?.disabled).toBe(true);
+      expect(guardar?.getAttribute('aria-busy')).toBe('true');
+      guardar?.click();
+      fixture.detectChanges();
+
+      const peticiones = backend.match(
+        (request) => request.method === 'PUT' && urlGuardado(request),
+      );
+      expect(peticiones.length).toBe(1);
+      peticiones[0].flush('Se actualizaron los dias laborables');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(botonGuardar(host)).toBeNull();
+    });
+
+    it('conserva los cambios pendientes cuando falla el guardado y permite reintentar', async () => {
+      const host = await abrir(RUTA_BASE, null, ['MONDAY', 'FRIDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      botonDia(host, 0, 'VI')?.click();
+      fixture.detectChanges();
+      botonGuardar(host)?.click();
+      fixture.detectChanges();
+
+      backend
+        .expectOne((request) => request.method === 'PUT' && urlGuardado(request))
+        .flush('Error', { status: 500, statusText: 'Error' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(botonDia(host, 0, 'VI')?.getAttribute('aria-pressed')).toBe('true');
+      expect(botonGuardar(host)?.disabled).toBe(false);
+      expect(texto(host)).toContain('No pudimos guardar los días laborables');
+
+      botonGuardar(host)?.click();
+      fixture.detectChanges();
+      const reintento = backend.expectOne(
+        (request) => request.method === 'PUT' && urlGuardado(request),
+      );
+      expect(reintento.request.body).toEqual({
+        cambios: [{ empleadoId: 10, diasLaborables: ['MONDAY', 'WEDNESDAY', 'FRIDAY'] }],
+      });
+      reintento.flush('Se actualizaron los dias laborables');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(botonGuardar(host)).toBeNull();
+      expect(texto(host)).toContain('Los días laborables se guardaron correctamente.');
+    });
+
+    it('no modifica los datos del empleado ni la acción de Eliminar', async () => {
+      const host = await abrir(RUTA_BASE, null, ['MONDAY', 'FRIDAY']);
+      responderListado();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const eliminar = filas(host)[0].querySelector<HTMLButtonElement>('button.empleado__eliminar');
+      expect(eliminar?.getAttribute('aria-label')).toBe(
+        'Eliminar a Ana Gómez de la sucursal',
+      );
+
+      botonDia(host, 0, 'VI')?.click();
+      fixture.detectChanges();
+
+      expect(texto(host)).toContain('Ana');
+      expect(texto(host)).toContain('Gómez');
+      expect(texto(host)).toContain('ana@ejemplo.com');
+      expect(eliminar?.getAttribute('aria-label')).toBe(
+        'Eliminar a Ana Gómez de la sucursal',
+      );
+      backend.expectNone((request) => request.method === 'PUT');
+
+      eliminar?.click();
+      fixture.detectChanges();
+      expect(host.querySelector('ds-modal .ds-modal')).toBeTruthy();
+      backend.expectNone((request) => request.method === 'PUT');
+    });
+
+    it('mantiene el listado visible con un error inline si falla la carga de días', async () => {
+      const host = await abrir(RUTA_BASE, null, TODOS_LOS_DIAS);
+      backend
+        .expectOne((request) => request.url.endsWith('/sucursales/7/empleados'))
+        .flush(USUARIOS);
+      backend
+        .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+        .flush(PUNTUACIONES);
+      backend
+        .expectOne((request) => urlGuardado(request))
+        .flush([], { status: 500, statusText: 'Error' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(filas(host).length).toBe(2);
+      expect(diasDe(host, 0).length).toBe(0);
+      expect(botonGuardar(host)).toBeNull();
+      expect(texto(host)).toContain('No pudimos cargar los días laborables');
     });
   });
 });

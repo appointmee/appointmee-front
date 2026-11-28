@@ -55,6 +55,25 @@
             {{ totalEmpleados() }} {{ totalEmpleados() === 1 ? 'Profesional' : 'Profesionales' }}
           </span>
         }
+
+        @if (!cargando() && !error() && hayCambiosDias()) {
+          <div class="panel__guardar">
+            <span class="panel__pendiente" role="status" aria-live="polite">
+              Cambios sin guardar
+            </span>
+            <button
+              dsButton
+              class="panel__guardar-dias"
+              type="button"
+              [disabled]="!puedeGuardarDias()"
+              [loading]="guardandoDias()"
+              [attr.aria-busy]="guardandoDias()"
+              (clicked)="guardarDiasLaborables()"
+            >
+              {{ guardandoDias() ? 'Guardando…' : 'Guardar' }}
+            </button>
+          </div>
+        }
       </header>
 
       @if (exitoEliminacion()) {
@@ -66,6 +85,18 @@
       @if (errorEliminacion()) {
         <div class="aviso aviso--error" role="alert">
           <p class="aviso__error">{{ errorEliminacion() }}</p>
+        </div>
+      }
+
+      @if (exitoDias()) {
+        <div class="aviso aviso--exito" role="status" aria-live="polite">
+          <p>{{ exitoDias() }}</p>
+        </div>
+      }
+
+      @if (errorDias()) {
+        <div class="aviso aviso--error" role="alert">
+          <p class="aviso__error">{{ errorDias() }}</p>
         </div>
       }
 
@@ -165,19 +196,46 @@
                       <span class="empleado__sin-puntuacion">Sin puntuaciones</span>
                     }
 
-                    <button
-                      dsButton
-                      size="sm"
-                      class="empleado__eliminar"
-                      type="button"
-                      [disabled]="eliminando()"
-                      [attr.aria-label]="
-                        'Eliminar a ' + nombreCompleto(empleado) + ' de la sucursal'
-                      "
-                      (clicked)="solicitarEliminacion(empleado)"
-                    >
-                      Eliminar
-                    </button>
+                    <div class="empleado__acciones">
+                      @if (diasCargados() && diasVisibles().length > 0) {
+                        <div
+                          class="empleado__dias"
+                          role="group"
+                          [attr.aria-label]="'Días laborables de ' + nombreCompleto(empleado)"
+                        >
+                          @for (dia of diasVisibles(); track dia) {
+                            <button
+                              type="button"
+                              class="empleado__dia"
+                              [class.empleado__dia--activo]="diaActivo(empleado.id, dia)"
+                              [attr.aria-pressed]="diaActivo(empleado.id, dia)"
+                              [attr.aria-label]="
+                                etiquetaDia(dia) + ' para ' + nombreCompleto(empleado)
+                              "
+                              [title]="etiquetaDia(dia)"
+                              [disabled]="guardandoDias()"
+                              (click)="alternarDia(empleado.id, dia)"
+                            >
+                              {{ abreviaturaDia(dia) }}
+                            </button>
+                          }
+                        </div>
+                      }
+
+                      <button
+                        dsButton
+                        size="sm"
+                        class="empleado__eliminar"
+                        type="button"
+                        [disabled]="eliminando()"
+                        [attr.aria-label]="
+                          'Eliminar a ' + nombreCompleto(empleado) + ' de la sucursal'
+                        "
+                        (clicked)="solicitarEliminacion(empleado)"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
                   </div>
                 </div>
               </li>
