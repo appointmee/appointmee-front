@@ -15,7 +15,6 @@
   display: grid;
   gap: clamp(var(--space-6), 5vw, var(--space-8));
   min-width: 0;
-  max-width: 100%;
 }
 
 .descubrir__inner app-carrusel-sucursales {

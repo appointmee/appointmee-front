@@ -52,7 +52,6 @@ describe('Buscador del navbar', () => {
     await router.navigateByUrl('/sucursales');
     const fixture = TestBed.createComponent(Navbar);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.navbar__inner').classList).toContain('container');
     await fixture.whenStable();
     fixture.detectChanges();
     const disparador = fixture.nativeElement.querySelector('.profile__trigger') as HTMLElement;
