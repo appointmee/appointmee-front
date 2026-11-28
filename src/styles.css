@@ -59,6 +59,9 @@
   /* Sombras */
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.5);
+  /* Contenedor compartido: navbar, contenido y footer comparten el mismo eje. */
+  --container-max: 1240px;
+  --container-pad: 24px;
   /* Breakpoints (referencia) */
   --bp-sm: 640px;
   --bp-md: 768px;
@@ -144,6 +147,15 @@ textarea:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Contenedor único de página. El padding es real (no restado del ancho) para
+   que navbar, contenido y footer alineen los mismos bordes interiores. */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--container-pad);
 }
 
 /* Etiquetas introductorias compartidas entre las pantallas. */
@@ -250,7 +262,8 @@ main :is(table) {
     --nav-h: 64px;
   }
 
-  main [class$='__inner'] {
+  /* Los contenedores que ya usan .container conservan su padding lateral. */
+  main [class$='__inner']:not(.container) {
     width: 100% !important;
     max-width: 100%;
   }
@@ -309,7 +322,7 @@ main :is(table) {
     --space-8: 1.5rem;
   }
 
-  main [class$='__inner'] {
+  main [class$='__inner']:not(.container) {
     width: 100% !important;
   }
 }

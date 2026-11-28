@@ -69,6 +69,13 @@ describe('SucursalesDescubrimiento: pantalla principal de sucursales (SCRUM-364)
 
   afterEach(() => vi.useRealTimers());
 
+  it('usa el contenedor compartido para alinear hero y carruseles con navbar y footer', () => {
+    const fixture = TestBed.createComponent(SucursalesDescubrimiento);
+    fixture.detectChanges();
+    const inner = (fixture.nativeElement as HTMLElement).querySelector('.descubrir__inner');
+    expect(inner?.classList.contains('container')).toBe(true);
+  });
+
   it('ofrece buscador, pero no selector de categorías ni filtros', () => {
     const fixture = TestBed.createComponent(SucursalesDescubrimiento);
     fixture.detectChanges();

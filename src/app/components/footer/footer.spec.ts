@@ -33,6 +33,11 @@ describe('Footer', () => {
       (link) => link.getAttribute('href') ?? '',
     );
 
+  it('usa el contenedor compartido con navbar y contenido', () => {
+    const inner = (fixture.nativeElement as HTMLElement).querySelector('.site-footer__inner');
+    expect(inner?.classList.contains('container')).toBe(true);
+  });
+
   it('muestra marca, descripción, navegación y el año actual', () => {
     const element = fixture.nativeElement as HTMLElement;
 

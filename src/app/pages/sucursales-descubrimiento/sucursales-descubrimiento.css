@@ -10,13 +10,17 @@
   border-top: 1px solid var(--line);
 }
 
-/* Mismo eje y ancho que el listado completo, con padding lateral propio. */
+/* Mismo eje que navbar y footer: .container aporta max-width y padding real. */
 .descubrir__inner {
   display: grid;
   gap: clamp(var(--space-6), 5vw, var(--space-8));
-  width: min(100% - 48px, 1180px);
   min-width: 0;
-  margin: 0 auto;
+  max-width: 100%;
+}
+
+.descubrir__inner app-carrusel-sucursales {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .descubrir .section__header {
@@ -445,10 +449,6 @@
 @media (max-width: 640px) {
   .descubrir {
     padding: calc(var(--nav-h) + var(--space-8)) 0 64px;
-  }
-
-  .descubrir__inner {
-    width: calc(100% - 32px);
   }
 
   .branch-search input {
