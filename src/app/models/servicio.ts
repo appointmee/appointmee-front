@@ -3,6 +3,17 @@
  * MOdelos Servicio
  */
 
+export interface EmpleadoAsignacionServicioDTO {
+  readonly id: number;
+  readonly nombre: string;
+  readonly apellido: string;
+  readonly asignado: boolean;
+}
+
+export interface ServicioAsignacionesActualizarDTO {
+  readonly empleadosIds: readonly number[];
+}
+
 export interface ServicioDTO {
   readonly id: number;
   readonly nombre: string;

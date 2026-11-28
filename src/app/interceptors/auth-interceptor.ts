@@ -24,7 +24,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   const lecturaPublica = request.method === 'GET' && (
     /^\/sucursales\/(listar(?:\/filtrar)?|categorias|\d+(?:\/(elegir-empleado|resenias))?)$/.test(path)
-    || /^\/servicios\/(?:listar\/sucursal\/\d+|\d+)$/.test(path)
+    ||  /^\/servicios\/(?:listar\/sucursal\/\d+|\d+(?:\/empleados-habilitados)?)$/.test(path)
     || /^\/turnos\/disponibilidad\/empleado\/\d+\/servicio\/\d+$/.test(path)
   );
   if (lecturaPublica) return next(request);
