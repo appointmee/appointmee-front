@@ -523,6 +523,16 @@ export class EmpleadosSucursal {
     this.diasActuales.set(copiarDias(guardados));
   }
 
+
+  /** Extrae el mensaje de negocio que el backend devuelve como texto plano. */
+  private motivoDelBackend(error: HttpErrorResponse): string {
+    if (typeof error.error === 'string') return error.error.trim();
+    const cuerpo = error.error as { mensaje?: unknown; message?: unknown } | null;
+    if (typeof cuerpo?.mensaje === 'string') return cuerpo.mensaje.trim();
+    if (typeof cuerpo?.message === 'string') return cuerpo.message.trim();
+    return '';
+  }
+
   private mensajeErrorDias(error: HttpErrorResponse): string {
     if (error.status === 400) {
       return 'Los días elegidos no son válidos para esta sucursal. Revisá sus días de apertura.';
@@ -537,7 +547,13 @@ export class EmpleadosSucursal {
       return 'No encontramos la sucursal o sus empleados.';
     }
     if (error.status === 409) {
-      return 'Algunos empleados ya no pertenecen a la sucursal. Recargá el listado.';
+      // El backend explica la regla incumplida en texto plano: mostrarla tal
+      // cual permite al empleador saber qué días debe cambiar. Si no hay
+      // motivo, se mantiene el mensaje genérico para el resto de conflictos.
+      const motivo = this.motivoDelBackend(error);
+      return motivo.length > 0
+        ? motivo
+        : 'Algunos empleados ya no pertenecen a la sucursal. Recargá el listado.';
     }
     if (error.status === 0) {
       return 'No pudimos conectar con el servidor. Intentá de nuevo.';

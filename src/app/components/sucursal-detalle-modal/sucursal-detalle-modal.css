@@ -90,6 +90,16 @@
   gap: var(--space-5, 1.25rem);
 }
 
+.detalle__foto {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+}
+
+.detalle__boton-cierres {
+  width: 100%;
+}
+
 .detalle__media {
   border-radius: 14px;
   overflow: hidden;
@@ -394,7 +404,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .detalle__media {
+  .detalle__foto {
     max-width: 320px;
   }
 

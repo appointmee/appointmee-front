@@ -72,4 +72,12 @@ describe('DsButtonComponent', () => {
     expect(btn.classList.contains('ds-btn--primary')).toBe(true);
     expect(btn.classList.contains('ds-btn')).toBe(true);
   });
+
+  it('aplica la variante success para acciones confirmadas', async () => {
+    await TestBed.configureTestingModule({ imports: [DsButtonComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(DsButtonComponent);
+    fixture.componentInstance.variant = 'success';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains('ds-btn--success')).toBe(true);
+  });
 });

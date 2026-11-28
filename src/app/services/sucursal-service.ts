@@ -7,6 +7,7 @@ import {
   PaginaSucursalesDTO,
   RecomendacionesSucursalesDTO,
   SucursalCrearPayload,
+  SucursalCierresExcepcionalesDTO,
   SucursalDetalleDTO,
   SucursalMiniDTO,
   SucursalModificarPayload,
@@ -205,6 +206,31 @@ export class sucursalService {
       )
       .pipe(map(() => undefined));
   }
+
+
+  /** Consulta el conjunto completo de fechas cerradas de la sucursal. */
+  listarCierresExcepcionales(sucursalId: number): Observable<SucursalCierresExcepcionalesDTO> {
+    return this.http.get<SucursalCierresExcepcionalesDTO>(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/cierres-excepcionales`,
+      { context: contextoSilenciado(true) },
+    );
+  }
+
+  /**
+   * Reemplaza el conjunto completo de cierres. El backend devuelve el estado
+   * final, que se usa como nueva referencia sin volver a consultar el GET.
+   */
+  actualizarCierresExcepcionales(
+    sucursalId: number,
+    datos: SucursalCierresExcepcionalesDTO,
+  ): Observable<SucursalCierresExcepcionalesDTO> {
+    return this.http.put<SucursalCierresExcepcionalesDTO>(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/cierres-excepcionales`,
+      datos,
+      { context: contextoSilenciado(true) },
+    );
+  }
+
 
    /** Permite elegir si el error del detalle se maneja globalmente o en su propia pantalla. */
   obtenerPorId(
