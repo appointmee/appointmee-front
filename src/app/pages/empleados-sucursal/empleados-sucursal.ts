@@ -126,6 +126,8 @@ export class EmpleadosSucursal {
 
   /** Días en que abre la sucursal; el único conjunto que se permite configurar. */
   protected readonly diasApertura = signal<readonly string[]>([]);
+  /** Evita mostrar controles editables mientras no se cargó la configuración. */
+  protected readonly diasCargados = signal(false);
   /** Estado vigente en el backend y estado editado por el empleador. */
   protected readonly diasGuardados = signal<DiasPorEmpleado>(new Map());
   protected readonly diasActuales = signal<DiasPorEmpleado>(new Map());
@@ -150,7 +152,11 @@ export class EmpleadosSucursal {
   });
   protected readonly hayCambiosDias = computed(() => this.cambiosDias().length > 0);
   protected readonly puedeGuardarDias = computed(
-    () => !this.cargando() && !this.guardandoDias() && this.hayCambiosDias(),
+    () =>
+      !this.cargando() &&
+      this.diasCargados() &&
+      !this.guardandoDias() &&
+      this.hayCambiosDias(),
   );
 
   protected readonly placeholderAvatar = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -186,6 +192,7 @@ export class EmpleadosSucursal {
           this.errorPuntuaciones.set(null);
           this.errorDias.set(null);
           this.exitoDias.set(null);
+          this.diasCargados.set(false);
 
           return forkJoin({
             empleados: this.sucursalesApi.listarEmpleados(this.sucursalId).pipe(
@@ -227,9 +234,11 @@ export class EmpleadosSucursal {
 
         if (dias.ok) {
           this.aplicarDiasGuardados(dias.datos);
+          this.diasCargados.set(true);
         } else {
           this.diasGuardados.set(new Map());
           this.diasActuales.set(new Map());
+          this.diasCargados.set(false);
           this.errorDias.set('No pudimos cargar los días laborables de los empleados.');
         }
 

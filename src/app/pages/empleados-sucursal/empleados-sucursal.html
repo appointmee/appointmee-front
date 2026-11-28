@@ -197,7 +197,7 @@
                     }
 
                     <div class="empleado__acciones">
-                      @if (diasVisibles().length > 0) {
+                      @if (diasCargados() && diasVisibles().length > 0) {
                         <div
                           class="empleado__dias"
                           role="group"
