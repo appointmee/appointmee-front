@@ -525,7 +525,7 @@ export class ElegirEmpleado {
 
     if (error.status === 401) {
       this.error.set(
-        'Necesitás iniciar sesión para ver los profesionales de esta sucursal.',
+        'Tu sesión expiró o no es válida. Volvé a iniciar sesión e intentá de nuevo.',
       );
       return;
     }
