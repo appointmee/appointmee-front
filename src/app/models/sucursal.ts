@@ -127,3 +127,11 @@ export interface SucursalModificarPayload {
   readonly longitud?: number | null;
   readonly googlePlaceId?: string | null;
 }
+
+/**
+ * Estado completo de los cierres excepcionales de una sucursal.
+ * Las fechas viajan como `YYYY-MM-DD` (formato `LocalDate` del backend).
+ */
+export interface SucursalCierresExcepcionalesDTO {
+  readonly fechas: readonly string[];
+}

@@ -47,6 +47,8 @@ Combinaciones usadas y verificadas (texto normal >= 4,5:1; texto grande >= 3:1):
 | `--info` sobre `--surface` | 7,03:1 | ✅ | ✅ |
 | `--danger` sobre `--surface` | 7,49:1 | ✅ | ✅ |
 | `#07090d` sobre `--accent` (botón primario) | 12,51:1 | ✅ | ✅ |
+| `--on-success` sobre `--success` (botón de éxito) | 9,48:1 | ✅ | ✅ |
+| `--on-success` sobre `--success-strong` (hover) | 8,75:1 | ✅ | ✅ |
 | `#07090d` sobre `--danger` (botón peligro) | 7,89:1 | ✅ | ✅ |
 
 Estados relevantes: hover usa `--accent-soft` manteniendo el color de texto; focus usa outline `--accent`; disabled usa opacidad 0,5 (no se usa para texto informativo); error usa `--danger` con ratio 7,89:1.
@@ -82,7 +84,7 @@ Los tokens y el foco visible son globales. Las tarjetas, avisos y diálogos espe
 
 ### Contratos de interacción
 
-- Botón: variantes `primary`, `secondary` y `danger`; tamaños `sm`, `md` y `lg`; `disabled` y `loading` bloquean la activación. Usar `(click)` o `(clicked)`, nunca ambos para la misma acción. `type="submit"` funciona con Enter y con el botón.
+- Botón: variantes `primary`, `secondary`, `success` y `danger`; tamaños `sm`, `md` y `lg`; `disabled` y `loading` bloquean la activación. Usar `(click)` o `(clicked)`, nunca ambos para la misma acción. `type="submit"` funciona con Enter y con el botón.
 - Checkbox: `[checked]`, `[value]` y `(checkedChange)`; admite `[(checked)]`.
 - Radio: indicar siempre `name` por grupo y un `value` por opción. Vincular `[checked]` y `(valueChange)` al estado de la pantalla. Usar nombres diferentes para grupos independientes y un `fieldset` con `legend`.
 - Card interactiva: `interactive` agrega rol y foco; `(activated)` funciona con clic, Enter y Espacio. Para navegación, preferir un enlace nativo y evitar controles anidados dentro de una card que actúe como botón.

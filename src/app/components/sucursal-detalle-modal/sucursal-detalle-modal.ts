@@ -22,6 +22,7 @@ import { humanizarCategoria } from '../../models/solicitud-empleado';
 import { authService } from '../../services/auth-service';
 import { sucursalService } from '../../services/sucursal-service';
 import { formatearDireccionResumida } from '../../shared/direccion';
+import { CierresExcepcionalesModal } from '../cierres-excepcionales-modal/cierres-excepcionales-modal';
 import { ABREVIATURAS_DIAS, DIAS_SUCURSAL } from '../sucursal-form/sucursal-form.model';
 import { SucursalEditarModal } from '../sucursal-editar-modal/sucursal-editar-modal';
 import { SucursalEliminarModal } from '../sucursal-eliminar-modal/sucursal-eliminar-modal';
@@ -61,6 +62,7 @@ type ResultadoDetalle =
 @Component({
   selector: 'app-sucursal-detalle-modal',
   imports: [
+    CierresExcepcionalesModal,
     DsButtonComponent,
     DsModalComponent,
     RouterLink,
@@ -98,6 +100,8 @@ export class SucursalDetalleModal {
   protected readonly editando = signal(false);
   /** Indica que las confirmaciones de eliminación están abiertas por encima. */
   protected readonly confirmandoEliminacion = signal(false);
+  /** Indica que el gestor de cierres excepcionales está abierto por encima. */
+  protected readonly cierresAbiertos = signal(false);
   /**
    * Solo el empleador puede eliminar su sucursal: es el rol que autoriza el
    * endpoint `DELETE /sucursales/borrar-sucursal-propia/{sucursalId}`. El
@@ -173,6 +177,7 @@ export class SucursalDetalleModal {
           this.exito.set(null);
           this.editando.set(false);
           this.confirmandoEliminacion.set(false);
+          this.cierresAbiertos.set(false);
           this.eliminando.set(false);
           this.errorEliminacion.set(null);
           return this.recargar$.pipe(startWith(undefined), map(() => id));
@@ -228,7 +233,14 @@ export class SucursalDetalleModal {
    * no se cierra.
    */
   protected solicitarCierre(): void {
-    if (this.editando() || this.confirmandoEliminacion() || this.eliminando()) return;
+    if (
+      this.editando() ||
+      this.confirmandoEliminacion() ||
+      this.cierresAbiertos() ||
+      this.eliminando()
+    ) {
+      return;
+    }
     this.confirmandoEliminacion.set(false);
     this.errorEliminacion.set(null);
     this.cerrar.emit();
@@ -267,6 +279,24 @@ export class SucursalDetalleModal {
           this.errorEliminacion.set(this.mensajeErrorEliminacion(error));
         },
       });
+  }
+
+  /** Abre el gestor de cierres excepcionales por encima del detalle. */
+  protected abrirCierres(): void {
+    if (!this.sucursal() || this.modo() === 'administrador') return;
+    this.exito.set(null);
+    this.cierresAbiertos.set(true);
+  }
+
+  /** Cierra el gestor de cierres y vuelve al detalle de la sucursal. */
+  protected cerrarCierres(): void {
+    this.cierresAbiertos.set(false);
+  }
+
+  /** El backend guardó los cierres: se informa al volver al detalle. */
+  protected onCierresGuardados(): void {
+    this.cierresAbiertos.set(false);
+    this.exito.set('Cierres excepcionales guardados');
   }
 
   /** Abre el formulario de modificación por encima del detalle. */

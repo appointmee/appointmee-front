@@ -47,6 +47,7 @@ import {
         <div class="fila">
           <button dsButton variant="primary">Primario</button>
           <button dsButton>Secundario</button>
+          <button dsButton variant="success">Éxito</button>
           <button dsButton variant="danger">Peligro</button>
           <button dsButton [disabled]="true">Deshabilitado</button>
           <button dsButton [loading]="true">Cargando</button>

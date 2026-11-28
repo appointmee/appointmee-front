@@ -53,15 +53,27 @@
       </div>
     } @else if (sucursal(); as local) {
       <div class="detalle__contenido">
-        <div class="detalle__media">
-          <img
-            [src]="foto()"
-            [alt]="'Foto de perfil de ' + local.nombre"
-            loading="lazy"
-            decoding="async"
-            referrerpolicy="no-referrer"
-            (error)="onImageError($event)"
-          />
+        <div class="detalle__foto">
+          <div class="detalle__media">
+            <img
+              [src]="foto()"
+              [alt]="'Foto de perfil de ' + local.nombre"
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+              (error)="onImageError($event)"
+            />
+          </div>
+          @if (modo() !== 'administrador') {
+            <button
+              dsButton
+              type="button"
+              class="detalle__boton-cierres"
+              (click)="abrirCierres()"
+            >
+              Cierres excepcionales
+            </button>
+          }
         </div>
 
         <dl class="detalle__datos">
@@ -210,6 +222,15 @@
     [abierto]="editando()"
     (cerrar)="cerrarEdicion()"
     (actualizado)="onActualizado()"
+  />
+}
+
+@if (cierresAbiertos() && sucursal(); as sucursalActual) {
+  <app-cierres-excepcionales-modal
+    [abierto]="cierresAbiertos()"
+    [sucursalId]="sucursalActual.id"
+    (cerrar)="cerrarCierres()"
+    (guardado)="onCierresGuardados()"
   />
 }
 

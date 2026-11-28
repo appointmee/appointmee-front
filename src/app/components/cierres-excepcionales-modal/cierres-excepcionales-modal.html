@@ -1,0 +1,108 @@
+<ds-modal
+  [open]="abierto()"
+  (close)="solicitarCierre()"
+  ariaLabelledby="cierres-excepcionales-titulo"
+  maxWidth="560px"
+>
+  <section class="cierres" [attr.aria-busy]="cargando()">
+    <header class="cierres__cabecera">
+      <div class="cierres__encabezado">
+        <h2 id="cierres-excepcionales-titulo">Cierres excepcionales</h2>
+        <p class="cierres__descripcion">
+          Marca los días que la sucursal no va a estar abierta por algún inconveniente
+        </p>
+      </div>
+      <button
+        class="cierres__cerrar"
+        type="button"
+        aria-label="Cerrar cierres excepcionales"
+        [disabled]="guardando()"
+        (click)="solicitarCierre()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+
+    @if (error()) {
+      <div class="cierres__error" role="alert">{{ error() }}</div>
+    }
+    @if (exito()) {
+      <p class="cierres__exito" role="status" aria-live="polite">{{ exito() }}</p>
+    }
+
+    @if (cargando()) {
+      <div class="cierres__carga" role="status" aria-live="polite">Cargando los cierres…</div>
+    } @else {
+      <div class="calendario">
+        <div class="calendario__navegacion">
+          <button
+            class="calendario__flecha"
+            type="button"
+            aria-label="Mes anterior"
+            [disabled]="guardando()"
+            (click)="mesAnterior()"
+          >
+            ‹
+          </button>
+          <h3 class="calendario__titulo">{{ tituloMes() }}</h3>
+          <button
+            class="calendario__flecha"
+            type="button"
+            aria-label="Mes siguiente"
+            [disabled]="guardando()"
+            (click)="mesSiguiente()"
+          >
+            ›
+          </button>
+        </div>
+
+        <div class="calendario__semana calendario__encabezado" aria-hidden="true">
+          @for (dia of diasSemana; track dia) {
+            <span>{{ dia }}</span>
+          }
+        </div>
+
+        <div class="calendario__grilla" role="group" aria-label="Fechas de cierre excepcional">
+          @for (semana of semanas(); track $index) {
+            <div class="calendario__semana">
+              @for (celda of semana; track $index) {
+                @if (celda) {
+                  <button
+                    class="calendario__dia"
+                    type="button"
+                    [class.calendario__dia--seleccionado]="seleccionado(celda.clave)"
+                    [attr.aria-pressed]="seleccionado(celda.clave)"
+                    [attr.aria-label]="celda.etiqueta"
+                    [disabled]="guardando()"
+                    (click)="alternar(celda.clave)"
+                  >
+                    {{ celda.numero }}
+                  </button>
+                } @else {
+                  <span class="calendario__vacio" aria-hidden="true"></span>
+                }
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <footer class="cierres__acciones">
+      <p class="cierres__aviso" role="note">{{ aviso }}</p>
+      <button
+        dsButton
+        class="cierres__guardar"
+        type="button"
+        [variant]="cambiosPendientes() ? 'success' : 'secondary'"
+        [disabled]="!cambiosPendientes() || guardando()"
+        [loading]="guardando()"
+        (clicked)="guardar()"
+      >
+        Guardar cambios
+      </button>
+    </footer>
+  </section>
+</ds-modal>
