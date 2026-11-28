@@ -21,6 +21,8 @@ describe('CarruselSucursales', () => {
     }).compileComponents();
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   function crear(verTodas = false, cantidad = 1) {
     const fixture = TestBed.createComponent(CarruselSucursales);
     fixture.componentRef.setInput('id', 'mejores');
@@ -49,8 +51,25 @@ describe('CarruselSucursales', () => {
     return track;
   }
 
+  function prepararPagina(fixture: ReturnType<typeof crear>, ancho = 300, total = 1200) {
+    const track = prepararRiel(fixture, ancho, total);
+    const scrollBy = vi.fn((options: ScrollToOptions) => {
+      const maximo = track.scrollWidth - track.clientWidth;
+      track.scrollLeft = Math.max(0, Math.min(maximo, track.scrollLeft + (options.left ?? 0)));
+    });
+    Object.defineProperty(track, 'scrollBy', { value: scrollBy, configurable: true });
+    const card = fixture.nativeElement.querySelector('.carrusel__card') as HTMLElement;
+    Object.defineProperty(card, 'getBoundingClientRect', {
+      value: () => ({ width: 200 }),
+      configurable: true,
+    });
+    track.style.setProperty('--gap', '16px');
+    track.style.columnGap = '16px';
+    return { track, scrollBy, paso: (200 + 16) * 4 };
+  }
+
   function rueda(valor: number, eje: 'x' | 'y' = 'y') {
-    const evento = new Event('wheel', { cancelable: true });
+    const evento = new Event('wheel', { cancelable: true, bubbles: true });
     Object.defineProperty(evento, 'deltaX', { value: eje === 'x' ? valor : 0 });
     Object.defineProperty(evento, 'deltaY', { value: eje === 'y' ? valor : 0 });
     Object.defineProperty(evento, 'shiftKey', { value: false });
@@ -137,40 +156,72 @@ describe('CarruselSucursales', () => {
     expect(scrollBy).toHaveBeenCalledOnce();
   });
 
-  it('convierte la rueda vertical en scroll horizontal y deja scrollear la página en los bordes', () => {
-    const fixture = crear();
-    const track = prepararRiel(fixture);
+  it('la rueda sobre una tarjeta mueve una página como la flecha y bloquea giros seguidos', () => {
+    const ahora = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const fixture = crear(false, 5);
+    const { track, scrollBy, paso } = prepararPagina(fixture);
+    const tarjeta = fixture.nativeElement.querySelector('.carrusel__card') as HTMLElement;
 
-    const vertical = rueda(100);
-    track.dispatchEvent(vertical);
-    expect(vertical.defaultPrevented).toBe(true);
-    expect(track.scrollLeft).toBe(100);
+    const abajo = rueda(100);
+    tarjeta.dispatchEvent(abajo);
+    expect(abajo.defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenCalledOnce();
+    expect(scrollBy.mock.calls[0][0]).toEqual({ left: paso, behavior: 'smooth' });
 
-    const horizontal = rueda(40, 'x');
-    track.dispatchEvent(horizontal);
-    expect(horizontal.defaultPrevented).toBe(true);
-    expect(track.scrollLeft).toBe(140);
+    const inercia = rueda(120);
+    tarjeta.dispatchEvent(inercia);
+    expect(inercia.defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenCalledOnce();
+
+    ahora.mockReturnValue(1500);
+    const otroGiro = rueda(100);
+    track.dispatchEvent(otroGiro);
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(scrollBy.mock.calls[1][0]).toEqual({ left: paso, behavior: 'smooth' });
+
+    const reversa = rueda(-100);
+    track.dispatchEvent(reversa);
+    expect(scrollBy).toHaveBeenCalledTimes(3);
+    expect(scrollBy.mock.calls[2][0]).toEqual({ left: -paso, behavior: 'smooth' });
+  });
+
+  it('la rueda horizontal usa la misma página y dirección que el delta vertical', () => {
+    const ahora = vi.spyOn(Date, 'now').mockReturnValue(2000);
+    const fixture = crear(false, 10);
+    const { track, scrollBy, paso } = prepararPagina(fixture);
+
+    const derecha = rueda(40, 'x');
+    track.dispatchEvent(derecha);
+    expect(derecha.defaultPrevented).toBe(true);
+    expect(scrollBy.mock.calls[0][0].left).toBe(paso);
+
+    ahora.mockReturnValue(2500);
+    const izquierda = rueda(-40, 'x');
+    track.dispatchEvent(izquierda);
+    expect(izquierda.defaultPrevented).toBe(true);
+    expect(scrollBy.mock.calls[1][0].left).toBe(-paso);
+  });
+
+  it('deja scrollear la página en los bordes y cuando no hay desbordamiento', () => {
+    const fixture = crear(false, 10);
+    const { track, scrollBy } = prepararPagina(fixture);
 
     Object.defineProperty(track, 'scrollLeft', { value: 900, configurable: true, writable: true });
     const alFinal = rueda(100);
     track.dispatchEvent(alFinal);
     expect(alFinal.defaultPrevented).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
 
     Object.defineProperty(track, 'scrollLeft', { value: 0, configurable: true, writable: true });
     const alInicio = rueda(-100);
     track.dispatchEvent(alInicio);
     expect(alInicio.defaultPrevented).toBe(false);
-  });
+    expect(scrollBy).not.toHaveBeenCalled();
 
-  it('no intercepta la rueda cuando el riel no tiene desbordamiento', () => {
-    const fixture = crear();
-    const track = prepararRiel(fixture, 300, 300);
+    const sinDesbordamiento = prepararRiel(crear(false, 5), 300, 300);
     const evento = rueda(100);
-
-    track.dispatchEvent(evento);
-
+    sinDesbordamiento.dispatchEvent(evento);
     expect(evento.defaultPrevented).toBe(false);
-    expect(track.scrollLeft).toBe(0);
   });
 
   it('avanza de a una página de tarjetas con el gap del CSS', () => {

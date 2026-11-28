@@ -17,9 +17,10 @@ import { SucursalMiniDTO } from '../../models/sucursal';
 
 /**
  * Carrusel horizontal reutilizable para las secciones de descubrimiento.
- * El desplazamiento funciona con rueda (deltaY o deltaX), gesto táctil nativo,
- * flechas del componente y teclado cuando el riel tiene el foco. El ancho de
- * cada tarjeta y el paso de las flechas salen de las variables CSS del riel.
+ * La rueda (deltaY o deltaX), las flechas y el teclado comparten mover(): cada
+ * giro avanza una página de tarjetas con scroll suave y snap. El gesto táctil
+ * nativo no se intercepta. El ancho de cada tarjeta y el paso salen de las
+ * variables CSS del riel.
  */
 @Component({
   selector: 'app-carrusel-sucursales',
@@ -30,6 +31,9 @@ import { SucursalMiniDTO } from '../../models/sucursal';
 })
 export class CarruselSucursales implements AfterViewInit, OnDestroy {
   private readonly trackRef = viewChild<ElementRef<HTMLElement>>('track');
+  private readonly bloqueoRuedaMs = 450;
+  private ultimoAvanceRueda = 0;
+  private ultimaDireccionRueda: 1 | -1 | 0 = 0;
   private resizeObserver?: ResizeObserver;
   private readonly cardsPorVista = signal(4);
 
@@ -103,15 +107,27 @@ export class CarruselSucursales implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const alFinal = desplazamiento > 0 && track.scrollLeft >= maximo - 1;
-    const alInicio = desplazamiento < 0 && track.scrollLeft <= 1;
+    const direccion: 1 | -1 = desplazamiento > 0 ? 1 : -1;
+    const alFinal = direccion === 1 && track.scrollLeft >= maximo - 1;
+    const alInicio = direccion === -1 && track.scrollLeft <= 1;
     if (alFinal || alInicio) {
       return;
     }
 
     event.preventDefault();
-    track.scrollLeft = Math.max(0, Math.min(maximo, track.scrollLeft + desplazamiento));
-    this.actualizarControles();
+
+    // Un giro con inercia emite muchos eventos: sólo el primero mueve el riel.
+    // Cambiar de dirección sí puede avanzar de inmediato.
+    const ahora = Date.now();
+    if (
+      direccion === this.ultimaDireccionRueda &&
+      ahora - this.ultimoAvanceRueda < this.bloqueoRuedaMs
+    ) {
+      return;
+    }
+    this.ultimoAvanceRueda = ahora;
+    this.ultimaDireccionRueda = direccion;
+    this.mover(direccion);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

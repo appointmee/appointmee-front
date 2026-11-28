@@ -118,6 +118,53 @@ for (const cantidad of [1, 4, 5, 10]) {
   });
 }
 
+for (const cantidad of [5, 10]) {
+  test(`la rueda avanza una página igual que la flecha con ${cantidad} tarjetas`, async ({ page }) => {
+    await mockear(page, cantidad);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/sucursales');
+    const riel = page.locator('#mejores-riel');
+    await expect(riel.locator('.carrusel__card').first()).toBeVisible();
+
+    const { paso, maximo } = await riel.evaluate((elemento: HTMLElement) => {
+      const tarjeta = elemento.querySelector<HTMLElement>('.carrusel__card')!;
+      const gap = parseFloat(getComputedStyle(elemento).columnGap);
+      return {
+        paso: (tarjeta.getBoundingClientRect().width + gap) * 4,
+        maximo: elemento.scrollWidth - elemento.clientWidth,
+      };
+    });
+    const unaPagina = Math.min(paso, maximo);
+    const scroll = () => riel.evaluate((elemento: HTMLElement) => elemento.scrollLeft);
+
+    await riel.locator('.carrusel__card').first().hover();
+    await page.mouse.wheel(0, 100);
+    // Inercia: dos giros seguidos no suman otra página.
+    await page.mouse.wheel(0, 100);
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(800);
+    expect(await scroll()).toBeGreaterThanOrEqual(unaPagina - 3);
+    expect(await scroll()).toBeLessThanOrEqual(unaPagina + 3);
+
+    // La flecha recorre exactamente lo mismo desde el inicio. El reset debe ser
+    // instantáneo: scrollLeft respeta scroll-behavior: smooth si no se cambia.
+    await riel.evaluate((elemento: HTMLElement) => {
+      const anterior = elemento.style.scrollBehavior;
+      elemento.style.scrollBehavior = 'auto';
+      elemento.scrollLeft = 0;
+      elemento.style.scrollBehavior = anterior;
+    });
+    await page.locator('.carrusel').first().getByRole('button', { name: 'Siguiente' }).click();
+    await expect.poll(scroll).toBeGreaterThanOrEqual(unaPagina - 3);
+    await page.waitForTimeout(500);
+
+    // Rueda hacia arriba: misma distancia en sentido inverso.
+    await riel.hover();
+    await page.mouse.wheel(0, -100);
+    await expect.poll(scroll).toBeLessThanOrEqual(3);
+  });
+}
+
 test('/design-system sigue mostrando el carrusel de ejemplo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/design-system');
