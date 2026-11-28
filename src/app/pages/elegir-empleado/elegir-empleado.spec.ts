@@ -128,7 +128,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
       .flush(servicios);
     backend
-      .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+      .expectOne((request) => request.url.endsWith('/servicios/1/empleados-habilitados'))
       .flush(empleados);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -474,7 +474,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
       .flush(SERVICIOS);
     backend
-      .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+      .expectOne((request) => request.url.endsWith('/servicios/1/empleados-habilitados'))
       .flush(EMPLEADOS);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -525,7 +525,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
       .flush(SERVICIOS);
     backend
-      .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+      .expectOne((request) => request.url.endsWith('/servicios/1/empleados-habilitados'))
       .flush({}, { status: 503, statusText: 'Unavailable' });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -554,7 +554,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
       .flush(SERVICIOS);
     backend
-      .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+      .expectOne((request) => request.url.endsWith('/servicios/1/empleados-habilitados'))
       .flush(EMPLEADOS);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -575,7 +575,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
       .flush({}, { status: 500, statusText: 'Server Error' });
     backend
-      .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+      .expectOne((request) => request.url.endsWith('/servicios/1/empleados-habilitados'))
       .flush(EMPLEADOS);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -602,7 +602,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
       .flush(SERVICIOS);
     backend
-      .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
+      .expectOne((request) => request.url.endsWith('/servicios/1/empleados-habilitados'))
       .flush({}, { status: 0, statusText: 'Unknown Error' });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -621,7 +621,7 @@ describe('US-TURN-07 · Elegir empleado', () => {
       request.url.endsWith('/servicios/listar/sucursal/7'),
     );
     const empleados = backend.expectOne((request) =>
-      request.url.endsWith('/sucursales/7/elegir-empleado'),
+      request.url.endsWith('/servicios/1/empleados-habilitados'),
     );
     onLine.mockReturnValue(true);
     window.dispatchEvent(new Event('online'));

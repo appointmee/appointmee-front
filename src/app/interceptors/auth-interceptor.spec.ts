@@ -113,6 +113,7 @@ describe('Autenticación e interceptor', () => {
       `${API_URL}/auth/login`,
       `${API_URL}/sucursales/listar/filtrar`,
       `${API_URL}/servicios/listar/sucursal/7`,
+      `${API_URL}/servicios/3/empleados-habilitados`,
       `${API_URL}/turnos/disponibilidad/empleado/9/servicio/3`,
       `${API_URL}/observabilidad/error`,
     ]) {
