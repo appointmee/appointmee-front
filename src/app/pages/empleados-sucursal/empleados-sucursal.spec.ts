@@ -58,6 +58,12 @@ const PUNTUACIONES = [
   },
 ];
 
+/** Configuración por defecto: Ana trabaja lunes y miércoles; Bruno, ningún día. */
+const DIAS_CONFIG = [
+  { empleadoId: 10, diasLaborables: ['MONDAY', 'WEDNESDAY'] },
+  { empleadoId: 11, diasLaborables: [] },
+];
+
 /**
  * Estilos que Angular registra en el documento al renderizar el componente.
  * Se usan para verificar reglas de CSS que jsdom no aplica (alto máximo del
@@ -120,21 +126,33 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
   async function abrir(
     url = RUTA_BASE,
     fotoPerfil: string | null = null,
+    diasApertura: readonly string[] | null = null,
   ): Promise<HTMLElement> {
     await router.navigateByUrl(url);
     fixture.detectChanges();
     await fixture.whenStable();
     const foto = backend.match((request) => request.url.endsWith('/sucursales/7'));
     for (const request of foto) {
-      request.flush({ fotoPerfil });
+      request.flush({ fotoPerfil, diasApertura });
     }
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
+  function responderDiasLaborables(
+    dias: readonly Record<string, unknown>[] = DIAS_CONFIG,
+  ): void {
+    backend
+      .expectOne((request) =>
+        request.url.endsWith('/sucursales/7/empleados/dias-laborables'),
+      )
+      .flush(dias);
+  }
+
   function responderListado(
     usuarios: readonly Record<string, unknown>[] = USUARIOS,
     puntuaciones: readonly Record<string, unknown>[] = PUNTUACIONES,
+    dias: readonly Record<string, unknown>[] = DIAS_CONFIG,
   ): void {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/empleados'))
@@ -142,6 +160,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush(puntuaciones);
+    responderDiasLaborables(dias);
   }
 
   it('muestra el estado de carga con cinco filas skeleton mientras cargan los empleados', async () => {
@@ -245,6 +264,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush([], { status: 500, statusText: 'Error' });
+    responderDiasLaborables();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -270,6 +290,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush([]);
+    responderDiasLaborables();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -282,13 +303,14 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     reintentar?.click();
     fixture.detectChanges();
 
-    // El reintento vuelve a pedir los dos endpoints.
+    // El reintento vuelve a pedir los endpoints de la pantalla.
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/empleados'))
       .flush(USUARIOS);
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush(PUNTUACIONES);
+    responderDiasLaborables();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -397,6 +419,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush(PUNTUACIONES);
+    responderDiasLaborables([...DIAS_CONFIG, { empleadoId: 99, diasLaborables: [] }]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -413,10 +436,12 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
     expect(scroll?.querySelectorAll('a').length).toBe(0);
     expect(scroll?.querySelectorAll('.empleado__enlace').length).toBe(0);
 
-    // La única acción de la fila es la eliminación: no hay acciones para
-    // seleccionar al empleado ni para abrir su detalle.
+    // Las únicas acciones de la fila son eliminar y alternar días laborables:
+    // no hay enlaces ni acciones para abrir el detalle del empleado.
     expect(scroll?.querySelectorAll('button.empleado__eliminar').length).toBe(2);
-    expect(scroll?.querySelectorAll('button:not(.empleado__eliminar)').length).toBe(0);
+    expect(scroll?.querySelectorAll('button:not(.empleado__eliminar, .empleado__dia)').length).toBe(
+      0,
+    );
   });
 
   it('no agrega una descripción redundante de la puntuación promedio', async () => {
