@@ -863,6 +863,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
       expect(texto(host)).toContain('Los días laborables se guardaron correctamente.');
     });
 
+
     it('muestra el motivo del backend cuando los días ya se usan en otra sucursal', async () => {
       const motivo = 'Este empleado ya trabaja en otra sucursal el dia: LU, MA';
       const host = await abrir(RUTA_BASE, null, ['MONDAY', 'TUESDAY', 'FRIDAY']);
@@ -885,6 +886,7 @@ describe('SCRUM-268 · Empleados de la sucursal', () => {
       expect(botonDia(host, 0, 'MA')?.getAttribute('aria-pressed')).toBe('true');
       expect(botonGuardar(host)?.disabled).toBe(false);
     });
+
 
     it('no modifica los datos del empleado ni la acción de Eliminar', async () => {
       const host = await abrir(RUTA_BASE, null, ['MONDAY', 'FRIDAY']);

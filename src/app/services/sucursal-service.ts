@@ -207,6 +207,7 @@ export class sucursalService {
       .pipe(map(() => undefined));
   }
 
+
   /** Consulta el conjunto completo de fechas cerradas de la sucursal. */
   listarCierresExcepcionales(sucursalId: number): Observable<SucursalCierresExcepcionalesDTO> {
     return this.http.get<SucursalCierresExcepcionalesDTO>(
@@ -229,6 +230,7 @@ export class sucursalService {
       { context: contextoSilenciado(true) },
     );
   }
+
 
    /** Permite elegir si el error del detalle se maneja globalmente o en su propia pantalla. */
   obtenerPorId(

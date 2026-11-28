@@ -523,6 +523,7 @@ export class EmpleadosSucursal {
     this.diasActuales.set(copiarDias(guardados));
   }
 
+
   /** Extrae el mensaje de negocio que el backend devuelve como texto plano. */
   private motivoDelBackend(error: HttpErrorResponse): string {
     if (typeof error.error === 'string') return error.error.trim();
@@ -547,11 +548,12 @@ export class EmpleadosSucursal {
     }
     if (error.status === 409) {
       // El backend explica la regla incumplida en texto plano: mostrarla tal
-      // cual permite al empleador saber qué días debe cambiar.
+      // cual permite al empleador saber qué días debe cambiar. Si no hay
+      // motivo, se mantiene el mensaje genérico para el resto de conflictos.
       const motivo = this.motivoDelBackend(error);
       return motivo.length > 0
         ? motivo
-        : 'No se pudo guardar: los días elegidos ya están asignados en otra sucursal.';
+        : 'Algunos empleados ya no pertenecen a la sucursal. Recargá el listado.';
     }
     if (error.status === 0) {
       return 'No pudimos conectar con el servidor. Intentá de nuevo.';
