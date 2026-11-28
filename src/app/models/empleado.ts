@@ -31,6 +31,26 @@ export interface EmpleadoPayload {
   readonly urlFotoPerfil: string | null;
 }
 
+/** Configuración vigente de días laborables de un empleado en una sucursal. */
+export interface EmpleadoDiasLaborablesDTO {
+  readonly empleadoId: number;
+  readonly diasLaborables: readonly string[];
+}
+
+/** Estado final deseado de los días laborables de un empleado. */
+export interface EmpleadoDiasLaborablesCambioDTO {
+  readonly empleadoId: number;
+  readonly diasLaborables: readonly string[];
+}
+
+/**
+ * Carga útil de `PUT /sucursales/{id}/empleados/dias-laborables`.
+ * El backend aplica todos los cambios en una sola transacción.
+ */
+export interface SucursalDiasLaborablesActualizarDTO {
+  readonly cambios: readonly EmpleadoDiasLaborablesCambioDTO[];
+}
+
 /**
  * Une los datos de `UsuarioResponseDTO` con la puntuación promedio de
  * `EmpleadoDTO` usando el identificador del empleado. Los datos del usuario

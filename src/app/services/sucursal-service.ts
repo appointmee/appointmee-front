@@ -11,6 +11,10 @@ import {
   SucursalMiniDTO,
   SucursalModificarPayload,
 } from '../models/sucursal';
+import {
+  EmpleadoDiasLaborablesDTO,
+  SucursalDiasLaborablesActualizarDTO,
+} from '../models/empleado';
 import { UsuarioResponseDTO } from '../models/usuario';
 
 export interface SucursalGaleriaImagenDTO {
@@ -175,6 +179,31 @@ export class sucursalService {
       {},
       { context: this.contextoSinAvisoGlobal(), responseType: 'text' },
     );
+  }
+
+  /** Días laborables configurados para cada empleado de la sucursal. */
+  listarDiasLaborables(sucursalId: number): Observable<EmpleadoDiasLaborablesDTO[]> {
+    return this.http.get<EmpleadoDiasLaborablesDTO[]>(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/empleados/dias-laborables`,
+      { context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  /**
+   * Guarda el estado final de varios empleados en una sola operación.
+   * La respuesta es texto plano, por eso se transforma a `void`.
+   */
+  actualizarDiasLaborables(
+    sucursalId: number,
+    datos: SucursalDiasLaborablesActualizarDTO,
+  ): Observable<void> {
+    return this.http
+      .put(
+        `${this.api.baseUrl}/sucursales/${sucursalId}/empleados/dias-laborables`,
+        datos,
+        { context: this.contextoSinAvisoGlobal(), responseType: 'text' },
+      )
+      .pipe(map(() => undefined));
   }
 
    /** Permite elegir si el error del detalle se maneja globalmente o en su propia pantalla. */
