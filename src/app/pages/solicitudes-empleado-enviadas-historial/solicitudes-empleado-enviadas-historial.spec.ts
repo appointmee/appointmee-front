@@ -122,4 +122,24 @@ describe('Historial de invitaciones enviadas por sucursal', () => {
     expect(host.textContent).toContain('1 invitaciones en total');
     expect(host.querySelector('ds-pagination')).toBeNull();
   });
+
+  it('vuelve a las solicitudes de la sucursal con el texto «Volver atrás»', () => {
+    listar(0).flush(pagina([invitacion(1, 'Única')], 1, 1, 0));
+    fixture.detectChanges();
+
+    const volver = host.querySelector<HTMLAnchorElement>('.migas a.volver');
+    expect(volver?.getAttribute('href')).toBe('/mis-sucursales/7/solicitudes');
+    expect(volver?.textContent).toContain('Volver atrás');
+    expect(host.textContent).not.toContain('Volver al gestor');
+  });
+
+  it('vuelve a las solicitudes de la sucursal desde el estado vacío', () => {
+    listar(0).flush(pagina([], 0, 0, 0));
+    fixture.detectChanges();
+
+    const volver = host.querySelector<HTMLAnchorElement>('.estado--vacio a.boton');
+    expect(volver?.getAttribute('href')).toBe('/mis-sucursales/7/solicitudes');
+    expect(volver?.textContent).toContain('Volver atrás');
+    expect(host.textContent).not.toContain('Volver al gestor');
+  });
 });
