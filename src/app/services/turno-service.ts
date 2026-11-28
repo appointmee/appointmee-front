@@ -38,10 +38,16 @@ export class turnoService {
     });
   }
 
-  /** GET /turnos/propios/paginado: 10 turnos por página (page 0-based). */
-  propiosPaginado(page: number): Observable<PaginaTurnosDTO> {
+  /** GET /turnos/propios/paginado: 10 turnos por página (page 0-based) y filtro opcional. */
+  propiosPaginado(
+    page: number,
+    estadoTurno?: EstadoTurno | null,
+  ): Observable<PaginaTurnosDTO> {
+    const params: Record<string, string> = { page: String(page) };
+    if (estadoTurno) params['estadoTurno'] = estadoTurno;
+
     return this.http.get<PaginaTurnosDTO>(`${this.api.baseUrl}/turnos/propios/paginado`, {
-      params: { page: String(page) },
+      params,
       context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
     });
   }

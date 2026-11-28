@@ -25,9 +25,6 @@
             >
               {{ totalElementos() }}
             </span>
-            @if (resumenFiltro(); as resumen) {
-              <span class="panel__conteo-detalle">{{ resumen }}</span>
-            }
           </div>
         }
       </header>
@@ -104,7 +101,7 @@
           </div>
         }
 
-        @if (turnos().length === 0) {
+        @if (turnos().length === 0 && filtro() === 'TODOS') {
           <div class="estado estado--vacio" role="status">
             <span class="estado__icono" aria-hidden="true">
               <svg viewBox="0 0 24 24">
@@ -115,7 +112,7 @@
             <p>Cuando reserves un turno vas a poder consultarlo desde acá.</p>
             <a class="boton" routerLink="/sucursales">Explorar sucursales</a>
           </div>
-        } @else if (turnosFiltrados().length === 0) {
+        } @else if (turnos().length === 0) {
           <div class="estado estado--vacio" role="status">
             <span class="estado__icono" aria-hidden="true">
               <svg viewBox="0 0 24 24">
@@ -123,10 +120,7 @@
               </svg>
             </span>
             <h3>No tenés turnos con ese estado</h3>
-            <p>
-              Ningún turno de esta página tiene ese estado. Probá con otro filtro o
-              navegá a otra página.
-            </p>
+            <p>Ningún turno cumple con ese estado. Probá con otro filtro.</p>
             <button dsButton class="boton" type="button" (click)="limpiarFiltro()">
               Ver todos los turnos
             </button>
@@ -134,7 +128,7 @@
         } @else {
           <div class="lista-scroll" role="region" aria-label="Listado de turnos" tabindex="0">
             <ul class="lista" aria-live="polite">
-              @for (turno of turnosFiltrados(); track turno.id) {
+              @for (turno of turnos(); track turno.id) {
                 <li>
                   <button
                     class="turno"

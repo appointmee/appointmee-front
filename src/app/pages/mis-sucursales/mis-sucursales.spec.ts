@@ -7,6 +7,17 @@ import { provideRouter } from '@angular/router';
 import { MisSucursales } from './mis-sucursales';
 import { authService } from '../../services/auth-service';
 
+function sucursales(cantidad: number): object[] {
+  return Array.from({ length: cantidad }, (_, indice) => ({
+    id: indice + 1,
+    nombre: `Sucursal ${indice + 1}`,
+    categoria: 'BARBERIA',
+    fotoPerfil: null,
+    puntuacion: null,
+    cantidadPuntuaciones: 0,
+  }));
+}
+
 describe('MisSucursales', () => {
   let fixture: ComponentFixture<MisSucursales>;
   let backend: HttpTestingController;
@@ -108,5 +119,64 @@ describe('MisSucursales', () => {
 
     expect(host.querySelector('.sucursal-card__portada img')).toBeNull();
     expect(host.querySelector('.sucursal-card__placeholder')?.textContent?.trim()).toBe('S');
+  });
+
+  it('muestra ocho tarjetas por grupo y navega con las flechas', () => {
+    backend
+      .expectOne((request) => request.url.endsWith('/sucursales/listar/propias'))
+      .flush(sucursales(9));
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const tarjetas = () => host.querySelectorAll('ul.lista .sucursal-card');
+    const flechas = () =>
+      host.querySelectorAll<HTMLButtonElement>('.grupos__flecha');
+
+    expect(tarjetas()).toHaveLength(8);
+    expect(host.textContent).toContain('Sucursal 1');
+    expect(host.textContent).not.toContain('Sucursal 9');
+    expect(host.textContent).toContain('Grupo 1 de 2');
+    expect(flechas()[0].disabled).toBe(true);
+    expect(flechas()[1].disabled).toBe(false);
+    expect(flechas()[0].getAttribute('aria-controls')).toBe('lista-mis-sucursales');
+
+    flechas()[1].click();
+    fixture.detectChanges();
+
+    expect(tarjetas()).toHaveLength(1);
+    expect(host.textContent).toContain('Sucursal 9');
+    expect(host.textContent).not.toContain('Sucursal 1');
+    expect(host.textContent).toContain('Grupo 2 de 2');
+    expect(flechas()[0].disabled).toBe(false);
+    expect(flechas()[1].disabled).toBe(true);
+
+    flechas()[0].click();
+    fixture.detectChanges();
+
+    expect(tarjetas()).toHaveLength(8);
+    expect(host.textContent).toContain('Sucursal 1');
+    expect(flechas()[0].disabled).toBe(true);
+  });
+
+  it('oculta las flechas cuando no hay más de un grupo', () => {
+    backend
+      .expectOne((request) => request.url.endsWith('/sucursales/listar/propias'))
+      .flush(sucursales(8));
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('ul.lista .sucursal-card')).toHaveLength(8);
+    expect(host.querySelector('.grupos')).toBeNull();
+  });
+
+  it('mantiene la grilla de cuatro columnas en escritorio', () => {
+    backend
+      .expectOne((request) => request.url.endsWith('/sucursales/listar/propias'))
+      .flush(sucursales(8));
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const columnas = getComputedStyle(host.querySelector('ul.lista')!).gridTemplateColumns;
+    expect(columnas).toContain('repeat(4');
   });
 });
