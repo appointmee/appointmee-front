@@ -1,4 +1,14 @@
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .carrusel {
+  --gap: 16px;
+  --cards-per-view: 4;
+  min-width: 0;
+  max-width: 100%;
   padding: clamp(var(--space-6), 6vw, var(--space-8)) 0;
   border-top: 1px solid var(--line);
 }
@@ -10,11 +20,13 @@
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
+  min-width: 0;
 }
 
 .carrusel__texto {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .carrusel__titulo {
@@ -54,13 +66,18 @@
   gap: var(--space-2);
 }
 
+/* Con 4 tarjetas o menos no hay nada que desplazar: las flechas se ocultan. */
+.carrusel--sin-flechas .carrusel__flechas {
+  display: none;
+}
+
 .carrusel__flecha {
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -96,17 +113,26 @@
 
 .carrusel__track {
   display: flex;
-  gap: var(--space-4);
+  gap: var(--gap);
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  padding: var(--space-1) var(--space-1) var(--space-3);
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding: var(--space-1) 0 var(--space-3);
   -webkit-overflow-scrolling: touch;
 }
 
+.carrusel__track::-webkit-scrollbar {
+  display: none;
+}
+
 .carrusel__card {
-  flex: 0 0 clamp(210px, 24vw, 260px);
+  flex: 0 0 calc((100% - (var(--cards-per-view) - 1) * var(--gap)) / var(--cards-per-view));
+  min-width: 0;
+  max-width: 100%;
   scroll-snap-align: start;
   display: flex;
   flex-direction: column;
@@ -177,7 +203,30 @@
   }
 }
 
+/* Mismo cálculo en todos los anchos: sólo cambia --cards-per-view. */
+@media (max-width: 1023px) {
+  .carrusel {
+    --cards-per-view: 3;
+  }
+}
+
+@media (max-width: 767px) {
+  .carrusel {
+    --cards-per-view: 2;
+  }
+}
+
+@media (max-width: 479px) {
+  .carrusel {
+    --cards-per-view: 1.5;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .carrusel__track {
+    scroll-behavior: auto;
+  }
+
   .carrusel__card,
   .carrusel__card:hover {
     animation: none;
