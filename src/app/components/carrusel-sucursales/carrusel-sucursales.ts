@@ -5,7 +5,9 @@ import {
   Component,
   ElementRef,
   HostListener,
+  OnDestroy,
   computed,
+  effect,
   input,
   signal,
   viewChild,
@@ -15,8 +17,9 @@ import { SucursalMiniDTO } from '../../models/sucursal';
 
 /**
  * Carrusel horizontal reutilizable para las secciones de descubrimiento.
- * El desplazamiento funciona con rueda horizontal/Shift+rueda, gesto táctil
- * nativo, flechas del componente y teclado cuando el riel tiene el foco.
+ * El desplazamiento funciona con rueda (deltaY o deltaX), gesto táctil nativo,
+ * flechas del componente y teclado cuando el riel tiene el foco. El ancho de
+ * cada tarjeta y el paso de las flechas salen de las variables CSS del riel.
  */
 @Component({
   selector: 'app-carrusel-sucursales',
@@ -25,8 +28,10 @@ import { SucursalMiniDTO } from '../../models/sucursal';
   styleUrl: './carrusel-sucursales.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CarruselSucursales implements AfterViewInit {
+export class CarruselSucursales implements AfterViewInit, OnDestroy {
   private readonly trackRef = viewChild<ElementRef<HTMLElement>>('track');
+  private resizeObserver?: ResizeObserver;
+  private readonly cardsPorVista = signal(4);
 
   readonly id = input.required<string>();
   readonly titulo = input.required<string>();
@@ -42,10 +47,39 @@ export class CarruselSucursales implements AfterViewInit {
 
   protected readonly puedeAnterior = signal(false);
   protected readonly puedeSiguiente = signal(false);
+  protected readonly mostrarFlechas = computed(
+    () => this.sucursales().length > this.cardsPorVista(),
+  );
   protected readonly ariaLabel = computed(() => `Listado horizontal: ${this.titulo()}`);
+
+  constructor() {
+    effect(() => {
+      this.sucursales();
+      // El riel aún no existe en el primer render; se mide justo después.
+      queueMicrotask(() => this.actualizarControles());
+    });
+  }
 
   ngAfterViewInit(): void {
     this.actualizarControles();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const track = this.trackRef()?.nativeElement;
+    if (!track) {
+      return;
+    }
+    this.resizeObserver = new ResizeObserver(() => this.actualizarControles());
+    this.resizeObserver.observe(track);
+    const carrusel = track.closest('.carrusel');
+    if (carrusel && carrusel !== track) {
+      this.resizeObserver.observe(carrusel);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
   }
 
   @HostListener('window:resize')
@@ -54,27 +88,30 @@ export class CarruselSucursales implements AfterViewInit {
   }
 
   protected onWheel(event: WheelEvent): void {
-    // No secuestrar el scroll vertical de la página: solo mover el riel cuando
-    // el usuario usó rueda horizontal o Shift+rueda.
-    if (event.deltaX === 0 && !event.shiftKey) {
-      return;
-    }
-
     const track = this.trackRef()?.nativeElement;
     if (!track) {
       return;
     }
 
     const desplazamiento = event.deltaX !== 0 ? event.deltaX : event.deltaY;
-    const alFinal = desplazamiento > 0 &&
-      track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
+    if (desplazamiento === 0) {
+      return;
+    }
+
+    const maximo = track.scrollWidth - track.clientWidth;
+    if (maximo <= 1) {
+      return;
+    }
+
+    const alFinal = desplazamiento > 0 && track.scrollLeft >= maximo - 1;
     const alInicio = desplazamiento < 0 && track.scrollLeft <= 1;
     if (alFinal || alInicio) {
       return;
     }
 
     event.preventDefault();
-    track.scrollLeft += desplazamiento;
+    track.scrollLeft = Math.max(0, Math.min(maximo, track.scrollLeft + desplazamiento));
+    this.actualizarControles();
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -92,8 +129,24 @@ export class CarruselSucursales implements AfterViewInit {
     }
 
     const tarjeta = track.querySelector<HTMLElement>('.carrusel__card');
-    const paso = tarjeta ? tarjeta.getBoundingClientRect().width + 16 : track.clientWidth * 0.8;
-    const reduceMotion = typeof window.matchMedia === 'function' &&
+    if (!tarjeta) {
+      return;
+    }
+
+    const porVista = this.leerCardsPorVista(track);
+    const estilos = getComputedStyle(track);
+    const gap =
+      parseFloat(estilos.columnGap) ||
+      parseFloat(estilos.getPropertyValue('--gap')) ||
+      0;
+    const anchoTarjeta =
+      tarjeta.getBoundingClientRect().width ||
+      tarjeta.offsetWidth ||
+      (track.clientWidth - (porVista - 1) * gap) / porVista ||
+      1;
+    const paso = (anchoTarjeta + gap) * porVista;
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     track.scrollBy({
       left: direccion * paso,
@@ -107,8 +160,11 @@ export class CarruselSucursales implements AfterViewInit {
     if (!track) {
       return;
     }
+
+    const maximo = track.scrollWidth - track.clientWidth;
+    this.cardsPorVista.set(this.leerCardsPorVista(track));
     this.puedeAnterior.set(track.scrollLeft > 2);
-    this.puedeSiguiente.set(track.scrollLeft + track.clientWidth < track.scrollWidth - 2);
+    this.puedeSiguiente.set(maximo > 2 && track.scrollLeft < maximo - 2);
   }
 
   protected onImageError(event: Event): void {
@@ -139,5 +195,10 @@ export class CarruselSucursales implements AfterViewInit {
 
   protected trackById(_indice: number, sucursal: SucursalMiniDTO): number {
     return sucursal.id;
+  }
+
+  private leerCardsPorVista(track: HTMLElement): number {
+    const valor = parseFloat(getComputedStyle(track).getPropertyValue('--cards-per-view'));
+    return Number.isFinite(valor) && valor > 0 ? valor : 4;
   }
 }
