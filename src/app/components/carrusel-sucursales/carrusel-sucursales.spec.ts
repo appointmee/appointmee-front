@@ -21,14 +21,59 @@ describe('CarruselSucursales', () => {
     }).compileComponents();
   });
 
-  function crear(verTodas = false) {
+  afterEach(() => vi.restoreAllMocks());
+
+  function crear(verTodas = false, cantidad = 1) {
     const fixture = TestBed.createComponent(CarruselSucursales);
     fixture.componentRef.setInput('id', 'mejores');
     fixture.componentRef.setInput('titulo', 'Las mejores de AppointMee');
-    fixture.componentRef.setInput('sucursales', [SUCURSAL]);
+    fixture.componentRef.setInput(
+      'sucursales',
+      Array.from({ length: cantidad }, (_, indice) =>
+        indice === 0 ? SUCURSAL : { ...SUCURSAL, id: indice + 1 },
+      ),
+    );
     fixture.componentRef.setInput('verTodas', verTodas);
     fixture.detectChanges();
     return fixture;
+  }
+
+  function prepararRiel(fixture: ReturnType<typeof crear>, ancho = 300, total = 1200) {
+    const track = fixture.nativeElement.querySelector('.carrusel__track') as HTMLElement;
+    let scrollLeft = 0;
+    Object.defineProperty(track, 'scrollLeft', {
+      get: () => scrollLeft,
+      set: (valor: number) => (scrollLeft = valor),
+      configurable: true,
+    });
+    Object.defineProperty(track, 'scrollWidth', { value: total, configurable: true });
+    Object.defineProperty(track, 'clientWidth', { value: ancho, configurable: true });
+    return track;
+  }
+
+  function prepararPagina(fixture: ReturnType<typeof crear>, ancho = 300, total = 1200) {
+    const track = prepararRiel(fixture, ancho, total);
+    const scrollBy = vi.fn((options: ScrollToOptions) => {
+      const maximo = track.scrollWidth - track.clientWidth;
+      track.scrollLeft = Math.max(0, Math.min(maximo, track.scrollLeft + (options.left ?? 0)));
+    });
+    Object.defineProperty(track, 'scrollBy', { value: scrollBy, configurable: true });
+    const card = fixture.nativeElement.querySelector('.carrusel__card') as HTMLElement;
+    Object.defineProperty(card, 'getBoundingClientRect', {
+      value: () => ({ width: 200 }),
+      configurable: true,
+    });
+    track.style.setProperty('--gap', '16px');
+    track.style.columnGap = '16px';
+    return { track, scrollBy, paso: (200 + 16) * 4 };
+  }
+
+  function rueda(valor: number, eje: 'x' | 'y' = 'y') {
+    const evento = new Event('wheel', { cancelable: true, bubbles: true });
+    Object.defineProperty(evento, 'deltaX', { value: eje === 'x' ? valor : 0 });
+    Object.defineProperty(evento, 'deltaY', { value: eje === 'y' ? valor : 0 });
+    Object.defineProperty(evento, 'shiftKey', { value: false });
+    return evento;
   }
 
   it('renderiza una región accesible con tarjeta enlazada al detalle', () => {
@@ -111,34 +156,117 @@ describe('CarruselSucursales', () => {
     expect(scrollBy).toHaveBeenCalledOnce();
   });
 
-  it('sólo intercepta la rueda horizontal para no robar el scroll vertical', () => {
+  it('la rueda sobre una tarjeta mueve una página como la flecha y bloquea giros seguidos', () => {
+    const ahora = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const fixture = crear(false, 5);
+    const { track, scrollBy, paso } = prepararPagina(fixture);
+    const tarjeta = fixture.nativeElement.querySelector('.carrusel__card') as HTMLElement;
+
+    const abajo = rueda(100);
+    tarjeta.dispatchEvent(abajo);
+    expect(abajo.defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenCalledOnce();
+    expect(scrollBy.mock.calls[0][0]).toEqual({ left: paso, behavior: 'smooth' });
+
+    const inercia = rueda(120);
+    tarjeta.dispatchEvent(inercia);
+    expect(inercia.defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenCalledOnce();
+
+    ahora.mockReturnValue(1500);
+    const otroGiro = rueda(100);
+    track.dispatchEvent(otroGiro);
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(scrollBy.mock.calls[1][0]).toEqual({ left: paso, behavior: 'smooth' });
+
+    const reversa = rueda(-100);
+    track.dispatchEvent(reversa);
+    expect(scrollBy).toHaveBeenCalledTimes(3);
+    expect(scrollBy.mock.calls[2][0]).toEqual({ left: -paso, behavior: 'smooth' });
+  });
+
+  it('la rueda horizontal usa la misma página y dirección que el delta vertical', () => {
+    const ahora = vi.spyOn(Date, 'now').mockReturnValue(2000);
+    const fixture = crear(false, 10);
+    const { track, scrollBy, paso } = prepararPagina(fixture);
+
+    const derecha = rueda(40, 'x');
+    track.dispatchEvent(derecha);
+    expect(derecha.defaultPrevented).toBe(true);
+    expect(scrollBy.mock.calls[0][0].left).toBe(paso);
+
+    ahora.mockReturnValue(2500);
+    const izquierda = rueda(-40, 'x');
+    track.dispatchEvent(izquierda);
+    expect(izquierda.defaultPrevented).toBe(true);
+    expect(scrollBy.mock.calls[1][0].left).toBe(-paso);
+  });
+
+  it('deja scrollear la página en los bordes y cuando no hay desbordamiento', () => {
+    const fixture = crear(false, 10);
+    const { track, scrollBy } = prepararPagina(fixture);
+
+    Object.defineProperty(track, 'scrollLeft', { value: 900, configurable: true, writable: true });
+    const alFinal = rueda(100);
+    track.dispatchEvent(alFinal);
+    expect(alFinal.defaultPrevented).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    Object.defineProperty(track, 'scrollLeft', { value: 0, configurable: true, writable: true });
+    const alInicio = rueda(-100);
+    track.dispatchEvent(alInicio);
+    expect(alInicio.defaultPrevented).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    const sinDesbordamiento = prepararRiel(crear(false, 5), 300, 300);
+    const evento = rueda(100);
+    sinDesbordamiento.dispatchEvent(evento);
+    expect(evento.defaultPrevented).toBe(false);
+  });
+
+  it('avanza de a una página de tarjetas con el gap del CSS', () => {
     const fixture = crear();
-    const track = fixture.nativeElement.querySelector('.carrusel__track') as HTMLElement;
-    let scrollLeft = 0;
-    Object.defineProperty(track, 'scrollLeft', {
-      get: () => scrollLeft,
-      set: (valor: number) => (scrollLeft = valor),
+    const track = prepararRiel(fixture);
+    const scrollBy = vi.fn();
+    Object.defineProperty(track, 'scrollBy', { value: scrollBy, configurable: true });
+    const card = fixture.nativeElement.querySelector('.carrusel__card') as HTMLElement;
+    Object.defineProperty(card, 'getBoundingClientRect', {
+      value: () => ({ width: 200 }),
       configurable: true,
     });
-    Object.defineProperty(track, 'scrollWidth', { value: 1200, configurable: true });
-    Object.defineProperty(track, 'clientWidth', { value: 300, configurable: true });
+    track.style.setProperty('--gap', '16px');
+    track.style.columnGap = '16px';
+    const gap = parseFloat(getComputedStyle(track).columnGap || '16') || 16;
+    track.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
 
-    const vertical = new Event('wheel', { cancelable: true });
-    Object.defineProperty(vertical, 'deltaX', { value: 0 });
-    Object.defineProperty(vertical, 'deltaY', { value: 100 });
-    Object.defineProperty(vertical, 'shiftKey', { value: false });
-    track.dispatchEvent(vertical);
+    (fixture.nativeElement.querySelector('.carrusel__flecha:last-child') as HTMLButtonElement).click();
 
-    expect(vertical.defaultPrevented).toBe(false);
-    expect(scrollLeft).toBe(0);
+    expect(scrollBy).toHaveBeenCalledOnce();
+    expect(scrollBy.mock.calls[0][0]).toEqual({ left: (200 + gap) * 4, behavior: 'smooth' });
+  });
 
-    const horizontal = new Event('wheel', { cancelable: true });
-    Object.defineProperty(horizontal, 'deltaX', { value: 120 });
-    Object.defineProperty(horizontal, 'deltaY', { value: 0 });
-    Object.defineProperty(horizontal, 'shiftKey', { value: false });
-    track.dispatchEvent(horizontal);
+  it('oculta las flechas con 4 tarjetas o menos y las muestra con 5', () => {
+    const cuatro = crear(false, 4);
+    expect(
+      cuatro.nativeElement.querySelector('.carrusel').classList.contains('carrusel--sin-flechas'),
+    ).toBe(true);
 
-    expect(horizontal.defaultPrevented).toBe(true);
-    expect(scrollLeft).toBe(120);
+    const cinco = crear(false, 5);
+    expect(
+      cinco.nativeElement.querySelector('.carrusel').classList.contains('carrusel--sin-flechas'),
+    ).toBe(false);
+    expect(cinco.nativeElement.querySelectorAll('.carrusel__card').length).toBe(5);
+  });
+
+  it('etiqueta las flechas como Anterior y Siguiente y las vincula al riel', () => {
+    const fixture = crear(false, 10);
+    const [anterior, siguiente] = fixture.nativeElement.querySelectorAll('.carrusel__flecha');
+
+    expect(anterior.getAttribute('aria-label')).toBe('Anterior');
+    expect(siguiente.getAttribute('aria-label')).toBe('Siguiente');
+    expect(anterior.getAttribute('aria-controls')).toBe('mejores-riel');
+    expect(siguiente.getAttribute('aria-describedby')).toBe('mejores-titulo');
+    expect(fixture.nativeElement.querySelector('#mejores-riel')).not.toBeNull();
   });
 });

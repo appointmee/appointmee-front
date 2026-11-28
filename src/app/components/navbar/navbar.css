@@ -46,9 +46,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
-  width: min(100% - 48px, 1240px);
   height: 100%;
-  margin: 0 auto;
 }
 
 .brand {
@@ -1009,7 +1007,6 @@
 @media (max-width: 640px) {
   .navbar__inner {
     gap: 12px;
-    width: calc(100% - 28px);
   }
 
   .brand__mark {
