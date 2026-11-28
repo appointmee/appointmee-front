@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../../http/error-handling-context';
 import { CierresExcepcionalesModal } from './cierres-excepcionales-modal';
@@ -10,6 +11,7 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
     'AVISO! Si se decide cerrar un dia en el que la sucursal ya tiene turnos designados, se cancelaran todos';
   const DESCRIPCION =
     'Marca los días que la sucursal no va a estar abierta por algún inconveniente';
+  const HOY = new Date(2026, 0, 1, 12);
 
   let fixture: ComponentFixture<CierresExcepcionalesModal>;
   let backend: HttpTestingController;
@@ -22,6 +24,13 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
     fixture.componentRef.setInput('abierto', true);
     fixture.componentRef.setInput('sucursalId', 7);
     fixture.detectChanges();
+  }
+
+  /** Descarta la instancia actual y crea otra con una fecha distinta. */
+  function recrearConFecha(fecha: Date): void {
+    fixture.destroy();
+    vi.setSystemTime(fecha);
+    crear();
   }
 
   function responderCarga(fechas: readonly string[] = []): void {
@@ -45,9 +54,26 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
     return encontrado;
   }
 
+  function flecha(etiqueta: string): HTMLButtonElement {
+    const boton = host.querySelector<HTMLButtonElement>(`button[aria-label="${etiqueta}"]`);
+    if (!boton) throw new Error(`No se encontró la flecha ${etiqueta}`);
+    return boton;
+  }
+
+  function avanzarMeses(cantidad: number): void {
+    for (let i = 0; i < cantidad; i += 1) {
+      flecha('Mes siguiente').click();
+      fixture.detectChanges();
+    }
+  }
+
+  function mesVisible(): Date {
+    return (fixture.componentInstance as unknown as { mesVisible: () => Date }).mesVisible();
+  }
+
   /** Clave `YYYY-MM-DD` del mes actualmente visible en el calendario. */
   function clave(numero: number): string {
-    const mes = (fixture.componentInstance as unknown as { mesVisible: () => Date }).mesVisible();
+    const mes = mesVisible();
     return `${mes.getFullYear()}-${`${mes.getMonth() + 1}`.padStart(2, '0')}-${`${numero}`.padStart(2, '0')}`;
   }
 
@@ -58,6 +84,8 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
   }
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(HOY);
     await TestBed.configureTestingModule({
       imports: [CierresExcepcionalesModal],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -68,6 +96,7 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
   afterEach(() => {
     backend.verify();
     fixture.destroy();
+    vi.useRealTimers();
   });
 
   it('muestra el título, la descripción, el aviso y semanas de siete días', () => {
@@ -82,7 +111,7 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
     expect(filas.length).toBeGreaterThanOrEqual(5);
     expect(filas.every((fila) => fila.children.length === 7)).toBe(true);
 
-    const mes = (fixture.componentInstance as unknown as { mesVisible: () => Date }).mesVisible();
+    const mes = mesVisible();
     const cantidadDias = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
     expect(dias().length).toBe(cantidadDias);
   });
@@ -112,7 +141,7 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
   it('permite cerrar días no hábiles y conserva la selección al cambiar de mes', () => {
     responderCarga([]);
 
-    const mes = (fixture.componentInstance as unknown as { mesVisible: () => Date }).mesVisible();
+    const mes = mesVisible();
     let finDeSemana = 1;
     while (![0, 6].includes(new Date(mes.getFullYear(), mes.getMonth(), finDeSemana).getDay())) {
       finDeSemana += 1;
@@ -122,9 +151,9 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
     fixture.detectChanges();
     expect(dia(finDeSemana).getAttribute('aria-pressed')).toBe('true');
 
-    host.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')?.click();
+    flecha('Mes siguiente').click();
     fixture.detectChanges();
-    host.querySelector<HTMLButtonElement>('button[aria-label="Mes anterior"]')?.click();
+    flecha('Mes anterior').click();
     fixture.detectChanges();
 
     expect(dia(finDeSemana).getAttribute('aria-pressed')).toBe('true');
@@ -202,5 +231,102 @@ describe('Cierres excepcionales (SCRUM-375)', () => {
 
     expect(host.querySelector('.cierres__error')?.getAttribute('role')).toBe('alert');
     expect(host.textContent).toContain('No pudimos cargar los cierres excepcionales');
+  });
+
+  it('no permite navegar a meses anteriores al mes actual', () => {
+    responderCarga([]);
+
+    const mesInicial = mesVisible().getTime();
+    expect(flecha('Mes anterior').disabled).toBe(true);
+
+    flecha('Mes anterior').click();
+    fixture.detectChanges();
+
+    expect(mesVisible().getTime()).toBe(mesInicial);
+  });
+
+  it('limita la navegación y los días al último mes del rango de seis meses', () => {
+    responderCarga([]);
+    avanzarMeses(6);
+
+    const ultimoMes = mesVisible();
+    expect(ultimoMes.getFullYear()).toBe(2026);
+    expect(ultimoMes.getMonth()).toBe(6);
+    expect(flecha('Mes siguiente').disabled).toBe(true);
+    expect(flecha('Mes anterior').disabled).toBe(false);
+
+    expect(dia(1).disabled).toBe(false);
+    expect(dia(2).disabled).toBe(true);
+
+    dia(2).click();
+    fixture.detectChanges();
+    expect(dia(2).getAttribute('aria-pressed')).toBe('false');
+    expect(guardar().disabled).toBe(true);
+
+    dia(1).click();
+    fixture.detectChanges();
+    expect(dia(1).getAttribute('aria-pressed')).toBe('true');
+    expect(guardar().disabled).toBe(false);
+
+    flecha('Mes siguiente').click();
+    fixture.detectChanges();
+    expect(mesVisible().getTime()).toBe(ultimoMes.getTime());
+  });
+
+  it('deshabilita los días pasados dentro del mes actual cuando hoy no es el primero', () => {
+    responderCarga([]);
+    recrearConFecha(new Date(2026, 0, 15, 12));
+    responderCarga([]);
+
+    expect(dia(14).disabled).toBe(true);
+    expect(dia(15).disabled).toBe(false);
+
+    dia(14).click();
+    fixture.detectChanges();
+    expect(dia(14).getAttribute('aria-pressed')).toBe('false');
+
+    dia(15).click();
+    fixture.detectChanges();
+    expect(dia(15).getAttribute('aria-pressed')).toBe('true');
+    expect(dia(15).classList.contains('calendario__dia--seleccionado')).toBe(true);
+    expect(guardar().disabled).toBe(false);
+    expect(flecha('Mes anterior').disabled).toBe(true);
+  });
+
+  it('calcula el límite de seis meses cruzando de año', () => {
+    responderCarga([]);
+    recrearConFecha(new Date(2026, 7, 10, 12));
+    responderCarga([]);
+
+    avanzarMeses(6);
+
+    const ultimoMes = mesVisible();
+    expect(ultimoMes.getFullYear()).toBe(2027);
+    expect(ultimoMes.getMonth()).toBe(1);
+    expect(flecha('Mes siguiente').disabled).toBe(true);
+    expect(dia(10).disabled).toBe(false);
+    expect(dia(11).disabled).toBe(true);
+  });
+
+  it('conserva al guardar los cierres históricos que quedan fuera del rango visible', () => {
+    const historicos = ['2025-12-20', '2026-01-10', '2026-07-20'];
+    responderCarga(historicos);
+
+    dia(5).click();
+    fixture.detectChanges();
+    guardar().click();
+    fixture.detectChanges();
+
+    const peticion = backend.expectOne(
+      (request) => request.method === 'PUT' && request.url.endsWith('/cierres-excepcionales'),
+    );
+    expect(peticion.request.body).toEqual({
+      fechas: ['2025-12-20', '2026-01-05', '2026-01-10', '2026-07-20'],
+    });
+    peticion.flush({
+      fechas: ['2025-12-20', '2026-01-05', '2026-01-10', '2026-07-20'],
+    });
+    fixture.detectChanges();
+    expect(guardar().disabled).toBe(true);
   });
 });

@@ -37,6 +37,20 @@ function claveValida(fecha: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(fecha);
 }
 
+/** Hoy a medianoche local: evita desplazamientos por UTC al comparar claves. */
+function hoy(): Date {
+  const ahora = new Date();
+  return new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+}
+
+/** Suma meses preservando el día; si el mes destino es más corto, usa su último día. */
+function sumarMeses(fecha: Date, meses: number): Date {
+  const anio = fecha.getFullYear();
+  const mes = fecha.getMonth() + meses;
+  const ultimoDia = new Date(anio, mes + 1, 0).getDate();
+  return new Date(anio, mes, Math.min(fecha.getDate(), ultimoDia));
+}
+
 /**
  * Configuración de cierres excepcionales de una sucursal.
  *
@@ -68,6 +82,22 @@ export class CierresExcepcionalesModal {
     'AVISO! Si se decide cerrar un dia en el que la sucursal ya tiene turnos designados, se cancelaran todos';
   protected readonly diasSemana = ['LU', 'MA', 'MI', 'JU', 'VI', 'SA', 'DO'] as const;
 
+  /** Rango seleccionable: hoy hasta seis meses después, calculado al abrir. */
+  private readonly fechaActual = hoy();
+  private readonly fechaLimite = sumarMeses(this.fechaActual, 6);
+  private readonly mesMinimo = new Date(
+    this.fechaActual.getFullYear(),
+    this.fechaActual.getMonth(),
+    1,
+  );
+  private readonly mesMaximo = new Date(
+    this.fechaLimite.getFullYear(),
+    this.fechaLimite.getMonth(),
+    1,
+  );
+  protected readonly fechaMinima = this.clave(this.fechaActual);
+  protected readonly fechaMaxima = this.clave(this.fechaLimite);
+
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -75,6 +105,13 @@ export class CierresExcepcionalesModal {
   protected readonly fechasGuardadas = signal<ReadonlySet<string>>(new Set());
   protected readonly fechasSeleccionadas = signal<ReadonlySet<string>>(new Set());
   protected readonly mesVisible = signal(this.primerMes());
+
+  protected readonly puedeRetroceder = computed(
+    () => this.mesVisible().getTime() > this.mesMinimo.getTime(),
+  );
+  protected readonly puedeAvanzar = computed(
+    () => this.mesVisible().getTime() < this.mesMaximo.getTime(),
+  );
 
   protected readonly tituloMes = computed(() =>
     new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(this.mesVisible()),
@@ -143,13 +180,13 @@ export class CierresExcepcionalesModal {
   }
 
   protected mesAnterior(): void {
-    if (this.guardando()) return;
+    if (this.guardando() || !this.puedeRetroceder()) return;
     const mes = this.mesVisible();
     this.mesVisible.set(new Date(mes.getFullYear(), mes.getMonth() - 1, 1));
   }
 
   protected mesSiguiente(): void {
-    if (this.guardando()) return;
+    if (this.guardando() || !this.puedeAvanzar()) return;
     const mes = this.mesVisible();
     this.mesVisible.set(new Date(mes.getFullYear(), mes.getMonth() + 1, 1));
   }
@@ -158,8 +195,13 @@ export class CierresExcepcionalesModal {
     return this.fechasSeleccionadas().has(clave);
   }
 
+  /** Sólo se puede elegir una fecha dentro de [hoy, hoy + 6 meses]. */
+  protected enRango(clave: string): boolean {
+    return clave >= this.fechaMinima && clave <= this.fechaMaxima;
+  }
+
   protected alternar(clave: string): void {
-    if (this.cargando() || this.guardando()) return;
+    if (this.cargando() || this.guardando() || !this.enRango(clave)) return;
     const seleccionadas = new Set(this.fechasSeleccionadas());
     if (seleccionadas.has(clave)) {
       seleccionadas.delete(clave);
@@ -212,8 +254,7 @@ export class CierresExcepcionalesModal {
   }
 
   private primerMes(): Date {
-    const hoy = new Date();
-    return new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    return new Date(this.fechaActual.getFullYear(), this.fechaActual.getMonth(), 1);
   }
 
   private clave(fecha: Date): string {

@@ -41,7 +41,7 @@
             class="calendario__flecha"
             type="button"
             aria-label="Mes anterior"
-            [disabled]="guardando()"
+            [disabled]="guardando() || !puedeRetroceder()"
             (click)="mesAnterior()"
           >
             ‹
@@ -51,7 +51,7 @@
             class="calendario__flecha"
             type="button"
             aria-label="Mes siguiente"
-            [disabled]="guardando()"
+            [disabled]="guardando() || !puedeAvanzar()"
             (click)="mesSiguiente()"
           >
             ›
@@ -75,7 +75,7 @@
                     [class.calendario__dia--seleccionado]="seleccionado(celda.clave)"
                     [attr.aria-pressed]="seleccionado(celda.clave)"
                     [attr.aria-label]="celda.etiqueta"
-                    [disabled]="guardando()"
+                    [disabled]="guardando() || !enRango(celda.clave)"
                     (click)="alternar(celda.clave)"
                   >
                     {{ celda.numero }}
