@@ -288,6 +288,21 @@
   }
 }
 
+.asignaciones { display: grid; gap: var(--space-4, 1rem); }
+.asignaciones__cabecera { display: flex; justify-content: space-between; gap: var(--space-4, 1rem); align-items: flex-start; }
+.asignaciones__cabecera h2 { margin: 0; color: var(--text); font-size: 1.35rem; }
+.asignaciones__texto { margin: 6px 0 0; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.asignaciones__error { margin: 0; padding: var(--space-3, .75rem); border-radius: var(--radius-md, .5rem); background: rgba(255,122,122,.12); border: 1px solid rgba(255,122,122,.35); color: var(--danger, #ff7a7a); }
+.asignaciones__estado { margin: 0; color: var(--muted); }
+.asignaciones__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.asignaciones__item { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.asignaciones__label { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.9rem; cursor: pointer; color: var(--text); }
+.asignaciones__label input { width: 18px; height: 18px; accent-color: var(--accent); }
+.asignaciones__nombre { font-size: 0.95rem; }
+.asignaciones__paginacion { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3, .75rem); }
+.asignaciones__pagina { color: var(--muted); font-size: 0.9rem; min-width: 3rem; text-align: center; }
+.asignaciones__acciones { display: flex; justify-content: flex-end; gap: var(--space-3, .75rem); padding-top: var(--space-3, .75rem); border-top: 1px solid var(--line); }
+
 .sr-only {
   position: absolute;
   width: 1px;

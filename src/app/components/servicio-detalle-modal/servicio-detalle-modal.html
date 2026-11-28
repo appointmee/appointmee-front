@@ -122,6 +122,17 @@
             Eliminar servicio
           </button>
         }
+        @if (puedeGestionarAsignaciones()) {
+          <button
+            dsButton
+            variant="secondary"
+            type="button"
+            class="detalle__boton"
+            (click)="abrirAsignaciones()"
+          >
+            Empleados
+          </button>
+        }
         <button
           dsButton
           variant="primary"
@@ -149,3 +160,67 @@
   (cerrar)="onEliminacionCancelada()"
   (eliminado)="onEliminado()"
 />
+
+<ds-modal
+  [open]="asignando()"
+  (close)="cerrarAsignaciones()"
+  ariaLabelledby="servicio-empleados-titulo"
+  maxWidth="560px"
+>
+  <section class="asignaciones" [attr.aria-busy]="cargandoAsignaciones() || guardandoAsignaciones()">
+    <header class="asignaciones__cabecera">
+      <div>
+        <span class="detalle__eyebrow">Asignación por sucursal</span>
+        <h2 id="servicio-empleados-titulo">Empleados</h2>
+        <p class="asignaciones__texto">Seleccioná qué empleados pueden atender este servicio</p>
+      </div>
+      <button class="detalle__cerrar" type="button" aria-label="Cerrar asignación de empleados" (click)="cerrarAsignaciones()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+    </header>
+
+    @if (exitoAsignaciones()) {
+      <p class="detalle__exito" role="status" aria-live="polite">{{ exitoAsignaciones() }}</p>
+    }
+    @if (errorAsignaciones()) {
+      <p class="asignaciones__error" role="alert">{{ errorAsignaciones() }}</p>
+    }
+
+    @if (cargandoAsignaciones()) {
+      <p class="asignaciones__estado" role="status">Cargando empleados…</p>
+    } @else if (empleadosAsignacion().length === 0) {
+      <p class="asignaciones__estado">No hay empleados activos en esta sucursal.</p>
+    } @else {
+      <ul class="asignaciones__lista">
+        @for (empleado of empleadosPaginaActual(); track empleado.id) {
+          <li class="asignaciones__item">
+            <label class="asignaciones__label">
+              <input
+                type="checkbox"
+                [checked]="estaAsignado(empleado.id)"
+                [disabled]="guardandoAsignaciones()"
+                (change)="toggleAsignacion(empleado.id, $any($event.target).checked)"
+              />
+              <span class="asignaciones__nombre">{{ empleado.apellido }}, {{ empleado.nombre }}</span>
+            </label>
+          </li>
+        }
+      </ul>
+
+      @if (totalPaginasAsignaciones() > 1) {
+        <nav class="asignaciones__paginacion" aria-label="Paginación de empleados">
+          <button dsButton variant="secondary" type="button" [disabled]="paginaAsignaciones() === 1 || guardandoAsignaciones()" (click)="paginaAnterior()">Anterior</button>
+          <span class="asignaciones__pagina" aria-live="polite">{{ paginaAsignaciones() }} / {{ totalPaginasAsignaciones() }}</span>
+          <button dsButton variant="secondary" type="button" [disabled]="paginaAsignaciones() === totalPaginasAsignaciones() || guardandoAsignaciones()" (click)="paginaSiguiente()">Siguiente</button>
+        </nav>
+      }
+    }
+
+    <footer class="asignaciones__acciones">
+      <button dsButton variant="secondary" type="button" [disabled]="guardandoAsignaciones()" (click)="cerrarAsignaciones()">Cancelar</button>
+      <button dsButton variant="primary" type="button" [disabled]="cargandoAsignaciones() || guardandoAsignaciones()" [attr.aria-busy]="guardandoAsignaciones()" (click)="guardarAsignaciones()">
+        {{ guardandoAsignaciones() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </footer>
+  </section>
+</ds-modal>
