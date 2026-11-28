@@ -447,6 +447,23 @@ describe('Mis Turnos', () => {
     expect(detalle.querySelector('.aviso-baja')).toBeNull();
   });
 
+  it('resume la dirección histórica con el mismo formato que el detalle de sucursal', async () => {
+    flushLista();
+    await abrirDetalleDe('Corte de pelo', 1, {
+      ...DETALLE_HISTORICO,
+      sucursal: {
+        ...SUCURSAL_HISTORICA,
+        direccion:
+          'Av. Siempre Viva 123, B7600GWE Mar del Plata, Provincia de Buenos Aires, Argentina',
+      },
+    });
+
+    const detalle = dialogo();
+    expect(detalle.textContent).toContain('Av. Siempre Viva 123, Mar del Plata');
+    expect(detalle.textContent).not.toContain('Provincia de Buenos Aires');
+    expect(detalle.textContent).not.toContain('B7600GWE');
+  });
+
   it('oculta el enlace y avisa cuando la sucursal del turno fue dada de baja', async () => {
     flushLista();
     await abrirDetalleDe('Corte de pelo', 1, {
