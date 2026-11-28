@@ -19,6 +19,7 @@ import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
 import { humanizarCategoria } from '../../models/solicitud-empleado';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
+import { formatearDireccionResumida } from '../../shared/direccion';
 import { SucursalDetalleDTO } from '../../models/sucursal';
 import {
   MENSAJE_EMPLEADO_DESVINCULADO,
@@ -119,10 +120,11 @@ export class TurnoDetalleModal {
     const actual = this.sucursal();
     if (!historica && !actual) return null;
 
+    const direccion = historica?.direccion ?? actual?.direccion ?? null;
     return {
       id: historica?.id ?? actual?.id ?? null,
       nombre: historica?.nombre ?? actual?.nombre ?? '',
-      direccion: historica?.direccion ?? actual?.direccion ?? null,
+      direccion: formatearDireccionResumida(direccion),
       telefono: historica?.telefono ?? actual?.telefono ?? null,
       categoria: historica?.categoria ?? actual?.categoria ?? null,
       fotoPerfil: historica?.fotoPerfil ?? actual?.fotoPerfil ?? null,

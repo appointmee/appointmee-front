@@ -40,6 +40,7 @@ import {
   TurnoMiniDTO,
 } from '../../models/turno';
 import { SucursalMiniDTO } from '../../models/sucursal';
+import { formatearDireccionResumida } from '../../shared/direccion';
 import { pagoService } from '../../services/pago-service';
 import { reseniaService } from '../../services/resenia-service';
 import { servicioService } from '../../services/servicio-service';
@@ -173,7 +174,7 @@ export class MisTurnos {
     return {
       id: historica?.id ?? actual?.id ?? null,
       nombre: historica?.nombre ?? actual?.nombre ?? '',
-      direccion: historica?.direccion ?? null,
+      direccion: formatearDireccionResumida(historica?.direccion),
       telefono: historica?.telefono ?? null,
       categoria: historica?.categoria ?? actual?.categoria ?? null,
       fotoPerfil: historica?.fotoPerfil ?? actual?.fotoPerfil ?? null,
