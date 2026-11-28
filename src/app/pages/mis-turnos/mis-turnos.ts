@@ -49,9 +49,16 @@ import { turnoService } from '../../services/turno-service';
 
 type FiltroEstado = EstadoTurno | 'TODOS';
 
+interface SolicitudLista {
+  readonly pagina: number;
+  readonly filtro: FiltroEstado;
+}
+
+const LISTA_INICIAL: SolicitudLista = { pagina: 0, filtro: 'TODOS' };
+
 type ResultadoLista =
-  | { readonly ok: true; readonly pagina: PaginaTurnosDTO; readonly paginaSolicitada: number }
-  | { readonly ok: false; readonly paginaSolicitada: number; readonly error: unknown };
+  | { readonly ok: true; readonly pagina: PaginaTurnosDTO; readonly solicitud: SolicitudLista }
+  | { readonly ok: false; readonly solicitud: SolicitudLista; readonly error: unknown };
 
 type ContextoError = 'lista' | 'detalle' | 'sucursal';
 
@@ -126,7 +133,7 @@ export class MisTurnos {
   );
   private enlaceAbierto = false;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly recargar = new Subject<number>();
+  private readonly recargar = new Subject<SolicitudLista>();
   private readonly formatoMoneda = new Intl.NumberFormat('es-AR', {
     style: 'currency',
     currency: 'ARS',
@@ -227,24 +234,9 @@ export class MisTurnos {
     return pertenece ? nombreCompleto : `${nombreCompleto} (Ya no forma parte de la sucursal)`;
   });
 
-  protected readonly turnosFiltrados = computed(() => {
-    const filtro = this.filtro();
-    return filtro === 'TODOS'
-      ? this.turnos()
-      : this.turnos().filter((turno) => turno.estadoTurno === filtro);
-  });
-
-  /** El filtro es local: sólo se aplica a los turnos de la página cargada. */
-  protected readonly resumenFiltro = computed(() => {
-    if (this.filtro() === 'TODOS') return null;
-    return `${this.turnosFiltrados().length} de ${this.turnos().length} turnos de esta página coinciden con el filtro.`;
-  });
-
   protected readonly contadorAriaLabel = computed(() => {
     const total = this.totalElementos();
-    const base = total === 1 ? '1 turno en total' : `${total} turnos en total`;
-    const resumen = this.resumenFiltro();
-    return resumen ? `${base}. ${resumen}` : base;
+    return total === 1 ? '1 turno en total' : `${total} turnos en total`;
   });
 
   protected readonly detalleTitulo = computed(
@@ -327,19 +319,20 @@ export class MisTurnos {
   constructor() {
     this.recargar
       .pipe(
-        startWith(0),
-        switchMap((paginaSolicitada) => {
+        startWith(LISTA_INICIAL),
+        switchMap((solicitud) => {
           this.cargando.set(this.turnos().length === 0 && !this.error());
-          return this.turnosApi.propiosPaginado(paginaSolicitada).pipe(
+          const estadoTurno = solicitud.filtro === 'TODOS' ? null : solicitud.filtro;
+          return this.turnosApi.propiosPaginado(solicitud.pagina, estadoTurno).pipe(
             map(
               (pagina): ResultadoLista => ({
                 ok: true,
                 pagina,
-                paginaSolicitada,
+                solicitud,
               }),
             ),
             catchError((error: unknown) =>
-              of<ResultadoLista>({ ok: false, paginaSolicitada, error }),
+              of<ResultadoLista>({ ok: false, solicitud, error }),
             ),
           );
         }),
@@ -351,18 +344,18 @@ export class MisTurnos {
   protected cambiarFiltro(event: Event): void {
     const valor = (event.target as HTMLSelectElement).value as FiltroEstado;
     if (ESTADOS.some((estado) => estado.valor === valor)) {
-      this.filtro.set(valor);
+      this.aplicarFiltro(valor);
     }
   }
 
   protected limpiarFiltro(): void {
-    this.filtro.set('TODOS');
+    this.aplicarFiltro('TODOS');
   }
 
   protected reintentar(): void {
     if (this.reintentando()) return;
     this.reintentando.set(true);
-    this.recargar.next(this.pagina());
+    this.recargar.next({ pagina: this.pagina(), filtro: this.filtro() });
   }
 
   /** ds-pagination emite páginas 1-based; el backend espera 0-based. */
@@ -381,7 +374,21 @@ export class MisTurnos {
     this.turnos.set([]);
     this.error.set(null);
     this.cargando.set(true);
-    this.recargar.next(destino);
+    this.recargar.next({ pagina: destino, filtro: this.filtro() });
+  }
+
+  /** Cada filtro arranca en la primera página y descarta el estado anterior. */
+  private aplicarFiltro(filtro: FiltroEstado): void {
+    if (filtro === this.filtro()) return;
+
+    this.filtro.set(filtro);
+    this.pagina.set(0);
+    this.turnos.set([]);
+    this.totalElementos.set(0);
+    this.totalPaginas.set(0);
+    this.error.set(null);
+    this.cargando.set(true);
+    this.recargar.next({ pagina: 0, filtro });
   }
 
   protected abrirDetalle(turno: TurnoMiniDTO): void {
@@ -613,7 +620,12 @@ export class MisTurnos {
   }
 
   private aplicarLista(resultado: ResultadoLista): void {
-    if (resultado.paginaSolicitada !== this.pagina()) return;
+    if (
+      resultado.solicitud.pagina !== this.pagina() ||
+      resultado.solicitud.filtro !== this.filtro()
+    ) {
+      return;
+    }
 
     if (!resultado.ok) {
       this.error.set(this.mensajeError(resultado.error, 'lista'));

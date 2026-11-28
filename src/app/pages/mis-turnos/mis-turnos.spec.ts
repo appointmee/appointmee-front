@@ -151,16 +151,34 @@ describe('Mis Turnos', () => {
       readonly totalElements?: number;
       readonly totalPages?: number;
       readonly number?: number;
+      readonly estadoTurno?: string | null;
     } = {},
   ): void {
     const pagina = opciones.number ?? 0;
     const peticion = backend.expectOne(
       (request) =>
         request.url.endsWith('/turnos/propios/paginado') &&
-        request.params.get('page') === String(pagina),
+        request.params.get('page') === String(pagina) &&
+        (opciones.estadoTurno === undefined ||
+          (opciones.estadoTurno === null
+            ? !request.params.has('estadoTurno')
+            : request.params.get('estadoTurno') === opciones.estadoTurno)),
     );
     expect(peticion.request.method).toBe('GET');
-    peticion.flush(paginaTurnos(turnos, { ...opciones, number: pagina }));
+    peticion.flush(
+      paginaTurnos(turnos, {
+        totalElements: opciones.totalElements,
+        totalPages: opciones.totalPages,
+        number: pagina,
+      }),
+    );
+    fixture.detectChanges();
+  }
+
+  function seleccionarFiltro(valor: string): void {
+    const select = html.querySelector('select') as HTMLSelectElement;
+    select.value = valor;
+    select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
 
@@ -296,30 +314,40 @@ describe('Mis Turnos', () => {
     expect(html.querySelector('.panel__contador')?.textContent?.trim()).toBe('3');
   });
 
-  it('toma el total del backend y aclara cuántos turnos de la página filtra el estado', () => {
-    flushLista(TURNOS, { totalElements: 27, totalPages: 3 });
+  it('toma del backend el total y la paginación del filtro seleccionado', () => {
+    flushLista(TURNOS, { totalElements: 27, totalPages: 3, estadoTurno: null });
 
-    const contador = html.querySelector('.panel__contador');
-    expect(contador?.textContent?.trim()).toBe('27');
-    expect(contador?.getAttribute('aria-label')).toContain('27 turnos en total');
+    expect(html.querySelector('.panel__contador')?.textContent?.trim()).toBe('27');
+    expect(html.querySelector('.panel__contador')?.getAttribute('aria-label')).toContain(
+      '27 turnos en total',
+    );
 
-    const select = html.querySelector('select') as HTMLSelectElement;
-    select.value = 'CANCELADO';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    seleccionarFiltro('CANCELADO');
+
+    flushLista([TURNOS[1]], {
+      totalElements: 4,
+      totalPages: 1,
+      estadoTurno: 'CANCELADO',
+    });
 
     expect(botonesTurno()).toHaveLength(1);
-    expect(html.querySelector('.panel__conteo-detalle')?.textContent).toContain(
-      '1 de 3 turnos de esta página coinciden con el filtro',
+    expect(botonesTurno()[0].textContent).toContain('Color completo');
+    expect(html.querySelector('.panel__contador')?.textContent?.trim()).toBe('4');
+    expect(html.querySelector('.panel__contador')?.getAttribute('aria-label')).toContain(
+      '4 turnos en total',
     );
-    expect(contador?.getAttribute('aria-label')).toContain(
-      '1 de 3 turnos de esta página',
+    expect(html.querySelector('.panel__conteo-detalle')).toBeNull();
+    expect(html.textContent).not.toContain('cumplen con este filtro');
+    expect(html.querySelector('ds-pagination')).toBeNull();
+    backend.expectNone(
+      (request) =>
+        request.url.endsWith('/turnos/propios/paginado') &&
+        !request.params.has('estadoTurno'),
     );
-    backend.expectNone((request) => request.url.endsWith('/turnos/propios/paginado'));
   });
 
   it('navega a la página 2 con page=1 y muestra los turnos devueltos', () => {
-    flushLista(TURNOS, { totalElements: 20, totalPages: 2 });
+    flushLista(TURNOS, { totalElements: 20, totalPages: 2, estadoTurno: null });
 
     const paginacion = html.querySelector('ds-pagination');
     expect(paginacion).not.toBeNull();
@@ -339,33 +367,46 @@ describe('Mis Turnos', () => {
         puntuacion: null,
       },
     ];
-    const peticion = backend.expectOne(
-      (request) =>
-        request.url.endsWith('/turnos/propios/paginado') &&
-        request.params.get('page') === '1',
-    );
-    peticion.flush(paginaTurnos(segundaPagina, { totalElements: 20, totalPages: 2, number: 1 }));
-    fixture.detectChanges();
+    flushLista(segundaPagina, {
+      totalElements: 20,
+      totalPages: 2,
+      number: 1,
+      estadoTurno: null,
+    });
 
     expect(botonesTurno()).toHaveLength(1);
     expect(botonesTurno()[0].textContent).toContain('Pedicura');
     expect(html.querySelector('.panel__contador')?.textContent?.trim()).toBe('20');
-    expect(paginacion?.textContent).toContain('Página 2 de 2');
+    expect(html.querySelector('ds-pagination')?.textContent).toContain('Página 2 de 2');
   });
 
-  it('filtra por estado y permite volver a ver todos', () => {
-    flushLista();
-    const select = html.querySelector('select') as HTMLSelectElement;
+  it('envía el estado al backend, reinicia la página y permite volver a ver todos', () => {
+    flushLista(TURNOS, { totalElements: 20, totalPages: 2, estadoTurno: null });
 
-    select.value = 'CANCELADO';
-    select.dispatchEvent(new Event('change'));
+    (html.querySelector('.ds-pagination__next') as HTMLButtonElement).click();
     fixture.detectChanges();
+    flushLista(TURNOS, {
+      totalElements: 20,
+      totalPages: 2,
+      number: 1,
+      estadoTurno: null,
+    });
+    expect(html.querySelector('ds-pagination')?.textContent).toContain('Página 2 de 2');
+
+    seleccionarFiltro('CANCELADO');
+    flushLista([TURNOS[1]], {
+      totalElements: 3,
+      totalPages: 1,
+      estadoTurno: 'CANCELADO',
+    });
+
     expect(botonesTurno()).toHaveLength(1);
     expect(botonesTurno()[0].textContent).toContain('Color completo');
+    expect(html.querySelector('ds-pagination')).toBeNull();
+    expect(html.querySelector('.panel__contador')?.textContent?.trim()).toBe('3');
 
-    select.value = 'PAGO_RECHAZADO';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    seleccionarFiltro('PAGO_RECHAZADO');
+    flushLista([], { totalElements: 0, totalPages: 0, estadoTurno: 'PAGO_RECHAZADO' });
     expect(html.textContent).toContain('No tenés turnos con ese estado');
 
     const verTodos = Array.from(html.querySelectorAll('button')).find((boton) =>
@@ -373,7 +414,33 @@ describe('Mis Turnos', () => {
     ) as HTMLButtonElement;
     verTodos.click();
     fixture.detectChanges();
+
+    flushLista(TURNOS, { totalElements: 20, totalPages: 2, estadoTurno: null });
     expect(botonesTurno()).toHaveLength(3);
+    expect(html.querySelector('ds-pagination')?.textContent).toContain('Página 1 de 2');
+  });
+
+  it('oculta la paginación cuando el filtro devuelve diez turnos o menos', () => {
+    flushLista(TURNOS, { totalElements: 11, totalPages: 2, estadoTurno: null });
+    expect(html.querySelector('ds-pagination')).not.toBeNull();
+
+    const diezConfirmados = Array.from({ length: 10 }, (_, indice) => ({
+      id: 100 + indice,
+      nombreServicio: `Servicio ${indice + 1}`,
+      fechaTurno: '2026-11-20T10:00:00',
+      estadoTurno: 'CONFIRMADO',
+      puntuacion: null,
+    }));
+
+    seleccionarFiltro('CONFIRMADO');
+    flushLista(diezConfirmados, {
+      totalElements: 10,
+      totalPages: 1,
+      estadoTurno: 'CONFIRMADO',
+    });
+
+    expect(botonesTurno()).toHaveLength(10);
+    expect(html.querySelector('ds-pagination')).toBeNull();
   });
 
   it('muestra el estado vacío cuando el cliente todavía no tiene turnos', () => {
@@ -399,7 +466,7 @@ describe('Mis Turnos', () => {
     expect(reintentar.disabled).toBe(true);
     expect(reintentar.getAttribute('aria-busy')).toBe('true');
 
-    flushLista();
+    flushLista(TURNOS, { estadoTurno: null });
     expect(botonesTurno()).toHaveLength(3);
     expect(html.querySelector('[role="alert"]')).toBeNull();
   });
