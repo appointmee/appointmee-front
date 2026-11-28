@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -49,6 +50,12 @@ export class SolicitudesEmpleadoEnviadasHistorial {
   protected readonly totalPaginas = signal(0);
   protected readonly total = signal(0);
   protected readonly tamanoPagina = TAMANO_PAGINA;
+
+  /** Vuelve al listado de solicitudes de la sucursal, no al menú del gestor. */
+  protected readonly volverLink = computed<readonly (string | number)[]>(() => {
+    const id = this.sucursalId();
+    return id === null ? ['/mis-sucursales'] : ['/mis-sucursales', id, 'solicitudes'];
+  });
 
   constructor() {
     this.route.paramMap
