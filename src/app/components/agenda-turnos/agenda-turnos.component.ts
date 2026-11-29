@@ -86,18 +86,13 @@ export class AgendaTurnosComponent {
       const esApertura = abreTodos ? true : aperturaSet.has(dow);
       const cerrado = this.diasCerrados().has(fecha);
       const baseHabil = esApertura && !cerrado;
-      let habilitado = baseHabil;
-      if (usarDias) {
-        if (cargandoDias) {
-          habilitado = false;
-        } else {
-          habilitado = diasSet.has(fecha) && baseHabil;
-        }
+      if (usarDias && (cargandoDias || !diasSet.has(fecha) || !baseHabil)) {
+        continue;
       }
       opciones.push({
         fecha,
         dia: day,
-        habilitado,
+        habilitado: baseHabil,
         etiquetaSemana: this.etiquetaSemana(d),
       });
     }

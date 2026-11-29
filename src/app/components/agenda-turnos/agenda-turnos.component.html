@@ -32,6 +32,7 @@
         <button
           type="button"
           class="agenda__dia"
+          [attr.data-fecha]="d.fecha"
           [class.agenda__dia--activo]="diaSeleccionadoSignal() === d.fecha"
           [disabled]="!d.habilitado || cargandoDiasConTurno()"
           (click)="seleccionarDia(d.fecha, d.habilitado)"
