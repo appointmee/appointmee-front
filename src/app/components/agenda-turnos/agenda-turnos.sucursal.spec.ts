@@ -102,6 +102,7 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
 
     expect(horas).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
     expect(host.querySelector('.agenda__grid')).toBeNull();
+    expect(host.querySelector('.agenda__bloques')).toBeNull();
   });
 
   it('usa la misma grilla de columnas en el encabezado y en el cuerpo, con separación consistente', () => {

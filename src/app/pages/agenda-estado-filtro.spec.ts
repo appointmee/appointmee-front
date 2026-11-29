@@ -354,4 +354,43 @@ describe('Agenda: días con turno y cambio de filtro de estado', () => {
     backend.verify();
     fixture.destroy();
   });
+
+  it.each(CONTEXTOS)(
+    'informa con el mensaje acordado que no hay turnos para el estado en %s',
+    async (contexto) => {
+      const mensaje = 'No hay turnos para el estado seleccionado en este mes.';
+      const { backend, fixture, html } = await preparar(contexto, { dias: [] });
+
+      expect(html.textContent).toContain(mensaje);
+      expect(html.querySelector('.agenda__hint[role="status"]')).not.toBeNull();
+
+      backend.verify();
+      fixture.destroy();
+    },
+  );
+
+  it('actualiza el mensaje al cambiar de un estado con turnos a otro sin turnos', async () => {
+    const mensaje = 'No hay turnos para el estado seleccionado en este mes.';
+    const fecha = primerDiaConWeekday(2);
+    const cfg = CONFIG.cliente;
+    const conTurnos = turno(1, 'Corte confirmado', cfg.estadoInicial, `${fecha}T09:00:00`);
+    const { backend, fixture, html } = await preparar('cliente', {
+      dias: [fecha],
+      turnos: [conTurnos],
+      diasApertura: ['TUESDAY'],
+    });
+
+    expect(html.textContent).not.toContain(mensaje);
+
+    cambiarEstado(html, fixture, 'REALIZADO');
+    // La carga del nuevo estado todavía está en curso: no debe mostrarse el vacío.
+    expect(html.textContent).not.toContain(mensaje);
+
+    una(backend, cfg.diasUrl, 'REALIZADO').flush([]);
+    fixture.detectChanges();
+    expect(html.textContent).toContain(mensaje);
+
+    backend.verify();
+    fixture.destroy();
+  });
 });
