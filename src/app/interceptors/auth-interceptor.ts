@@ -22,10 +22,11 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const observabilityEvent = request.method === 'POST' && path === '/observabilidad/error';
   if (observabilityEvent) return next(request);
 
+  // SCRUM-376: disponibilidad sigue siendo pública para anónimos, pero si hay sesión
+  // debe enviar el JWT para que el backend filtre horarios incompatibles del cliente.
   const lecturaPublica = request.method === 'GET' && (
     /^\/sucursales\/(listar(?:\/filtrar)?|categorias|\d+(?:\/(elegir-empleado|resenias))?)$/.test(path)
     ||  /^\/servicios\/(?:listar\/sucursal\/\d+|\d+(?:\/empleados-habilitados)?)$/.test(path)
-    || /^\/turnos\/disponibilidad\/empleado\/\d+\/servicio\/\d+$/.test(path)
   );
   if (lecturaPublica) return next(request);
 
