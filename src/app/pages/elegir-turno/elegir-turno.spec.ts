@@ -191,22 +191,11 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
       .flush(dias);
   }
 
-  function responderTurnosPropios(turnos: readonly Record<string, unknown>[] = []): void {
-    const pendientes = backend.match((request) =>
-      request.url.endsWith('/turnos/propios'),
-    );
-    pendientes.forEach((request) => {
-      if (!request.cancelled) {
-        request.flush(turnos);
-      }
-    });
-  }
-
   async function abrir(url = RUTA_BASE): Promise<HTMLElement> {
     await navegar(url);
     responderContexto();
     responderDisponibilidad();
-    responderTurnosPropios();    await fixture.whenStable();
+    await fixture.whenStable();
     fixture.detectChanges();
     return host();
   }
@@ -562,7 +551,7 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
     expect(texto(hostElement)).toContain('Cargando días y horarios disponibles');
 
     responderDisponibilidad();
-    responderTurnosPropios();    await fixture.whenStable();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(hostElement.querySelectorAll('.dia--skeleton')).toHaveLength(0);
@@ -576,7 +565,6 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
       { fecha: '2030-12-21', horarios: [] },
       { fecha: '2030-12-22', horarios: [] },
     ]);
-    responderTurnosPropios();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -628,7 +616,7 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
     expect(reintentando.textContent).toContain('Reintentando');
 
     responderDisponibilidad();
-    responderTurnosPropios();    await fixture.whenStable();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(hostElement.querySelector('.aviso--error')).toBeNull();
@@ -708,7 +696,7 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
     expect(texto(hostElement)).toContain('La conexión volvió');
 
     responderDisponibilidad();
-    responderTurnosPropios();    await fixture.whenStable();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(texto(hostElement)).not.toContain('Sin conexión a internet');
@@ -746,7 +734,7 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush({}, { status: 500, statusText: 'Server Error' });
     responderDisponibilidad();
-    responderTurnosPropios();    await fixture.whenStable();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const hostElement = host();
@@ -930,3 +918,4 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
     navegar.mockRestore();
   });
 });
+
