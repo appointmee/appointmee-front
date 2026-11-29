@@ -114,6 +114,15 @@ export class ResultadoPago {
     }
   });
 
+  /** El plazo lo define el backend; el frontend sólo lo muestra. */
+  protected readonly avisoVencimiento = computed(() => {
+    const minutos = this.detalle()?.minutosVencimientoPago;
+    if (typeof minutos !== 'number' || !Number.isFinite(minutos) || minutos <= 0) {
+      return null;
+    }
+    return `¡AVISO! Tenés ${minutos} minutos para acreditar el pago de tu reserva antes de que se rechace.`;
+  });
+
   constructor() {
     this.leerContexto();
     void this.consultarEstado();

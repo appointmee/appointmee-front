@@ -131,4 +131,6 @@ export interface TurnoClienteDetalleDTO {
   readonly empleadoActivo?: boolean;
   readonly empleadoPerteneceASucursal?: boolean;
   readonly sucursalActiva?: boolean;
+  /** Minutos que informa el backend para acreditar el pago antes del rechazo. */
+  readonly minutosVencimientoPago?: number;
 }

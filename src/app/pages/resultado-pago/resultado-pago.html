@@ -30,6 +30,14 @@
           <span class="tarjeta__estado-etiqueta">Estado del turno</span>
           <span class="tarjeta__estado-valor">{{ estadoPagoTexto() }}</span>
         </div>
+
+        <p class="tarjeta__pago">
+          Podés pagar el turno desde la sección 'Mis turnos' siempre y cuando siga en estado PENDIENTE.
+        </p>
+
+        @if (avisoVencimiento(); as aviso) {
+          <p class="tarjeta__aviso" role="alert">{{ aviso }}</p>
+        }
       }
 
       @if (estado() === 'pending') {
@@ -51,5 +59,3 @@
     </div>
   </div>
 </section>
-EOF
-echo done

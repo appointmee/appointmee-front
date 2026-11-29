@@ -107,6 +107,27 @@
   line-height: 1.6;
 }
 
+.tarjeta__pago {
+  max-width: 420px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.tarjeta__aviso {
+  max-width: 420px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .tarjeta__estado {
   display: grid;
   gap: 2px;
