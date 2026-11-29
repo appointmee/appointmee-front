@@ -111,22 +111,22 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
     expect(turnosAna).toHaveLength(2);
 
     expect(ana.style.top).toBe('0px');
-    expect(ana.style.height).toBe('62px');
+    expect(ana.style.height).toBe('76px');
     expect(ana.textContent).toContain('09:00 - 09:45');
 
-    expect(beto.style.top).toBe('44px');
-    expect(beto.style.height).toBe('84px');
+    expect(beto.style.top).toBe('56px');
+    expect(beto.style.height).toBe('104px');
     expect(beto.textContent).toContain('09:30 - 10:30');
 
-    expect(segundo.style.top).toBe('88px');
-    expect(segundo.style.height).toBe('40px');
+    expect(segundo.style.top).toBe('112px');
+    expect(segundo.style.height).toBe('48px');
     expect(segundo.textContent).toContain('10:00 - 10:30');
 
     // Todas las columnas comparten la misma altura del eje.
     expect(columnas().map((col) => col.style.height)).toEqual([
-      '220px',
-      '220px',
-      '220px',
+      '280px',
+      '280px',
+      '280px',
     ]);
   });
 

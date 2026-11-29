@@ -316,4 +316,42 @@ describe('Agenda: días con turno y cambio de filtro de estado', () => {
 
     fixture.destroy();
   });
+
+  it('habilita en sucursal solo las fechas con turnos del estado informado por el backend', async () => {
+    const confirmada = primerDiaConWeekday(2);
+    const cancelada = primerDiaConWeekday(3);
+    const { backend, fixture, html } = await preparar('sucursal', {
+      dias: [confirmada],
+      diasApertura: ['TUESDAY', 'WEDNESDAY'],
+      turnos: [turno(1, 'Corte confirmado', 'CONFIRMADO', `${confirmada}T09:00:00`)],
+    });
+
+    expect(fechasVisibles(html)).toEqual([confirmada]);
+    expect(fechasVisibles(html)).not.toContain(cancelada);
+
+    cambiarEstado(html, fixture, 'CANCELADO');
+    expect(fechasVisibles(html)).toEqual([]);
+
+    const diasCancelados = una(backend, CONFIG.sucursal.diasUrl, 'CANCELADO');
+    expect(diasCancelados.request.params.get('estadoTurno')).toBe('CANCELADO');
+    diasCancelados.flush([cancelada]);
+    fixture.detectChanges();
+    expect(fechasVisibles(html)).toEqual([cancelada]);
+
+    backend.verify();
+    fixture.destroy();
+  });
+
+  it('no habilita ningún día en sucursal si no hay turnos para el estado elegido', async () => {
+    const { backend, fixture, html } = await preparar('sucursal', {
+      dias: [],
+      diasApertura: ['TUESDAY', 'WEDNESDAY'],
+    });
+
+    expect(fechasVisibles(html)).toEqual([]);
+    expect(html.textContent).toContain('No hay turnos para el estado seleccionado');
+
+    backend.verify();
+    fixture.destroy();
+  });
 });
