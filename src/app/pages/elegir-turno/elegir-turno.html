@@ -333,7 +333,6 @@
                 role="radiogroup"
                 aria-labelledby="fechas-titulo"
                 aria-describedby="fechas-ayuda"
-                (wheel)="onRuedaDias($event)"
                 (scroll)="actualizarEstadoDesplazamientoDias()"
               >
                 @for (dia of diasDisponibles(); track trackFecha($index, dia)) {

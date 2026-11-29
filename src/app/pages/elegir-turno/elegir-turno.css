@@ -249,13 +249,16 @@
   font-size: 0.85rem;
 }
 
-/* Días disponibles: fila horizontal única desplazable, centrada cuando cabe. */
+/* Días disponibles: fila horizontal única desplazable. */
 .dias-carousel-wrapper {
   position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .dias-nav {
@@ -297,33 +300,26 @@
   display: flex;
   flex-wrap: nowrap;
   gap: 12px;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-behavior: smooth;
-  justify-content: center;
+  justify-content: flex-start;
   padding: 4px 4px 10px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(247, 198, 90, 0.35) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
 }
 
 .dias::-webkit-scrollbar {
-  height: 8px;
-}
-
-.dias::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(247, 198, 90, 0.35);
-}
-
-.dias::-webkit-scrollbar-track {
-  background: transparent;
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .dia {
+  flex-shrink: 0;
   position: relative;
   display: grid;
   place-items: center;
@@ -1061,6 +1057,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dias {
+    scroll-behavior: auto;
+  }
   .dia,
   .horario,
   .volver,

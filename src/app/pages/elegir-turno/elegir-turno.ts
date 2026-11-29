@@ -5,8 +5,10 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  NgZone,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -100,6 +102,7 @@ export class ElegirTurno {
   private readonly reservaContexto = inject(reservaContextoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly location = inject(Location);
+  private readonly ngZone = inject(NgZone);
 
   protected readonly sucursalId = signal<number | null>(null);
   protected readonly servicioId = signal<number | null>(null);
@@ -283,25 +286,52 @@ export class ElegirTurno {
     if (!el) return;
     const maxScroll = el.scrollWidth - el.clientWidth;
     const left = el.scrollLeft;
-    this.puedeDesplazarDiasIzquierda.set(left > 1);
-    this.puedeDesplazarDiasDerecha.set(maxScroll - left > 1);
+    const puedeIzq = left > 2;
+    const puedeDer = maxScroll - left > 2;
+    if (this.puedeDesplazarDiasIzquierda() !== puedeIzq) {
+      this.puedeDesplazarDiasIzquierda.set(puedeIzq);
+    }
+    if (this.puedeDesplazarDiasDerecha() !== puedeDer) {
+      this.puedeDesplazarDiasDerecha.set(puedeDer);
+    }
+  }
+
+  private reducedMotion(): boolean {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  }
+
+  private centrarDiaSeleccionado(fecha: string): void {
+    const container = this.diasCarousel()?.nativeElement;
+    if (!container) return;
+    const el = this.host.nativeElement.querySelector<HTMLElement>(`[data-fecha="${fecha}"]`);
+    if (!el) return;
+    const left = el.offsetLeft - container.clientWidth / 2 + el.clientWidth / 2;
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ left, behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+    } else {
+      container.scrollLeft = left;
+    }
+    window.setTimeout(() => this.actualizarEstadoDesplazamientoDias(), 350);
   }
 
   protected desplazarDias(direccion: -1 | 1): void {
     const el = this.diasCarousel()?.nativeElement;
     if (!el) return;
-    const paso = Math.max(el.clientWidth * 0.75, 220);
-    el.scrollBy({ left: direccion * paso, behavior: 'smooth' });
+    const paso = Math.max(el.clientWidth * 0.9, 240);
+    el.scrollBy({ left: direccion * paso, behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+    window.setTimeout(() => this.actualizarEstadoDesplazamientoDias(), 350);
   }
 
-  protected onRuedaDias(event: WheelEvent): void {
+  private onWheelDias = (event: WheelEvent): void => {
     const el = this.diasCarousel()?.nativeElement;
     if (!el) return;
-    const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
-    if (delta === 0) return;
-    el.scrollLeft += delta;
+    // eslint-disable-next-line no-console
+    console.log('wheel', event.deltaY);
     event.preventDefault();
-  }
+    el.scrollTo({ left: el.scrollLeft + event.deltaY + event.deltaX, behavior: 'auto' });
+    this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias());
+  };
 
   protected fotoEmpleado(): string {
     return fotoPerfilDe(this.empleado()) ?? this.placeholderAvatar;
@@ -382,6 +412,32 @@ export class ElegirTurno {
     this.cargarContexto(sucursalId, servicioId, empleadoId);
     this.cargarDisponibilidad(empleadoId, servicioId);
 
+    effect((onCleanup) => {
+      const ref = this.diasCarousel();
+      const el = ref?.nativeElement;
+      if (!el || typeof window === 'undefined') {
+        return;
+      }
+      this.actualizarEstadoDesplazamientoDias();
+      this.ngZone.runOutsideAngular(() => {
+        el.addEventListener('wheel', this.onWheelDias, { passive: false });
+      });
+      const onResize = () => this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias());
+      this.ngZone.runOutsideAngular(() => {
+        window.addEventListener('resize', onResize);
+      });
+      const ro =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(() => this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias()))
+          : null;
+      ro?.observe(el);
+      onCleanup(() => {
+        el.removeEventListener('wheel', this.onWheelDias);
+        window.removeEventListener('resize', onResize);
+        ro?.disconnect();
+      });
+    });
+
     afterNextRender(() => {
       this.actualizarEstadoDesplazamientoDias();
       if (typeof window !== 'undefined') {
@@ -436,6 +492,7 @@ export class ElegirTurno {
     if (enfocarPrimerHorario) {
       queueMicrotask(() => this.enfocarPrimerHorario());
     }
+    queueMicrotask(() => this.centrarDiaSeleccionado(fecha));
   }
 
   protected seleccionarHora(hora: string): void {
@@ -840,6 +897,7 @@ export class ElegirTurno {
       }
 
       this.fechaSeleccionada.set(dia.fecha);
+      queueMicrotask(() => this.centrarDiaSeleccionado(dia.fecha));
 
       if (!this.horaUrl) {
         return;
