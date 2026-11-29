@@ -891,6 +891,32 @@ describe('US-TURN-08 · Ver disponibilidad y elegir horario', () => {
     expect(texto()).toContain('Enlace de pago');
   });
 
+  it('muestra la dirección resumida de la sucursal en el resumen del paso de pago', async () => {
+    const direccionCompleta =
+      '25 de Mayo 2899, B7600GWG Mar del Plata, Provincia de Buenos Aires, Argentina';
+    auth.autenticado.set(true);
+    auth.tieneAlgunRol.mockReturnValue(true);
+    await abrir();
+    await seleccionarDia('2030-12-20');
+    await seleccionarHora('10:00:00');
+
+    continuar().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    responderContexto({ ...SUCURSAL, direccion: direccionCompleta });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const detalle = host().querySelector<HTMLElement>('.resumen-card__detalle');
+    expect(detalle?.textContent?.trim()).toBe('25 de Mayo 2899, Mar del Plata');
+    expect(detalle?.getAttribute('title')).toBe(direccionCompleta);
+    expect(texto()).not.toContain('Provincia de Buenos Aires');
+  });
+
   it('bloquea navegaciones duplicadas mientras se procesa el paso final', async () => {
     auth.autenticado.set(true);
     auth.tieneAlgunRol.mockReturnValue(true);

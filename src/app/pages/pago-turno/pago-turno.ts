@@ -23,6 +23,7 @@ import { EmpleadoDTO } from '../../models/empleado';
 import { ServicioDTO } from '../../models/servicio';
 import { SucursalDetalleDTO } from '../../models/sucursal';
 import { TurnoMiniDTO } from '../../models/turno';
+import { formatearDireccionResumida } from '../../shared/direccion';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 
 
@@ -73,6 +74,11 @@ export class PagoTurno {
   protected readonly sucursal = signal<SucursalDetalleDTO | null>(null);
   protected readonly servicio = signal<ServicioDTO | null>(null);
   protected readonly empleado = signal<EmpleadoDTO | null>(null);
+
+  /** Misma dirección resumida que los detalles de sucursal y de turno. */
+  protected readonly direccion = computed(() =>
+    formatearDireccionResumida(this.sucursal()?.direccion),
+  );
 
   protected readonly cargandoContexto = signal(false);
   protected readonly errorContexto = signal<string | null>(null);
