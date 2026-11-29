@@ -71,30 +71,35 @@
         </div>
       } @else {
         <div class="agenda__multi agenda__multi--scroll">
-          @if (empleados.length === 0) {
+          @if (empleados().length === 0) {
             <p class="agenda__empty">No hay empleados que trabajen este día.</p>
           } @else {
             <div class="agenda__multi-contenido">
-              <div class="agenda__multi-head">
+              <div class="agenda__multi-head" [style.grid-template-columns]="columnasGrid()">
                 <div class="agenda__multi-hora-head">Hora</div>
-                @for (emp of empleados; track emp.id) {
+                @for (emp of empleados(); track emp.id) {
                   <div class="agenda__empleado-head">{{ emp.nombre }} {{ emp.apellido }}</div>
                 }
               </div>
-              <div class="agenda__multi-body" [style.height.px]="altoEje()">
-                <div class="agenda__multi-eje" [style.height.px]="altoEje()">
-                  @for (slot of slots(); track slot) {
-                    <div class="agenda__hora agenda__hora--fila">{{ slot }}</div>
-                  }
-                </div>
-                @for (emp of empleados; track emp.id) {
-                  <div class="agenda__empleado-col" [style.height.px]="altoEje()">
+              <div
+                class="agenda__multi-body"
+                [style.grid-template-columns]="columnasGrid()"
+                [style.grid-template-rows]="filasGrid()"
+              >
+                @for (slot of slots(); track slot; let i = $index) {
+                  <div class="agenda__hora agenda__hora--celda" [style.grid-row]="i + 1" [style.grid-column]="1">{{ slot }}</div>
+                }
+                @for (emp of empleados(); track emp.id; let j = $index) {
+                  <div class="agenda__empleado-col">
+                    @for (slot of slots(); track slot; let i = $index) {
+                      <div class="agenda__celda" [style.grid-row]="i + 1" [style.grid-column]="j + 2"></div>
+                    }
                     @for (t of turnosPorEmpleado(emp.id); track t.id) {
                       <button
                         type="button"
-                        class="agenda__turno agenda__turno--amarillo agenda__turno--posicionado"
-                        [style.top]="estiloTurnoEnColumna(t).top"
-                        [style.height]="estiloTurnoEnColumna(t).height"
+                        class="agenda__turno agenda__turno--amarillo agenda__turno--celda"
+                        [style.grid-row]="filaTurno(t)"
+                        [style.grid-column]="j + 2"
                         (click)="abrirDetalle.emit(t.id)"
                       >
                         <strong>{{ t.nombreServicio }}</strong>

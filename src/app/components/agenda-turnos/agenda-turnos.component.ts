@@ -36,8 +36,8 @@ export interface AgendaDiaOpcion {
 export class AgendaTurnosComponent {
   readonly contexto = input<AgendaContexto>('cliente');
   @Input() estadoTurno: EstadoTurno = 'PENDIENTE';
-  @Input() turnos: readonly TurnoAgendaDTO[] = [];
-  @Input() empleados: readonly EmpleadoAgendaDTO[] = [];
+  readonly turnos = input<readonly TurnoAgendaDTO[]>([]);
+  readonly empleados = input<readonly EmpleadoAgendaDTO[]>([]);
   readonly horaApertura = input('00:00');
   readonly horaCierre = input('23:59');
   readonly diasApertura = input<readonly string[]>([]);
@@ -114,21 +114,53 @@ export class AgendaTurnosComponent {
     return out;
   });
 
-  /** Alto de cada franja de 30 minutos, compartido por el eje y las columnas. */
-  private readonly altoFila = 56;
+  /** Grilla de sucursal: columnas por empleado y filas que crecen con los turnos. */
+  private readonly minutosFila = 30;
+  private readonly altoFilaBase = 56;
+  private readonly altoFilaConTurno = 96;
 
-  readonly altoEje = computed(() => this.slots().length * this.altoFila);
+  readonly columnasGrid = computed(
+    () => `var(--agenda-hora-col) repeat(${this.empleados().length}, var(--agenda-emp-col))`,
+  );
 
-  /** Posición exacta de un turno en el eje común (inicio real + duración real). */
-  estiloTurnoEnColumna(t: TurnoAgendaDTO): { top: string; height: string } {
+  /** Una franja crece si algún turno visible la intersecta; las demás conservan la altura base. */
+  readonly alturasFilas = computed<readonly number[]>(() => {
+    const idsVisibles = new Set(this.empleados().map((emp) => emp.id));
+    const turnos = this.turnos().filter(
+      (t) => t.empleadoId !== null && idsVisibles.has(t.empleadoId),
+    );
+    return this.slots().map((_slot, indice) => {
+      const desde = indice * this.minutosFila;
+      const hasta = desde + this.minutosFila;
+      const conTurno = turnos.some((t) => {
+        const inicio = this.minutosDesdeApertura(t);
+        const fin = inicio + this.duracionTurno(t);
+        return inicio < hasta && fin > desde;
+      });
+      return conTurno ? this.altoFilaConTurno : this.altoFilaBase;
+    });
+  });
+
+  readonly filasGrid = computed(() =>
+    this.alturasFilas().map((alto) => `minmax(${alto}px, auto)`).join(' '),
+  );
+
+  /** Fila de inicio y cantidad de franjas que abarca un turno según su duración real. */
+  filaTurno(t: TurnoAgendaDTO): string {
+    const inicio = Math.floor(this.minutosDesdeApertura(t) / this.minutosFila);
+    const franjas = Math.ceil(this.duracionTurno(t) / this.minutosFila);
+    return `${inicio + 1} / span ${franjas}`;
+  }
+
+  private duracionTurno(t: TurnoAgendaDTO): number {
+    return Math.max(this.minutosFila, t.duracionMinutos || this.minutosFila);
+  }
+
+  private minutosDesdeApertura(t: TurnoAgendaDTO): number {
     const fecha = new Date(t.fechaHora);
     const inicio = fecha.getHours() * 60 + fecha.getMinutes();
     const apertura = this.parseHora(this.horaApertura() || '00:00');
-    const inicioEje = apertura.h * 60 + apertura.m;
-    const top = Math.max(0, ((inicio - inicioEje) / 30) * this.altoFila);
-    const duracion = Math.max(30, t.duracionMinutos || 30);
-    const height = Math.max(28, (duracion / 30) * this.altoFila - 8);
-    return { top: `${top}px`, height: `${height}px` };
+    return Math.max(0, inicio - (apertura.h * 60 + apertura.m));
   }
 
   seleccionarMes(d: Date): void {
@@ -211,7 +243,7 @@ export class AgendaTurnosComponent {
   turnosEnSlot(slot: string): TurnoAgendaDTO[] {
     const [sh, sm] = slot.split(':').map(Number);
     const slotMin = sh * 60 + sm;
-    return (this.turnos || []).filter((t) => {
+    return (this.turnos() || []).filter((t) => {
       const d = new Date(t.fechaHora);
       const start = d.getHours() * 60 + d.getMinutes();
       const end = start + (t.duracionMinutos || 0);
@@ -220,7 +252,7 @@ export class AgendaTurnosComponent {
   }
 
   turnosPorEmpleado(empleadoId: number): TurnoAgendaDTO[] {
-    return (this.turnos || []).filter((t) => t.empleadoId === empleadoId);
+    return (this.turnos() || []).filter((t) => t.empleadoId === empleadoId);
   }
 
   private mesInicio(d: Date): Date {
