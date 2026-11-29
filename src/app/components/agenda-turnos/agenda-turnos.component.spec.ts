@@ -139,6 +139,19 @@ describe('AgendaTurnosComponent', () => {
     },
   );
 
+  it.each(['empleado', 'sucursal'] as const)(
+    'interpreta los días de apertura en inglés del backend en el contexto %s',
+    (contexto) => {
+      const lunes = primerDiaConWeekday(mesActual.getFullYear(), mesActual.getMonth(), 1);
+      const martes = primerDiaConWeekday(mesActual.getFullYear(), mesActual.getMonth(), 2);
+      fixture.componentRef.setInput('contexto', contexto);
+      fixture.componentRef.setInput('diasApertura', ['TUESDAY']);
+      configurar([isoEn(mesActual, lunes), isoEn(mesActual, martes)], false);
+
+      expect(fechasVisibles()).toEqual([isoEn(mesActual, martes)]);
+    },
+  );
+
   it('no muestra días ante un error y los muestra después del reintento', () => {
     fixture.componentRef.setInput(
       'errorDiasConTurno',
