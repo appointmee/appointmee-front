@@ -47,60 +47,70 @@ describe('AgendaTurnosComponent', () => {
     return Array.from(host.querySelectorAll<HTMLButtonElement>('button.agenda__dia'));
   }
 
-  function diasHabilitados(): number[] {
-    return botonesDia()
-      .map((boton, indice) => (boton.disabled ? null : indice + 1))
-      .filter((dia): dia is number => dia !== null);
+  function fechasVisibles(): string[] {
+    return botonesDia().map((boton) => boton.dataset['fecha'] ?? '');
   }
 
-  it('mantiene todos los días deshabilitados mientras se cargan los días con turnos', () => {
+  function diasHabilitados(): string[] {
+    return botonesDia()
+      .filter((boton) => !boton.disabled)
+      .map((boton) => boton.dataset['fecha'] ?? '');
+  }
+
+  function boton(fecha: string): HTMLButtonElement {
+    const encontrado = host.querySelector<HTMLButtonElement>(
+      `button.agenda__dia[data-fecha="${fecha}"]`,
+    );
+    if (!encontrado) throw new Error(`No se muestra el día ${fecha}`);
+    return encontrado;
+  }
+
+  it('no muestra días mientras se cargan los días con turnos', () => {
     configurar([5, 12, 20].map((dia) => isoEn(mesActual, dia)), true);
 
-    expect(botonesDia().length).toBeGreaterThan(0);
-    expect(botonesDia().every((boton) => boton.disabled)).toBe(true);
+    expect(botonesDia()).toHaveLength(0);
     expect(host.textContent).toContain('Cargando días con turnos');
   });
 
-  it('habilita exclusivamente los días recibidos cuando finaliza la carga', () => {
-    configurar([5, 12, 20].map((dia) => isoEn(mesActual, dia)), false);
+  it('muestra únicamente los días con turnos y los deja seleccionables', () => {
+    const fechas = [5, 12, 20].map((dia) => isoEn(mesActual, dia));
+    configurar(fechas, false);
 
-    expect(diasHabilitados()).toEqual([5, 12, 20]);
+    expect(fechasVisibles()).toEqual(fechas);
+    expect(diasHabilitados()).toEqual(fechas);
     expect(host.textContent).not.toContain('Cargando días con turnos');
   });
 
-  it('reemplaza los días habilitados cuando cambia el conjunto de fechas del filtro', () => {
+  it('reemplaza los días visibles cuando cambia el conjunto de fechas del filtro', () => {
     configurar([5, 12, 20].map((dia) => isoEn(mesActual, dia)));
-    configurar([6, 13, 20].map((dia) => isoEn(mesActual, dia)));
+    const nuevas = [6, 13, 20].map((dia) => isoEn(mesActual, dia));
+    configurar(nuevas);
 
-    expect(diasHabilitados()).toEqual([6, 13, 20]);
+    expect(fechasVisibles()).toEqual(nuevas);
   });
 
-  it('no habilita ningún día cuando la respuesta de días con turnos está vacía', () => {
+  it('no muestra ningún día cuando la respuesta de días con turnos está vacía', () => {
     configurar([], false);
 
-    expect(botonesDia().every((boton) => boton.disabled)).toBe(true);
+    expect(botonesDia()).toHaveLength(0);
     expect(host.textContent).toContain('No hay turnos para el estado seleccionado');
   });
 
-  it('actualiza los días habilitados al navegar entre meses', () => {
+  it('actualiza los días visibles al navegar entre meses', () => {
     const mesSiguiente = new Date(mesActual.getFullYear(), mesActual.getMonth() + 1, 1);
-    configurar(
-      [
-        ...[5, 12].map((dia) => isoEn(mesActual, dia)),
-        ...[3, 17].map((dia) => isoEn(mesSiguiente, dia)),
-      ],
-      false,
-    );
+    const actuales = [5, 12].map((dia) => isoEn(mesActual, dia));
+    const siguientes = [3, 17].map((dia) => isoEn(mesSiguiente, dia));
+    configurar([...actuales, ...siguientes], false);
 
-    expect(diasHabilitados()).toEqual([5, 12]);
+    expect(fechasVisibles()).toEqual(actuales);
 
     host.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!.click();
     fixture.detectChanges();
-    expect(diasHabilitados()).toEqual([3, 17]);
+    expect(fechasVisibles()).toEqual(siguientes);
 
     host.querySelector<HTMLButtonElement>('button[aria-label="Mes anterior"]')!.click();
     fixture.detectChanges();
-    expect(diasHabilitados()).toEqual([5, 12]);
+    expect(fechasVisibles()).toEqual(actuales);
   });
 
   it('en el contexto cliente habilita días con turno aunque haya días de apertura declarados', () => {
@@ -109,7 +119,7 @@ describe('AgendaTurnosComponent', () => {
     fixture.componentRef.setInput('diasApertura', ['LUNES']);
     configurar([isoEn(mesActual, martes)], false);
 
-    expect(diasHabilitados()).toEqual([martes]);
+    expect(diasHabilitados()).toEqual([isoEn(mesActual, martes)]);
   });
 
   it.each(['empleado', 'sucursal'] as const)(
@@ -121,46 +131,47 @@ describe('AgendaTurnosComponent', () => {
       fixture.componentRef.setInput('diasApertura', ['LUNES']);
       configurar([isoEn(mesActual, lunes), isoEn(mesActual, martes)], false);
 
-      expect(diasHabilitados()).toEqual([lunes]);
+      expect(fechasVisibles()).toEqual([isoEn(mesActual, lunes)]);
 
       fixture.componentRef.setInput('diasCerrados', new Set([isoEn(mesActual, lunes)]));
       fixture.detectChanges();
-      expect(diasHabilitados()).toEqual([]);
+      expect(botonesDia()).toHaveLength(0);
     },
   );
 
-  it('no habilita días ante un error y los habilita después del reintento', () => {
+  it('no muestra días ante un error y los muestra después del reintento', () => {
     fixture.componentRef.setInput(
       'errorDiasConTurno',
       'No se pudieron cargar los días con turnos. Reintentá.',
     );
     configurar([], false);
 
-    expect(botonesDia().every((boton) => boton.disabled)).toBe(true);
+    expect(botonesDia()).toHaveLength(0);
     expect(host.textContent).toContain('No se pudieron cargar los días con turnos');
 
     fixture.componentRef.setInput('errorDiasConTurno', null);
     configurar([isoEn(mesActual, 9)], true);
-    expect(botonesDia().every((boton) => boton.disabled)).toBe(true);
+    expect(botonesDia()).toHaveLength(0);
 
     configurar([isoEn(mesActual, 9)], false);
-    expect(diasHabilitados()).toEqual([9]);
+    expect(diasHabilitados()).toEqual([isoEn(mesActual, 9)]);
   });
 
-  it('emite la fecha del día habilitado seleccionado', () => {
-    configurar([isoEn(mesActual, 10)], false);
+  it('emite la fecha del día con turno seleccionado', () => {
+    const fecha = isoEn(mesActual, 10);
+    configurar([fecha], false);
     const emitidas: string[] = [];
-    fixture.componentInstance.diaSeleccionado.subscribe((fecha) => emitidas.push(fecha));
+    fixture.componentInstance.diaSeleccionado.subscribe((valor) => emitidas.push(valor));
 
-    botonesDia()[9].click();
+    boton(fecha).click();
     fixture.detectChanges();
 
-    expect(emitidas).toEqual([isoEn(mesActual, 10)]);
+    expect(emitidas).toEqual([fecha]);
   });
 
   it('actualiza los horarios al cambiar las señales de apertura y cierre', () => {
     configurar([isoEn(mesActual, 10)], false);
-    botonesDia()[9].click();
+    boton(isoEn(mesActual, 10)).click();
     fixture.detectChanges();
 
     const horas = (): string[] =>
