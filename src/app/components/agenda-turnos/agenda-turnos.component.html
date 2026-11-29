@@ -17,13 +17,13 @@
     </div>
   </div>
 
-  @if (cargandoDiasConTurno) {
+  @if (cargandoDiasConTurno()) {
     <p class="agenda__loading">Cargando días con turnos…</p>
   }
-  @if (errorDiasConTurno && !cargandoDiasConTurno) {
+  @if (errorDiasConTurno && !cargandoDiasConTurno()) {
     <p class="agenda__loading" role="alert">{{ errorDiasConTurno }}</p>
   }
-  @if (!cargandoDiasConTurno && !errorDiasConTurno && usarDiasConTurno && diasConTurno.size === 0) {
+  @if (!cargandoDiasConTurno() && !errorDiasConTurno && usarDiasConTurno() && diasConTurno().size === 0) {
     <p class="agenda__hint">No hay turnos para el estado seleccionado en este período.</p>
   }
   <div class="agenda__dias-wrap" (wheel)="onDiasWheel($event)">
@@ -33,7 +33,7 @@
           type="button"
           class="agenda__dia"
           [class.agenda__dia--activo]="diaSeleccionadoSignal() === d.fecha"
-          [disabled]="!d.habilitado || cargandoDiasConTurno"
+          [disabled]="!d.habilitado || cargandoDiasConTurno()"
           (click)="seleccionarDia(d.fecha, d.habilitado)"
         >
           <span class="agenda__dia-semana">{{ d.etiquetaSemana }}</span>
@@ -50,7 +50,7 @@
   @if (!cargando && diaSeleccionadoSignal()) {
     <div class="agenda__horarios-wrap">
       <div class="agenda__horarios-head">Horarios del día</div>
-      @if (contexto !== 'sucursal') {
+      @if (contexto() !== 'sucursal') {
         <div class="agenda__grid agenda__grid--scroll">
           @for (slot of slots(); track slot) {
             <div class="agenda__fila">
@@ -60,7 +60,7 @@
                   <button type="button" class="agenda__turno agenda__turno--amarillo" (click)="abrirDetalle.emit(t.id)">
                     <strong>{{ t.nombreServicio }}</strong>
                     <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
-                    <span>{{ contexto === 'cliente' ? nombreEmpleado(t) : nombreCliente(t) }}</span>
+                    <span>{{ contexto() === 'cliente' ? nombreEmpleado(t) : nombreCliente(t) }}</span>
                     <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
                   </button>
                 }

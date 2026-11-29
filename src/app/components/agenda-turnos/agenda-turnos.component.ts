@@ -1,14 +1,19 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, registerLocaleData } from '@angular/common';
+import localeEs from '@angular/common/locales/es';
 import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
+  LOCALE_ID,
   Output,
   computed,
+  input,
   signal,
 } from '@angular/core';
 import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO } from '../../models/turno';
+
+registerLocaleData(localeEs);
 
 export type AgendaContexto = 'cliente' | 'empleado' | 'sucursal';
 
@@ -26,21 +31,22 @@ export interface AgendaDiaOpcion {
   templateUrl: './agenda-turnos.component.html',
   styleUrl: './agenda-turnos.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: LOCALE_ID, useValue: 'es-AR' }],
 })
 export class AgendaTurnosComponent {
-  @Input() contexto: AgendaContexto = 'cliente';
+  readonly contexto = input<AgendaContexto>('cliente');
   @Input() estadoTurno: EstadoTurno = 'PENDIENTE';
   @Input() turnos: readonly TurnoAgendaDTO[] = [];
   @Input() empleados: readonly EmpleadoAgendaDTO[] = [];
-  @Input() horaApertura = '00:00';
-  @Input() horaCierre = '23:59';
-  @Input() diasApertura: readonly string[] = [];
-  @Input() diasCerrados: ReadonlySet<string> = new Set();
+  readonly horaApertura = input('00:00');
+  readonly horaCierre = input('23:59');
+  readonly diasApertura = input<readonly string[]>([]);
+  readonly diasCerrados = input<ReadonlySet<string>>(new Set());
   /** Fechas YYYY-MM-DD que tienen turnos (si se provee, solo esas se habilitan). */
-  @Input() diasConTurno: ReadonlySet<string> = new Set<string>();
-  @Input() usarDiasConTurno = false;
+  readonly diasConTurno = input<ReadonlySet<string>>(new Set<string>());
+  readonly usarDiasConTurno = input(false);
   @Input() cargando = false;
-  @Input() cargandoDiasConTurno = false;
+  readonly cargandoDiasConTurno = input(false);
   @Input() errorDiasConTurno: string | null = null;
 
   @Output() readonly diaSeleccionado = new EventEmitter<string>();
@@ -67,18 +73,18 @@ export class AgendaTurnosComponent {
     const month = mes.getMonth();
     const last = new Date(year, month + 1, 0).getDate();
     const opciones: AgendaDiaOpcion[] = [];
-    const aperturaRaw = (this.diasApertura || []).map((d) => this.normalizarDiaApertura(d));
+    const aperturaRaw = (this.diasApertura() || []).map((d) => this.normalizarDiaApertura(d));
     const aperturaSet = new Set(aperturaRaw.filter(Boolean));
-    const abreTodos = this.contexto === 'cliente' || aperturaSet.size === 0;
-    const usarDias = this.usarDiasConTurno;
-    const cargandoDias = this.cargandoDiasConTurno;
-    const diasSet = this.diasConTurno || new Set<string>();
+    const abreTodos = this.contexto() === 'cliente' || aperturaSet.size === 0;
+    const usarDias = this.usarDiasConTurno();
+    const cargandoDias = this.cargandoDiasConTurno();
+    const diasSet = this.diasConTurno() || new Set<string>();
     for (let day = 1; day <= last; day++) {
       const d = new Date(year, month, day);
       const fecha = this.formatearFecha(d);
       const dow = this.normalizarDiaApertura(this.diaSemanaEs(d));
       const esApertura = abreTodos ? true : aperturaSet.has(dow);
-      const cerrado = this.diasCerrados.has(fecha);
+      const cerrado = this.diasCerrados().has(fecha);
       const baseHabil = esApertura && !cerrado;
       let habilitado = baseHabil;
       if (usarDias) {
@@ -99,8 +105,8 @@ export class AgendaTurnosComponent {
   });
 
   readonly slots = computed(() => {
-    const ha = this.parseHora(this.horaApertura || '00:00');
-    const hc = this.parseHora(this.horaCierre || '23:59');
+    const ha = this.parseHora(this.horaApertura() || '00:00');
+    const hc = this.parseHora(this.horaCierre() || '23:59');
     const startMin = ha.h * 60 + ha.m;
     const endMin = hc.h * 60 + hc.m;
     const step = 30;
@@ -151,7 +157,7 @@ export class AgendaTurnosComponent {
   }
 
   seleccionarDia(fecha: string, habilitado: boolean): void {
-    if (this.cargandoDiasConTurno) return;
+    if (this.cargandoDiasConTurno()) return;
     if (!habilitado) return;
     this.diaSeleccionadoSignal.set(fecha);
     this.diaSeleccionado.emit(fecha);
