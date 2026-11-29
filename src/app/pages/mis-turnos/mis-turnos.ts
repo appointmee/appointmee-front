@@ -31,9 +31,14 @@ export class MisTurnos {
   protected readonly turnos = signal<readonly TurnoAgendaDTO[]>([]);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly diasConTurno = signal<Set<string>>(new Set<string>());
+  protected readonly cargandoDiasConTurno = signal(false);
+  protected readonly errorDiasConTurno = signal<string | null>(null);
 
   protected readonly turnoSeleccionado = signal<TurnoMiniDTO | null>(null);
   protected readonly reseniaExito = signal<string | null>(null);
+
+  private requestDiasId = 0;
 
   constructor() {
     const pago = this.route.snapshot.queryParamMap.get('pago');
@@ -41,6 +46,7 @@ export class MisTurnos {
       this.reseniaExito.set(pago === 'aprobado' ? 'Pago aprobado.' : 'Pago rechazado.');
     }
     this.cargarAgenda();
+    this.cargarDiasConTurno(new Date());
   }
 
   protected onDiaSeleccionado(fecha: string): void {
@@ -50,7 +56,16 @@ export class MisTurnos {
 
   protected onEstadoChange(estado: EstadoTurno): void {
     this.estadoSeleccionado.set(estado);
+    this.cargarDiasConTurno(new Date());
     this.cargarAgenda();
+  }
+
+  protected onMesVisibleChange(mes: Date): void {
+    this.cargarDiasConTurno(mes);
+  }
+
+  protected reintentarDiasConTurno(): void {
+    this.cargarDiasConTurno(new Date());
   }
 
   protected abrirDetalle(turnoId: number): void {
@@ -67,6 +82,34 @@ export class MisTurnos {
 
   protected cerrarDetalle(): void {
     this.turnoSeleccionado.set(null);
+  }
+
+  private cargarDiasConTurno(mesRef: Date): void {
+    const reqId = ++this.requestDiasId;
+    const base = mesRef ? new Date(mesRef.getFullYear(), mesRef.getMonth(), 1) : new Date();
+    const desde = new Date(base.getFullYear(), base.getMonth() - 3, 1);
+    const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
+    const fmt = (d: Date) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    this.cargandoDiasConTurno.set(true);
+    this.errorDiasConTurno.set(null);
+    this.turnosApi.agendaPropiaDias(fmt(desde), fmt(hasta), this.estadoSeleccionado()).subscribe({
+      next: (data) => {
+        if (reqId !== this.requestDiasId) return;
+        this.diasConTurno.set(new Set(data || []));
+        this.cargandoDiasConTurno.set(false);
+      },
+      error: () => {
+        if (reqId !== this.requestDiasId) return;
+        this.diasConTurno.set(new Set<string>());
+        this.errorDiasConTurno.set('No se pudieron cargar los días con turnos. Reintentá.');
+        this.cargandoDiasConTurno.set(false);
+      },
+    });
   }
 
   private cargarAgenda(): void {

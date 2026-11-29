@@ -24,10 +24,18 @@
         [horaCierre]="horaCierre()"
         [diasApertura]="diasApertura()"
         [diasCerrados]="diasCerrados()"
+        [usarDiasConTurno]="true"
+        [diasConTurno]="diasConTurno()"
+        [cargandoDiasConTurno]="cargandoDiasConTurno()"
+        [errorDiasConTurno]="errorDiasConTurno()"
         (diaSeleccionado)="onDiaSeleccionado($event)"
         (estadoTurnoChange)="onEstadoChange($event)"
         (abrirDetalle)="abrirDetalle($event)"
+        (mesVisibleChange)="onMesVisibleChange($event)"
       />
+      @if (errorDiasConTurno()) {
+        <button type="button" class="agenda-reintentar" (click)="reintentarDiasConTurno()">Reintentar carga de días</button>
+      }
     } @else {
       <div class="estado estado--error" role="alert">Sucursal inválida.</div>
     }

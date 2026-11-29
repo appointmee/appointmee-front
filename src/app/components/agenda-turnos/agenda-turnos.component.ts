@@ -36,11 +36,17 @@ export class AgendaTurnosComponent {
   @Input() horaCierre = '23:59';
   @Input() diasApertura: readonly string[] = [];
   @Input() diasCerrados: ReadonlySet<string> = new Set();
+  /** Fechas YYYY-MM-DD que tienen turnos (si se provee, solo esas se habilitan). */
+  @Input() diasConTurno: ReadonlySet<string> = new Set<string>();
+  @Input() usarDiasConTurno = false;
   @Input() cargando = false;
+  @Input() cargandoDiasConTurno = false;
+  @Input() errorDiasConTurno: string | null = null;
 
   @Output() readonly diaSeleccionado = new EventEmitter<string>();
   @Output() readonly estadoTurnoChange = new EventEmitter<EstadoTurno>();
   @Output() readonly abrirDetalle = new EventEmitter<number>();
+  @Output() readonly mesVisibleChange = new EventEmitter<Date>();
 
   readonly mesActual = signal(this.mesInicio(new Date()));
   readonly diaSeleccionadoSignal = signal<string | null>(null);
@@ -61,17 +67,31 @@ export class AgendaTurnosComponent {
     const month = mes.getMonth();
     const last = new Date(year, month + 1, 0).getDate();
     const opciones: AgendaDiaOpcion[] = [];
-    const aperturaSet = new Set((this.diasApertura || []).map((d) => d.toUpperCase()));
+    const aperturaRaw = (this.diasApertura || []).map((d) => this.normalizarDiaApertura(d));
+    const aperturaSet = new Set(aperturaRaw.filter(Boolean));
+    const abreTodos = this.contexto === 'cliente' || aperturaSet.size === 0;
+    const usarDias = this.usarDiasConTurno;
+    const cargandoDias = this.cargandoDiasConTurno;
+    const diasSet = this.diasConTurno || new Set<string>();
     for (let day = 1; day <= last; day++) {
       const d = new Date(year, month, day);
       const fecha = this.formatearFecha(d);
-      const dow = this.diaSemanaEs(d);
-      const esApertura = this.contexto === 'cliente' ? true : aperturaSet.has(dow);
+      const dow = this.normalizarDiaApertura(this.diaSemanaEs(d));
+      const esApertura = abreTodos ? true : aperturaSet.has(dow);
       const cerrado = this.diasCerrados.has(fecha);
+      const baseHabil = esApertura && !cerrado;
+      let habilitado = baseHabil;
+      if (usarDias) {
+        if (cargandoDias) {
+          habilitado = false;
+        } else {
+          habilitado = diasSet.has(fecha) && baseHabil;
+        }
+      }
       opciones.push({
         fecha,
         dia: day,
-        habilitado: esApertura && !cerrado,
+        habilitado,
         etiquetaSemana: this.etiquetaSemana(d),
       });
     }
@@ -97,7 +117,9 @@ export class AgendaTurnosComponent {
     const key = `${d.getFullYear()}-${d.getMonth()}`;
     const allowed = this.mesesPermitidos().some((m) => `${m.getFullYear()}-${m.getMonth()}` === key);
     if (!allowed) return;
-    this.mesActual.set(new Date(d.getFullYear(), d.getMonth(), 1));
+    const nuevo = new Date(d.getFullYear(), d.getMonth(), 1);
+    this.mesActual.set(nuevo);
+    this.mesVisibleChange.emit(nuevo);
   }
 
   puedeAnterior(): boolean {
@@ -115,19 +137,33 @@ export class AgendaTurnosComponent {
   irAnteriorMes(): void {
     if (!this.puedeAnterior()) return;
     const cur = this.mesActual();
-    this.mesActual.set(new Date(cur.getFullYear(), cur.getMonth() - 1, 1));
+    const nuevo = new Date(cur.getFullYear(), cur.getMonth() - 1, 1);
+    this.mesActual.set(nuevo);
+    this.mesVisibleChange.emit(nuevo);
   }
 
   irSiguienteMes(): void {
     if (!this.puedeSiguiente()) return;
     const cur = this.mesActual();
-    this.mesActual.set(new Date(cur.getFullYear(), cur.getMonth() + 1, 1));
+    const nuevo = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+    this.mesActual.set(nuevo);
+    this.mesVisibleChange.emit(nuevo);
   }
 
   seleccionarDia(fecha: string, habilitado: boolean): void {
+    if (this.cargandoDiasConTurno) return;
     if (!habilitado) return;
     this.diaSeleccionadoSignal.set(fecha);
     this.diaSeleccionado.emit(fecha);
+  }
+
+  onDiasWheel(ev: WheelEvent): void {
+    const el = ev.currentTarget as HTMLElement | null;
+    if (!el) return;
+    if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+      el.scrollLeft += ev.deltaY;
+      ev.preventDefault();
+    }
   }
 
   cambiarEstado(estado: EstadoTurno): void {
@@ -187,6 +223,15 @@ export class AgendaTurnosComponent {
   private etiquetaSemana(d: Date): string {
     const map = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     return map[d.getDay()];
+  }
+
+  private normalizarDiaApertura(valor: string): string {
+    if (!valor) return '';
+    return valor
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/\s+/g, '_');
   }
 
   private parseHora(h: string): { h: number; m: number } {

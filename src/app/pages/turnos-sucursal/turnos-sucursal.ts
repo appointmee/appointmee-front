@@ -41,6 +41,9 @@ export class TurnosSucursal {
   protected readonly sucursal = signal<SucursalDetalleDTO | null>(null);
   protected readonly diasCerrados = signal<Set<string>>(new Set());
   protected readonly fotoSucursalFallida = signal(false);
+  protected readonly diasConTurno = signal<Set<string>>(new Set<string>());
+  protected readonly cargandoDiasConTurno = signal(false);
+  protected readonly errorDiasConTurno = signal<string | null>(null);
 
   protected readonly diasApertura = computed(() => this.sucursal()?.diasApertura ?? []);
   protected readonly horaApertura = computed(() => this.sucursal()?.horaApertura ?? '00:00');
@@ -48,6 +51,7 @@ export class TurnosSucursal {
   protected readonly nombreSucursal = computed(() => this.sucursal()?.nombre ?? `Sucursal #${this.sucursalId}`);
 
   protected readonly turnoSeleccionado = signal<TurnoMiniDTO | null>(null);
+  private requestDiasId = 0;
 
   constructor() {
     if (this.sucursalValida) {
@@ -57,6 +61,7 @@ export class TurnosSucursal {
       });
       this.cargarCierres();
       this.cargarAgenda();
+      this.cargarDiasConTurno(new Date());
     } else {
       this.error.set('Sucursal inválida.');
     }
@@ -69,7 +74,16 @@ export class TurnosSucursal {
 
   protected onEstadoChange(estado: EstadoTurno): void {
     this.estadoSeleccionado.set(estado);
+    this.cargarDiasConTurno(new Date());
     this.cargarAgenda();
+  }
+
+  protected onMesVisibleChange(mes: Date): void {
+    this.cargarDiasConTurno(mes);
+  }
+
+  protected reintentarDiasConTurno(): void {
+    this.cargarDiasConTurno(new Date());
   }
 
   protected abrirDetalle(turnoId: number): void {
@@ -99,6 +113,34 @@ export class TurnosSucursal {
         this.diasCerrados.set(new Set(fechas));
       },
       error: () => this.diasCerrados.set(new Set()),
+    });
+  }
+
+  private cargarDiasConTurno(mesRef: Date): void {
+    const reqId = ++this.requestDiasId;
+    const base = mesRef ? new Date(mesRef.getFullYear(), mesRef.getMonth(), 1) : new Date();
+    const desde = new Date(base.getFullYear(), base.getMonth() - 3, 1);
+    const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
+    const fmt = (d: Date) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    this.cargandoDiasConTurno.set(true);
+    this.errorDiasConTurno.set(null);
+    this.turnosApi.agendaSucursalDias(this.sucursalId, fmt(desde), fmt(hasta), this.estadoSeleccionado()).subscribe({
+      next: (fechas) => {
+        if (reqId !== this.requestDiasId) return;
+        this.diasConTurno.set(new Set(fechas || []));
+        this.cargandoDiasConTurno.set(false);
+      },
+      error: () => {
+        if (reqId !== this.requestDiasId) return;
+        this.diasConTurno.set(new Set<string>());
+        this.errorDiasConTurno.set('No se pudieron cargar los días con turnos. Reintentá.');
+        this.cargandoDiasConTurno.set(false);
+      },
     });
   }
 

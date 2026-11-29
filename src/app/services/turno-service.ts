@@ -124,6 +124,13 @@ export class turnoService {
     });
   }
 
+  agendaPropiaDias(desde: string, hasta: string, estadoTurno: EstadoTurno): Observable<string[]> {
+    return this.http.get<string[]>(`${this.api.baseUrl}/turnos/propios/agenda-dias`, {
+      params: { desde, hasta, estadoTurno },
+      context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
+    });
+  }
+
   agendaAsignadosDia(sucursalId: number, fecha: string, estadoTurno: EstadoTurno): Observable<TurnoAgendaDTO[]> {
     return this.http.get<TurnoAgendaDTO[]>(
       `${this.api.baseUrl}/turnos/de-sucursal/${sucursalId}/propios/agenda-dia`,
@@ -134,11 +141,31 @@ export class turnoService {
     );
   }
 
+  agendaAsignadosDias(sucursalId: number, desde: string, hasta: string, estadoTurno: EstadoTurno): Observable<string[]> {
+    return this.http.get<string[]>(
+      `${this.api.baseUrl}/turnos/de-sucursal/${sucursalId}/propios/agenda-dias`,
+      {
+        params: { desde, hasta, estadoTurno },
+        context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
+      },
+    );
+  }
+
   agendaSucursalDia(sucursalId: number, fecha: string, estadoTurno: EstadoTurno): Observable<TurnoAgendaDTO[]> {
     return this.http.get<TurnoAgendaDTO[]>(
       `${this.api.baseUrl}/turnos/de-sucursal/${sucursalId}/agenda-dia`,
       {
         params: { fecha, estadoTurno },
+        context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
+      },
+    );
+  }
+
+  agendaSucursalDias(sucursalId: number, desde: string, hasta: string, estadoTurno: EstadoTurno): Observable<string[]> {
+    return this.http.get<string[]>(
+      `${this.api.baseUrl}/turnos/de-sucursal/${sucursalId}/agenda-dias`,
+      {
+        params: { desde, hasta, estadoTurno },
         context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
       },
     );

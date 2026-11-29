@@ -1,13 +1,13 @@
 <div class="agenda">
   <div class="agenda__toolbar">
     <div class="agenda__mes">
-      <button type="button" class="agenda__nav" (click)="irAnteriorMes()" [disabled]="!puedeAnterior()">‹</button>
+      <button type="button" class="agenda__nav" (click)="irAnteriorMes()" [disabled]="!puedeAnterior()" aria-label="Mes anterior">‹</button>
       <span class="agenda__mes-label">{{ mesActual() | date:'MMMM yyyy' }}</span>
-      <button type="button" class="agenda__nav" (click)="irSiguienteMes()" [disabled]="!puedeSiguiente()">›</button>
+      <button type="button" class="agenda__nav" (click)="irSiguienteMes()" [disabled]="!puedeSiguiente()" aria-label="Mes siguiente">›</button>
     </div>
     <div class="agenda__estado">
-      <label>Estado</label>
-      <select [value]="estadoTurno" (change)="cambiarEstado($any($event.target).value)">
+      <label for="agenda-estado">Estado</label>
+      <select id="agenda-estado" [value]="estadoTurno" (change)="cambiarEstado($any($event.target).value)">
         <option value="PENDIENTE">Pendiente</option>
         <option value="CONFIRMADO">Confirmado</option>
         <option value="REALIZADO">Realizado</option>
@@ -17,14 +17,23 @@
     </div>
   </div>
 
-  <div class="agenda__dias-wrap">
+  @if (cargandoDiasConTurno) {
+    <p class="agenda__loading">Cargando días con turnos…</p>
+  }
+  @if (errorDiasConTurno && !cargandoDiasConTurno) {
+    <p class="agenda__loading" role="alert">{{ errorDiasConTurno }}</p>
+  }
+  @if (!cargandoDiasConTurno && !errorDiasConTurno && usarDiasConTurno && diasConTurno.size === 0) {
+    <p class="agenda__hint">No hay turnos para el estado seleccionado en este período.</p>
+  }
+  <div class="agenda__dias-wrap" (wheel)="onDiasWheel($event)">
     <div class="agenda__dias">
       @for (d of diasDelMes(); track d.fecha) {
         <button
           type="button"
           class="agenda__dia"
           [class.agenda__dia--activo]="diaSeleccionadoSignal() === d.fecha"
-          [disabled]="!d.habilitado"
+          [disabled]="!d.habilitado || cargandoDiasConTurno"
           (click)="seleccionarDia(d.fecha, d.habilitado)"
         >
           <span class="agenda__dia-semana">{{ d.etiquetaSemana }}</span>
@@ -39,47 +48,52 @@
   }
 
   @if (!cargando && diaSeleccionadoSignal()) {
-    @if (contexto !== 'sucursal') {
-      <div class="agenda__grid">
-        @for (slot of slots(); track slot) {
-          <div class="agenda__fila">
-            <div class="agenda__hora">{{ slot }}</div>
-            <div class="agenda__celdas">
-              @for (t of turnosEnSlot(slot); track t.id) {
-                <button type="button" class="agenda__turno agenda__turno--amarillo" (click)="abrirDetalle.emit(t.id)">
-                  <strong>{{ t.nombreServicio }}</strong>
-                  <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
-                  <span>{{ contexto === 'cliente' ? nombreEmpleado(t) : nombreCliente(t) }}</span>
-                  <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
-                </button>
-              }
-            </div>
-          </div>
-        }
-      </div>
-    } @else {
-      <div class="agenda__sucursal">
-        @if (empleados.length === 0) {
-          <p class="agenda__empty">No hay empleados que trabajen este día.</p>
-        } @else {
-          <div class="agenda__empleados">
-            @for (emp of empleados; track emp.id) {
-              <div class="agenda__empleado-col">
-                <div class="agenda__empleado-head">{{ emp.nombre }} {{ emp.apellido }}</div>
-                @for (t of turnosPorEmpleado(emp.id); track t.id) {
+    <div class="agenda__horarios-wrap">
+      <div class="agenda__horarios-head">Horarios del día</div>
+      @if (contexto !== 'sucursal') {
+        <div class="agenda__grid agenda__grid--scroll">
+          @for (slot of slots(); track slot) {
+            <div class="agenda__fila">
+              <div class="agenda__hora">{{ slot }}</div>
+              <div class="agenda__celdas">
+                @for (t of turnosEnSlot(slot); track t.id) {
                   <button type="button" class="agenda__turno agenda__turno--amarillo" (click)="abrirDetalle.emit(t.id)">
                     <strong>{{ t.nombreServicio }}</strong>
                     <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
-                    <span>{{ nombreCliente(t) }}</span>
+                    <span>{{ contexto === 'cliente' ? nombreEmpleado(t) : nombreCliente(t) }}</span>
                     <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
                   </button>
                 }
               </div>
-            }
-          </div>
-        }
-      </div>
-    }
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="agenda__sucursal agenda__sucursal--scroll">
+          @if (empleados.length === 0) {
+            <p class="agenda__empty">No hay empleados que trabajen este día.</p>
+          } @else {
+            <div class="agenda__empleados">
+              @for (emp of empleados; track emp.id) {
+                <div class="agenda__empleado-col">
+                  <div class="agenda__empleado-head">{{ emp.nombre }} {{ emp.apellido }}</div>
+                  <div class="agenda__empleado-body">
+                    @for (t of turnosPorEmpleado(emp.id); track t.id) {
+                      <button type="button" class="agenda__turno agenda__turno--amarillo" (click)="abrirDetalle.emit(t.id)">
+                        <strong>{{ t.nombreServicio }}</strong>
+                        <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
+                        <span>{{ nombreCliente(t) }}</span>
+                        <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
   } @else if (!cargando && !diaSeleccionadoSignal()) {
     <p class="agenda__hint">Seleccioná un día para ver la agenda.</p>
   }

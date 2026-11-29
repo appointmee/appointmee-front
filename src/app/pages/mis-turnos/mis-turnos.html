@@ -20,10 +20,19 @@
       [cargando]="cargando()"
       [horaApertura]="'00:00'"
       [horaCierre]="'23:59'"
+      [diasApertura]="[]"
+      [usarDiasConTurno]="true"
+      [diasConTurno]="diasConTurno()"
+      [cargandoDiasConTurno]="cargandoDiasConTurno()"
+      [errorDiasConTurno]="errorDiasConTurno()"
       (diaSeleccionado)="onDiaSeleccionado($event)"
       (estadoTurnoChange)="onEstadoChange($event)"
       (abrirDetalle)="abrirDetalle($event)"
+      (mesVisibleChange)="onMesVisibleChange($event)"
     />
+    @if (errorDiasConTurno()) {
+      <button type="button" class="agenda-reintentar" (click)="reintentarDiasConTurno()">Reintentar carga de días</button>
+    }
   </div>
 </section>
 
