@@ -52,32 +52,28 @@
     <div class="agenda__horarios-wrap">
       <div class="agenda__horarios-head">Horarios del día</div>
       @if (contexto() !== 'sucursal') {
-        <div class="agenda__bloques">
-          @for (bloque of bloquesHorarios(); track $index) {
-            <section class="agenda__bloque" [attr.aria-label]="bloque.etiqueta">
-              <div class="agenda__bloque-head">{{ bloque.etiqueta }}</div>
-              <div class="agenda__grid agenda__grid--bloque" [style.grid-template-rows]="bloque.filasGrid">
-                @for (slot of bloque.slots; track slot; let i = $index) {
-                  <div class="agenda__hora agenda__hora--celda" [style.grid-row]="i + 1" [style.grid-column]="1">{{ slot }}</div>
-                  <div class="agenda__celda" [style.grid-row]="i + 1" [style.grid-column]="2"></div>
-                }
-                @for (item of bloque.turnos; track item.turno.id) {
-                  <button
-                    type="button"
-                    class="agenda__turno agenda__turno--amarillo agenda__turno--celda"
-                    [style.grid-row]="item.posicion"
-                    [style.grid-column]="2"
-                    (click)="abrirDetalle.emit(item.turno.id)"
-                  >
-                    <strong>{{ item.turno.nombreServicio }}</strong>
-                    <span>{{ horaInicio(item.turno) }} - {{ horaFin(item.turno) }}</span>
-                    <span>{{ contexto() === 'cliente' ? nombreEmpleado(item.turno) : nombreCliente(item.turno) }}</span>
-                    <span class="agenda__estado-tag">{{ item.turno.estadoTurno }}</span>
-                  </button>
-                }
-              </div>
-            </section>
-          }
+        <div class="agenda__simple">
+          <div class="agenda__grid agenda__grid--simple" [style.grid-template-rows]="filasGrid()">
+            @for (slot of slots(); track slot; let i = $index) {
+              <div class="agenda__hora agenda__hora--celda" [style.grid-row]="i + 1" [style.grid-column]="1">{{ slot }}</div>
+              <div class="agenda__celda" [style.grid-row]="i + 1" [style.grid-column]="2"></div>
+            }
+            @for (t of turnosAgenda(); track t.id) {
+              <button
+                type="button"
+                class="agenda__turno agenda__turno--celda agenda__turno--simple"
+                [ngClass]="claseEstadoTurno(t)"
+                [style.grid-row]="filaTurno(t)"
+                [style.grid-column]="2"
+                (click)="abrirDetalle.emit(t.id)"
+              >
+                <strong>{{ t.nombreServicio }}</strong>
+                <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
+                <span>{{ contexto() === 'cliente' ? nombreEmpleado(t) : nombreCliente(t) }}</span>
+                <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
+              </button>
+            }
+          </div>
         </div>
       } @else {
         <div class="agenda__multi agenda__multi--scroll">
@@ -107,7 +103,8 @@
                     @for (t of turnosPorEmpleado(emp.id); track t.id) {
                       <button
                         type="button"
-                        class="agenda__turno agenda__turno--amarillo agenda__turno--celda"
+                        class="agenda__turno agenda__turno--celda"
+                        [ngClass]="claseEstadoTurno(t)"
                         [style.grid-row]="filaTurno(t)"
                         [style.grid-column]="j + 2"
                         (click)="abrirDetalle.emit(t.id)"

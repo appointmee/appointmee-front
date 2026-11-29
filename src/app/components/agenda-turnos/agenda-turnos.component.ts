@@ -24,18 +24,6 @@ export interface AgendaDiaOpcion {
   etiquetaSemana: string;
 }
 
-interface TurnoPosicion {
-  readonly turno: TurnoAgendaDTO;
-  readonly posicion: string;
-}
-
-interface BloqueHorario {
-  readonly etiqueta: string;
-  readonly slots: readonly string[];
-  readonly turnos: readonly TurnoPosicion[];
-  readonly filasGrid: string;
-}
-
 @Component({
   selector: 'app-agenda-turnos',
   standalone: true,
@@ -146,41 +134,26 @@ export class AgendaTurnosComponent {
     () => `var(--agenda-hora-col) repeat(${this.empleados().length}, var(--agenda-emp-col))`,
   );
 
-  /**
-   * Mis turnos y turnos asignados: dos bloques cronológicos consecutivos.
-   * Usan la misma grilla y el mismo cálculo de posición/altura que sucursal.
-   */
-  readonly bloquesHorarios = computed<readonly BloqueHorario[]>(() => {
+  /** Mis turnos y asignados: una sola agenda con los turnos dentro del rango visible. */
+  readonly turnosAgenda = computed<readonly TurnoAgendaDTO[]>(() => {
     if (this.contexto() === 'sucursal') return [];
     const slots = this.slots();
-    const mitad = Math.ceil(slots.length / 2);
-    const grupos = [slots.slice(0, mitad), slots.slice(mitad)].filter((g) => g.length > 0);
-    return grupos.map((grupo, indiceGrupo) => {
-      const inicioMin = this.horaEnMinutos(grupo[0]);
-      const finMin = this.horaEnMinutos(grupo[grupo.length - 1]) + this.minutosFila;
-      const turnos = (this.turnos() || []).filter((t) => {
-        const inicio = this.inicioTurnoEnMinutos(t);
-        // Los turnos anteriores a la apertura se anclan al primer bloque, como antes.
-        return inicio < inicioMin ? indiceGrupo === 0 : inicio >= inicioMin && inicio < finMin;
-      });
-      return {
-        etiqueta: `${grupo[0]} – ${grupo[grupo.length - 1]}`,
-        slots: grupo,
-        turnos: turnos.map((t) => ({
-          turno: t,
-          posicion: this.posicionTurno(t, inicioMin).fila,
-        })),
-        filasGrid: this.filasGridPara(grupo, turnos, inicioMin),
-      };
-    });
+    if (slots.length === 0) return [];
+    const ultimoSlotMin = this.horaEnMinutos(slots[slots.length - 1]);
+    return (this.turnos() || []).filter((t) => this.inicioTurnoEnMinutos(t) <= ultimoSlotMin);
   });
 
   /** Una franja crece si algún turno visible la intersecta; las demás conservan la altura base. */
   readonly alturasFilas = computed<readonly number[]>(() => {
-    const idsVisibles = new Set(this.empleados().map((emp) => emp.id));
-    const turnos = this.turnos().filter(
-      (t) => t.empleadoId !== null && idsVisibles.has(t.empleadoId),
-    );
+    let turnos: readonly TurnoAgendaDTO[];
+    if (this.contexto() === 'sucursal') {
+      const idsVisibles = new Set(this.empleados().map((emp) => emp.id));
+      turnos = (this.turnos() || []).filter(
+        (t) => t.empleadoId !== null && idsVisibles.has(t.empleadoId),
+      );
+    } else {
+      turnos = this.turnosAgenda();
+    }
     return this.alturasFilasPara(this.slots(), turnos, this.aperturaEnMinutos());
   });
 
@@ -191,16 +164,6 @@ export class AgendaTurnosComponent {
   /** Fila de inicio y cantidad de franjas que abarca un turno según su duración real. */
   filaTurno(t: TurnoAgendaDTO): string {
     return this.posicionTurno(t, this.aperturaEnMinutos()).fila;
-  }
-
-  private filasGridPara(
-    slots: readonly string[],
-    turnos: readonly TurnoAgendaDTO[],
-    inicioBloqueMin: number,
-  ): string {
-    return this.alturasFilasPara(slots, turnos, inicioBloqueMin)
-      .map((alto) => `minmax(${alto}px, auto)`)
-      .join(' ');
   }
 
   private alturasFilasPara(
@@ -327,15 +290,17 @@ export class AgendaTurnosComponent {
     return `${String(fin.getHours()).padStart(2, '0')}:${String(fin.getMinutes()).padStart(2, '0')}`;
   }
 
-  turnosEnSlot(slot: string): TurnoAgendaDTO[] {
-    const [sh, sm] = slot.split(':').map(Number);
-    const slotMin = sh * 60 + sm;
-    return (this.turnos() || []).filter((t) => {
-      const d = new Date(t.fechaHora);
-      const start = d.getHours() * 60 + d.getMinutes();
-      const end = start + (t.duracionMinutos || 0);
-      return slotMin >= start && slotMin < end;
-    });
+  private readonly clasePorEstado: Readonly<Record<EstadoTurno, string>> = {
+    CANCELADO: 'agenda__turno--cancelado',
+    PAGO_RECHAZADO: 'agenda__turno--pago-rechazado',
+    PENDIENTE: 'agenda__turno--pendiente',
+    CONFIRMADO: 'agenda__turno--confirmado',
+    REALIZADO: 'agenda__turno--realizado',
+  };
+
+  /** Color del turno según su estado; la grilla y el detalle no cambian. */
+  claseEstadoTurno(t: TurnoAgendaDTO): string {
+    return this.clasePorEstado[t.estadoTurno] ?? this.clasePorEstado.PENDIENTE;
   }
 
   turnosPorEmpleado(empleadoId: number): TurnoAgendaDTO[] {
