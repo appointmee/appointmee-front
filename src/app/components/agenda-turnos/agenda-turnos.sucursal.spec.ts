@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { AgendaTurnosComponent } from './agenda-turnos.component';
-import { EmpleadoAgendaDTO, TurnoAgendaDTO } from '../../models/turno';
+import { EmpleadoAgendaDTO, EstadoTurno, TurnoAgendaDTO } from '../../models/turno';
 
 function turno(
   id: number,
@@ -9,13 +9,14 @@ function turno(
   hora: string,
   duracionMinutos: number,
   nombre: string,
+  estado: EstadoTurno = 'CONFIRMADO',
 ): TurnoAgendaDTO {
   return {
     id,
     nombreServicio: nombre,
     duracionMinutos,
     fechaHora: `2026-11-12T${hora}:00`,
-    estadoTurno: 'CONFIRMADO',
+    estadoTurno: estado,
     empleadoNombre: 'Ana',
     empleadoApellido: 'Pérez',
     empleadoId,
@@ -102,6 +103,8 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
 
     expect(horas).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
     expect(host.querySelector('.agenda__grid')).toBeNull();
+    expect(host.querySelector('.agenda__simple')).toBeNull();
+    expect(host.querySelector('.agenda__grid--simple')).toBeNull();
     expect(host.querySelector('.agenda__bloques')).toBeNull();
   });
 
@@ -155,5 +158,34 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
     fixture.detectChanges();
 
     expect(ids).toEqual([1, 3]);
+  });
+
+  it('aplica el color del estado también en las columnas por empleado', () => {
+    const estados: readonly EstadoTurno[] = [
+      'CANCELADO',
+      'PAGO_RECHAZADO',
+      'PENDIENTE',
+      'CONFIRMADO',
+      'REALIZADO',
+    ];
+    const clases: Readonly<Record<EstadoTurno, string>> = {
+      CANCELADO: 'agenda__turno--cancelado',
+      PAGO_RECHAZADO: 'agenda__turno--pago-rechazado',
+      PENDIENTE: 'agenda__turno--pendiente',
+      CONFIRMADO: 'agenda__turno--confirmado',
+      REALIZADO: 'agenda__turno--realizado',
+    };
+    fixture.componentRef.setInput(
+      'turnos',
+      estados.map((estado, indice) => turno(20 + indice, 9, '09:00', 30, `Turno ${estado}`, estado)),
+    );
+    fixture.detectChanges();
+
+    const botones = turnosEnColumna(0);
+    expect(botones).toHaveLength(estados.length);
+    estados.forEach((estado, indice) => {
+      expect(botones[indice].classList).toContain(clases[estado]);
+      expect(botones[indice].classList).not.toContain('agenda__turno--amarillo');
+    });
   });
 });

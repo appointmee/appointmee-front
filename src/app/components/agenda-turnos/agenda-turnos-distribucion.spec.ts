@@ -2,9 +2,26 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 
 import { AgendaContexto, AgendaTurnosComponent } from './agenda-turnos.component';
+import { EstadoTurno } from '../../models/turno';
 import type { TurnoAgendaDTO } from '../../models/turno';
 
 const MENSAJE_VACIO = 'No hay turnos para el estado seleccionado en este mes.';
+
+const CLASE_ESTADO: Readonly<Record<EstadoTurno, string>> = {
+  CANCELADO: 'agenda__turno--cancelado',
+  PAGO_RECHAZADO: 'agenda__turno--pago-rechazado',
+  PENDIENTE: 'agenda__turno--pendiente',
+  CONFIRMADO: 'agenda__turno--confirmado',
+  REALIZADO: 'agenda__turno--realizado',
+};
+
+const TOKEN_ESTADO: Readonly<Record<EstadoTurno, string>> = {
+  CANCELADO: '--danger-soft',
+  PAGO_RECHAZADO: '--danger',
+  PENDIENTE: '--accent-soft',
+  CONFIRMADO: '--success-light-soft',
+  REALIZADO: '--success-strong-soft',
+};
 
 function isoEn(mes: Date, dia: number): string {
   return `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
@@ -16,13 +33,14 @@ function turno(
   duracionMinutos: number,
   nombre: string,
   mes: Date,
+  estado: EstadoTurno = 'CONFIRMADO',
 ): TurnoAgendaDTO {
   return {
     id,
     nombreServicio: nombre,
     duracionMinutos,
     fechaHora: `${isoEn(mes, 12)}T${hora}:00`,
-    estadoTurno: 'CONFIRMADO',
+    estadoTurno: estado,
     empleadoNombre: 'Ana',
     empleadoApellido: 'Pérez',
     empleadoId: 9,
@@ -31,7 +49,7 @@ function turno(
   };
 }
 
-describe('AgendaTurnosComponent · dos columnas y duración real', () => {
+describe('AgendaTurnosComponent · agenda única y duración real', () => {
   let fixture: ComponentFixture<AgendaTurnosComponent>;
   let host: HTMLElement;
   let mes: Date;
@@ -69,57 +87,44 @@ describe('AgendaTurnosComponent · dos columnas y duración real', () => {
     fixture.detectChanges();
   }
 
-  function horasPorBloque(): string[][] {
-    return Array.from(host.querySelectorAll<HTMLElement>('.agenda__bloque')).map((bloque) =>
-      Array.from(bloque.querySelectorAll<HTMLElement>('.agenda__hora')).map(
-        (hora) => (hora.textContent ?? '').trim(),
-      ),
+  function horas(): string[] {
+    return Array.from(host.querySelectorAll<HTMLElement>('.agenda__grid--simple .agenda__hora')).map(
+      (hora) => (hora.textContent ?? '').trim(),
     );
   }
 
   function turnosVisibles(): HTMLButtonElement[] {
-    return Array.from(host.querySelectorAll<HTMLButtonElement>('.agenda__bloque button.agenda__turno'));
+    return Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.agenda__grid--simple button.agenda__turno'),
+    );
   }
 
   it.each(['cliente', 'empleado'] as const)(
-    'divide el rango real en dos bloques cronológicos sin repetir horarios en %s',
+    'mantiene una sola agenda cronológica sin bloques ni horarios repetidos en %s',
     (contexto) => {
       preparar(contexto, '10:00', '20:00');
 
-      const bloques = horasPorBloque();
-      expect(bloques).toHaveLength(2);
-      expect(bloques[0]).toEqual([
-        '10:00', '10:30', '11:00', '11:30', '12:00',
-        '12:30', '13:00', '13:30', '14:00', '14:30', '15:00',
-      ]);
-      expect(bloques[1]).toEqual([
-        '15:30', '16:00', '16:30', '17:00', '17:30',
-        '18:00', '18:30', '19:00', '19:30', '20:00',
-      ]);
+      expect(host.querySelectorAll('.agenda__simple')).toHaveLength(1);
+      expect(host.querySelectorAll('.agenda__grid--simple')).toHaveLength(1);
+      expect(host.querySelector('.agenda__bloques')).toBeNull();
+      expect(host.querySelector('.agenda__bloque-head')).toBeNull();
 
-      const todas = bloques.flat();
-      expect(new Set(todas).size).toBe(todas.length);
-
-      const etiquetas = Array.from(
-        host.querySelectorAll<HTMLElement>('.agenda__bloque-head'),
-      ).map((head) => (head.textContent ?? '').trim());
-      expect(etiquetas).toEqual(['10:00 – 15:00', '15:30 – 20:00']);
+      const esperadas = Array.from({ length: 21 }, (_v, i) => {
+        const total = 10 * 60 + i * 30;
+        return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+      });
+      expect(horas()).toEqual(esperadas);
+      expect(new Set(horas()).size).toBe(horas().length);
     },
   );
 
-  it('adapta la división a rangos cortos sin generar bloques vacíos', () => {
+  it('adapta la agenda única a rangos cortos sin dejar huecos', () => {
     preparar('cliente', '09:00', '10:00');
+    expect(horas()).toEqual(['09:00', '09:30', '10:00']);
 
-    expect(horasPorBloque()).toEqual([
-      ['09:00', '09:30'],
-      ['10:00'],
-    ]);
-
-    fixture.detectChanges();
     fixture.componentRef.setInput('horaCierre', '09:00');
     fixture.detectChanges();
-
-    expect(horasPorBloque()).toEqual([['09:00']]);
+    expect(horas()).toEqual(['09:00']);
   });
 
   it('representa turnos de 30, 60 y 90 minutos como bloques únicos con altura proporcional', () => {
@@ -137,20 +142,14 @@ describe('AgendaTurnosComponent · dos columnas y duración real', () => {
     expect(botones[0].style.gridRow).toBe('1 / span 1');
     expect(botones[1].style.gridRow).toBe('2 / span 2');
     expect(botones[2].style.gridRow).toBe('4 / span 3');
-    expect(botones[3].style.gridRow).toBe('1 / span 1');
+    expect(botones[3].style.gridRow).toBe('6 / span 1');
 
     expect(botones[2].textContent).toContain('11:30 - 13:00');
     expect(botones[2].textContent).toContain('Corte 90');
 
-    const [izquierda, derecha] = Array.from(
-      host.querySelectorAll<HTMLElement>('.agenda__grid--bloque'),
-    );
-    expect(izquierda.style.gridTemplateRows).toBe(
-      'minmax(96px, auto) minmax(96px, auto) minmax(96px, auto) ' +
-        'minmax(96px, auto) minmax(96px, auto)',
-    );
-    expect(derecha.style.gridTemplateRows).toBe(
-      'minmax(96px, auto) minmax(56px, auto) minmax(56px, auto) minmax(56px, auto)',
+    const grid = host.querySelector<HTMLElement>('.agenda__grid--simple')!;
+    expect(grid.style.gridTemplateRows).toBe(
+      'minmax(96px, auto) '.repeat(6) + 'minmax(56px, auto) '.repeat(2) + 'minmax(56px, auto)',
     );
   });
 
@@ -174,7 +173,35 @@ describe('AgendaTurnosComponent · dos columnas y duración real', () => {
     expect(ids).toEqual([7, 8]);
   });
 
-  it('usa etiquetas horarias grandes en los tres contextos', () => {
+  it.each(['cliente', 'empleado'] as const)(
+    'aplica un color translúcido distinto por estado en %s',
+    (contexto) => {
+      const estados = Object.keys(CLASE_ESTADO) as EstadoTurno[];
+      const turnos = estados.map((estado, indice) =>
+        turno(100 + indice, '10:00', 30, `Turno ${estado}`, mes, estado),
+      );
+      preparar(contexto, '10:00', '12:00', turnos);
+
+      const botones = turnosVisibles();
+      expect(botones).toHaveLength(estados.length);
+
+      estados.forEach((estado, indice) => {
+        const boton = botones[indice];
+        expect(boton.classList).toContain(CLASE_ESTADO[estado]);
+        expect(boton.classList).not.toContain('agenda__turno--amarillo');
+        expect(getComputedStyle(boton).getPropertyValue('--estado-bg')).toContain(
+          TOKEN_ESTADO[estado],
+        );
+      });
+
+      const fondos = botones.map((boton) =>
+        getComputedStyle(boton).getPropertyValue('--estado-bg').trim(),
+      );
+      expect(new Set(fondos).size).toBe(estados.length);
+    },
+  );
+
+  it('usa etiquetas horarias grandes en los contextos con agenda única', () => {
     preparar('cliente', '10:00', '11:00');
     const cliente = host.querySelector<HTMLElement>('.agenda__hora')!;
     expect(getComputedStyle(cliente).fontWeight).toBe('600');
