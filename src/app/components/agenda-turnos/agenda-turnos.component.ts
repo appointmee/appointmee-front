@@ -24,6 +24,18 @@ export interface AgendaDiaOpcion {
   etiquetaSemana: string;
 }
 
+interface TurnoPosicion {
+  readonly turno: TurnoAgendaDTO;
+  readonly posicion: string;
+}
+
+interface BloqueHorario {
+  readonly etiqueta: string;
+  readonly slots: readonly string[];
+  readonly turnos: readonly TurnoPosicion[];
+  readonly filasGrid: string;
+}
+
 @Component({
   selector: 'app-agenda-turnos',
   standalone: true,
@@ -99,6 +111,17 @@ export class AgendaTurnosComponent {
     return opciones;
   });
 
+  /** Vacío significa "sin turnos en el mes", no "sin días laborables". */
+  readonly sinTurnosEnMesVisible = computed(() => {
+    if (!this.usarDiasConTurno()) return false;
+    const mes = this.mesActual();
+    const prefijo = `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}-`;
+    for (const fecha of this.diasConTurno()) {
+      if (fecha.startsWith(prefijo)) return false;
+    }
+    return true;
+  });
+
   readonly slots = computed(() => {
     const ha = this.parseHora(this.horaApertura() || '00:00');
     const hc = this.parseHora(this.horaCierre() || '23:59');
@@ -114,7 +137,7 @@ export class AgendaTurnosComponent {
     return out;
   });
 
-  /** Grilla de sucursal: columnas por empleado y filas que crecen con los turnos. */
+  /** Unidad temporal compartida por los tres contextos. */
   private readonly minutosFila = 30;
   private readonly altoFilaBase = 56;
   private readonly altoFilaConTurno = 96;
@@ -123,22 +146,42 @@ export class AgendaTurnosComponent {
     () => `var(--agenda-hora-col) repeat(${this.empleados().length}, var(--agenda-emp-col))`,
   );
 
+  /**
+   * Mis turnos y turnos asignados: dos bloques cronológicos consecutivos.
+   * Usan la misma grilla y el mismo cálculo de posición/altura que sucursal.
+   */
+  readonly bloquesHorarios = computed<readonly BloqueHorario[]>(() => {
+    if (this.contexto() === 'sucursal') return [];
+    const slots = this.slots();
+    const mitad = Math.ceil(slots.length / 2);
+    const grupos = [slots.slice(0, mitad), slots.slice(mitad)].filter((g) => g.length > 0);
+    return grupos.map((grupo, indiceGrupo) => {
+      const inicioMin = this.horaEnMinutos(grupo[0]);
+      const finMin = this.horaEnMinutos(grupo[grupo.length - 1]) + this.minutosFila;
+      const turnos = (this.turnos() || []).filter((t) => {
+        const inicio = this.inicioTurnoEnMinutos(t);
+        // Los turnos anteriores a la apertura se anclan al primer bloque, como antes.
+        return inicio < inicioMin ? indiceGrupo === 0 : inicio >= inicioMin && inicio < finMin;
+      });
+      return {
+        etiqueta: `${grupo[0]} – ${grupo[grupo.length - 1]}`,
+        slots: grupo,
+        turnos: turnos.map((t) => ({
+          turno: t,
+          posicion: this.posicionTurno(t, inicioMin).fila,
+        })),
+        filasGrid: this.filasGridPara(grupo, turnos, inicioMin),
+      };
+    });
+  });
+
   /** Una franja crece si algún turno visible la intersecta; las demás conservan la altura base. */
   readonly alturasFilas = computed<readonly number[]>(() => {
     const idsVisibles = new Set(this.empleados().map((emp) => emp.id));
     const turnos = this.turnos().filter(
       (t) => t.empleadoId !== null && idsVisibles.has(t.empleadoId),
     );
-    return this.slots().map((_slot, indice) => {
-      const desde = indice * this.minutosFila;
-      const hasta = desde + this.minutosFila;
-      const conTurno = turnos.some((t) => {
-        const inicio = this.minutosDesdeApertura(t);
-        const fin = inicio + this.duracionTurno(t);
-        return inicio < hasta && fin > desde;
-      });
-      return conTurno ? this.altoFilaConTurno : this.altoFilaBase;
-    });
+    return this.alturasFilasPara(this.slots(), turnos, this.aperturaEnMinutos());
   });
 
   readonly filasGrid = computed(() =>
@@ -147,20 +190,64 @@ export class AgendaTurnosComponent {
 
   /** Fila de inicio y cantidad de franjas que abarca un turno según su duración real. */
   filaTurno(t: TurnoAgendaDTO): string {
-    const inicio = Math.floor(this.minutosDesdeApertura(t) / this.minutosFila);
+    return this.posicionTurno(t, this.aperturaEnMinutos()).fila;
+  }
+
+  private filasGridPara(
+    slots: readonly string[],
+    turnos: readonly TurnoAgendaDTO[],
+    inicioBloqueMin: number,
+  ): string {
+    return this.alturasFilasPara(slots, turnos, inicioBloqueMin)
+      .map((alto) => `minmax(${alto}px, auto)`)
+      .join(' ');
+  }
+
+  private alturasFilasPara(
+    slots: readonly string[],
+    turnos: readonly TurnoAgendaDTO[],
+    inicioBloqueMin: number,
+  ): readonly number[] {
+    return slots.map((_slot, indice) => {
+      const desde = indice * this.minutosFila;
+      const hasta = desde + this.minutosFila;
+      const conTurno = turnos.some((t) => {
+        const posicion = this.posicionTurno(t, inicioBloqueMin);
+        return (
+          posicion.desde < hasta &&
+          posicion.desde + posicion.franjas * this.minutosFila > desde
+        );
+      });
+      return conTurno ? this.altoFilaConTurno : this.altoFilaBase;
+    });
+  }
+
+  private posicionTurno(
+    t: TurnoAgendaDTO,
+    inicioBloqueMin: number,
+  ): { readonly fila: string; readonly desde: number; readonly franjas: number } {
+    const desde = Math.max(0, this.inicioTurnoEnMinutos(t) - inicioBloqueMin);
     const franjas = Math.ceil(this.duracionTurno(t) / this.minutosFila);
-    return `${inicio + 1} / span ${franjas}`;
+    return { fila: `${Math.floor(desde / this.minutosFila) + 1} / span ${franjas}`, desde, franjas };
   }
 
   private duracionTurno(t: TurnoAgendaDTO): number {
     return Math.max(this.minutosFila, t.duracionMinutos || this.minutosFila);
   }
 
-  private minutosDesdeApertura(t: TurnoAgendaDTO): number {
+  private inicioTurnoEnMinutos(t: TurnoAgendaDTO): number {
     const fecha = new Date(t.fechaHora);
-    const inicio = fecha.getHours() * 60 + fecha.getMinutes();
+    return fecha.getHours() * 60 + fecha.getMinutes();
+  }
+
+  private aperturaEnMinutos(): number {
     const apertura = this.parseHora(this.horaApertura() || '00:00');
-    return Math.max(0, inicio - (apertura.h * 60 + apertura.m));
+    return apertura.h * 60 + apertura.m;
+  }
+
+  private horaEnMinutos(hora: string): number {
+    const { h, m } = this.parseHora(hora);
+    return h * 60 + m;
   }
 
   seleccionarMes(d: Date): void {
