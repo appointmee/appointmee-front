@@ -97,37 +97,52 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
 
   it('usa un único eje horario compartido', () => {
     const horas = Array.from(
-      host.querySelectorAll<HTMLElement>('.agenda__multi-eje .agenda__hora--fila'),
+      host.querySelectorAll<HTMLElement>('.agenda__hora--celda'),
     ).map((hora) => (hora.textContent ?? '').trim());
 
     expect(horas).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
     expect(host.querySelector('.agenda__grid')).toBeNull();
   });
 
-  it('posiciona los turnos según su hora de inicio y duración reales', () => {
+  it('usa la misma grilla de columnas en el encabezado y en el cuerpo, con separación consistente', () => {
+    const head = host.querySelector<HTMLElement>('.agenda__multi-head')!;
+    const body = host.querySelector<HTMLElement>('.agenda__multi-body')!;
+
+    expect(head.style.gridTemplateColumns).toBe(body.style.gridTemplateColumns);
+    expect(body.style.gridTemplateColumns).toContain('var(--agenda-hora-col)');
+    expect(body.style.gridTemplateColumns).toContain('3');
+    expect(getComputedStyle(head).columnGap).toBe('40px');
+    expect(getComputedStyle(body).columnGap).toBe('40px');
+  });
+
+  it('agranda solo las franjas con turnos y mantiene la altura base en las vacías', () => {
+    const body = host.querySelector<HTMLElement>('.agenda__multi-body')!;
+
+    expect(body.style.gridTemplateRows).toBe(
+      'minmax(96px, auto) minmax(96px, auto) minmax(96px, auto) ' +
+        'minmax(56px, auto) minmax(56px, auto)',
+    );
+  });
+
+  it('ubica cada turno en su fila de inicio y lo extiende según su duración real', () => {
     const turnosAna = turnosEnColumna(0);
     const [ana, segundo] = turnosAna;
     const [beto] = turnosEnColumna(1);
     expect(turnosAna).toHaveLength(2);
 
-    expect(ana.style.top).toBe('0px');
-    expect(ana.style.height).toBe('76px');
+    expect(ana.style.gridRow).toBe('1 / span 2');
     expect(ana.textContent).toContain('09:00 - 09:45');
 
-    expect(beto.style.top).toBe('56px');
-    expect(beto.style.height).toBe('104px');
+    expect(beto.style.gridRow).toBe('2 / span 2');
     expect(beto.textContent).toContain('09:30 - 10:30');
 
-    expect(segundo.style.top).toBe('112px');
-    expect(segundo.style.height).toBe('48px');
+    expect(segundo.style.gridRow).toBe('3 / span 1');
     expect(segundo.textContent).toContain('10:00 - 10:30');
 
-    // Todas las columnas comparten la misma altura del eje.
-    expect(columnas().map((col) => col.style.height)).toEqual([
-      '280px',
-      '280px',
-      '280px',
-    ]);
+    // Ya no hay posicionamiento absoluto: la grilla dimensiona las tarjetas.
+    expect(ana.classList).toContain('agenda__turno--celda');
+    expect(ana.style.top).toBe('');
+    expect(ana.style.height).toBe('');
   });
 
   it('abre el detalle del turno desde cualquier columna', () => {
