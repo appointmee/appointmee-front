@@ -1,0 +1,27 @@
+.agenda { display: grid; gap: 14px; }
+.agenda__toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.agenda__mes { display: inline-flex; align-items: center; gap: 10px; }
+.agenda__mes-label { font-weight: 600; text-transform: capitalize; }
+.agenda__nav { border: 1px solid var(--line, #ccc); background: transparent; color: inherit; border-radius: 8px; width: 36px; height: 36px; cursor: pointer; }
+.agenda__nav:disabled { opacity: 0.4; cursor: not-allowed; }
+.agenda__estado { display: inline-flex; align-items: center; gap: 8px; }
+.agenda__estado select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line, #ccc); background: var(--surface, #111); color: inherit; }
+.agenda__dias-wrap { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+.agenda__dias { display: flex; gap: 8px; min-width: max-content; }
+.agenda__dia { display: grid; justify-items: center; gap: 4px; min-width: 56px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #444); background: rgba(255,255,255,0.03); color: inherit; cursor: pointer; }
+.agenda__dia:disabled { opacity: 0.35; cursor: not-allowed; }
+.agenda__dia--activo { border-color: #f7c65a; box-shadow: 0 0 0 1px #f7c65a inset; }
+.agenda__dia-semana { font-size: 11px; opacity: 0.8; }
+.agenda__dia-num { font-weight: 600; }
+.agenda__loading, .agenda__hint, .agenda__empty { opacity: 0.85; }
+.agenda__grid { display: grid; gap: 6px; }
+.agenda__fila { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; }
+.agenda__hora { font-size: 12px; opacity: 0.8; padding-top: 8px; }
+.agenda__celdas { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; }
+.agenda__turno { text-align: left; border: 2px solid #f7c65a; border-radius: 10px; padding: 8px 10px; background: rgba(247, 198, 90, 0.15); color: inherit; cursor: pointer; display: grid; gap: 2px; max-width: 280px; }
+.agenda__turno:hover { background: rgba(247, 198, 90, 0.28); }
+.agenda__estado-tag { font-size: 11px; opacity: 0.85; }
+.agenda__sucursal { overflow-x: auto; }
+.agenda__empleados { display: flex; gap: 12px; min-width: max-content; }
+.agenda__empleado-col { min-width: 240px; max-width: 300px; border: 1px solid var(--line, #333); border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start; }
+.agenda__empleado-head { font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--line, #333); }

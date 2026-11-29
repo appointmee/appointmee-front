@@ -1,0 +1,196 @@
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  computed,
+  signal,
+} from '@angular/core';
+import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO } from '../../models/turno';
+
+export type AgendaContexto = 'cliente' | 'empleado' | 'sucursal';
+
+export interface AgendaDiaOpcion {
+  fecha: string; // YYYY-MM-DD
+  dia: number;
+  habilitado: boolean;
+  etiquetaSemana: string;
+}
+
+@Component({
+  selector: 'app-agenda-turnos',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './agenda-turnos.component.html',
+  styleUrl: './agenda-turnos.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AgendaTurnosComponent {
+  @Input() contexto: AgendaContexto = 'cliente';
+  @Input() estadoTurno: EstadoTurno = 'PENDIENTE';
+  @Input() turnos: readonly TurnoAgendaDTO[] = [];
+  @Input() empleados: readonly EmpleadoAgendaDTO[] = [];
+  @Input() horaApertura = '00:00';
+  @Input() horaCierre = '23:59';
+  @Input() diasApertura: readonly string[] = [];
+  @Input() diasCerrados: ReadonlySet<string> = new Set();
+  @Input() cargando = false;
+
+  @Output() readonly diaSeleccionado = new EventEmitter<string>();
+  @Output() readonly estadoTurnoChange = new EventEmitter<EstadoTurno>();
+  @Output() readonly abrirDetalle = new EventEmitter<number>();
+
+  readonly mesActual = signal(this.mesInicio(new Date()));
+  readonly diaSeleccionadoSignal = signal<string | null>(null);
+
+  readonly mesesPermitidos = computed(() => {
+    const base = new Date();
+    const out: Date[] = [];
+    for (let i = -3; i <= 3; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
+      out.push(d);
+    }
+    return out;
+  });
+
+  readonly diasDelMes = computed<AgendaDiaOpcion[]>(() => {
+    const mes = this.mesActual();
+    const year = mes.getFullYear();
+    const month = mes.getMonth();
+    const last = new Date(year, month + 1, 0).getDate();
+    const opciones: AgendaDiaOpcion[] = [];
+    const aperturaSet = new Set((this.diasApertura || []).map((d) => d.toUpperCase()));
+    for (let day = 1; day <= last; day++) {
+      const d = new Date(year, month, day);
+      const fecha = this.formatearFecha(d);
+      const dow = this.diaSemanaEs(d);
+      const esApertura = this.contexto === 'cliente' ? true : aperturaSet.has(dow);
+      const cerrado = this.diasCerrados.has(fecha);
+      opciones.push({
+        fecha,
+        dia: day,
+        habilitado: esApertura && !cerrado,
+        etiquetaSemana: this.etiquetaSemana(d),
+      });
+    }
+    return opciones;
+  });
+
+  readonly slots = computed(() => {
+    const ha = this.parseHora(this.horaApertura || '00:00');
+    const hc = this.parseHora(this.horaCierre || '23:59');
+    const startMin = ha.h * 60 + ha.m;
+    const endMin = hc.h * 60 + hc.m;
+    const step = 30;
+    const out: string[] = [];
+    for (let m = startMin; m <= endMin; m += step) {
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      out.push(`${hh}:${mm}`);
+    }
+    return out;
+  });
+
+  seleccionarMes(d: Date): void {
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    const allowed = this.mesesPermitidos().some((m) => `${m.getFullYear()}-${m.getMonth()}` === key);
+    if (!allowed) return;
+    this.mesActual.set(new Date(d.getFullYear(), d.getMonth(), 1));
+  }
+
+  puedeAnterior(): boolean {
+    const cur = this.mesActual();
+    const min = this.mesesPermitidos()[0];
+    return cur.getFullYear() > min.getFullYear() || (cur.getFullYear() === min.getFullYear() && cur.getMonth() > min.getMonth());
+  }
+
+  puedeSiguiente(): boolean {
+    const cur = this.mesActual();
+    const max = this.mesesPermitidos()[this.mesesPermitidos().length - 1];
+    return cur.getFullYear() < max.getFullYear() || (cur.getFullYear() === max.getFullYear() && cur.getMonth() < max.getMonth());
+  }
+
+  irAnteriorMes(): void {
+    if (!this.puedeAnterior()) return;
+    const cur = this.mesActual();
+    this.mesActual.set(new Date(cur.getFullYear(), cur.getMonth() - 1, 1));
+  }
+
+  irSiguienteMes(): void {
+    if (!this.puedeSiguiente()) return;
+    const cur = this.mesActual();
+    this.mesActual.set(new Date(cur.getFullYear(), cur.getMonth() + 1, 1));
+  }
+
+  seleccionarDia(fecha: string, habilitado: boolean): void {
+    if (!habilitado) return;
+    this.diaSeleccionadoSignal.set(fecha);
+    this.diaSeleccionado.emit(fecha);
+  }
+
+  cambiarEstado(estado: EstadoTurno): void {
+    this.estadoTurnoChange.emit(estado);
+  }
+
+  nombreEmpleado(t: TurnoAgendaDTO): string {
+    return `${t.empleadoNombre ?? ''} ${t.empleadoApellido ?? ''}`.trim() || 'Empleado';
+  }
+
+  nombreCliente(t: TurnoAgendaDTO): string {
+    return `${t.clienteNombre ?? ''} ${t.clienteApellido ?? ''}`.trim() || 'Cliente';
+  }
+
+  horaInicio(t: TurnoAgendaDTO): string {
+    const d = new Date(t.fechaHora);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  horaFin(t: TurnoAgendaDTO): string {
+    const d = new Date(t.fechaHora);
+    const fin = new Date(d.getTime() + (t.duracionMinutos || 0) * 60000);
+    return `${String(fin.getHours()).padStart(2, '0')}:${String(fin.getMinutes()).padStart(2, '0')}`;
+  }
+
+  turnosEnSlot(slot: string): TurnoAgendaDTO[] {
+    const [sh, sm] = slot.split(':').map(Number);
+    const slotMin = sh * 60 + sm;
+    return (this.turnos || []).filter((t) => {
+      const d = new Date(t.fechaHora);
+      const start = d.getHours() * 60 + d.getMinutes();
+      const end = start + (t.duracionMinutos || 0);
+      return slotMin >= start && slotMin < end;
+    });
+  }
+
+  turnosPorEmpleado(empleadoId: number): TurnoAgendaDTO[] {
+    return (this.turnos || []).filter((t) => t.empleadoId === empleadoId);
+  }
+
+  private mesInicio(d: Date): Date {
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  }
+
+  private formatearFecha(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  private diaSemanaEs(d: Date): string {
+    const map = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
+    return map[d.getDay()];
+  }
+
+  private etiquetaSemana(d: Date): string {
+    const map = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    return map[d.getDay()];
+  }
+
+  private parseHora(h: string): { h: number; m: number } {
+    const parts = (h || '00:00').split(':');
+    return { h: Number(parts[0] || 0), m: Number(parts[1] || 0) };
+  }
+}
