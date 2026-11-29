@@ -1,0 +1,143 @@
+import { TestBed } from '@angular/core/testing';
+
+import { AgendaTurnosComponent } from './agenda-turnos.component';
+import { EmpleadoAgendaDTO, TurnoAgendaDTO } from '../../models/turno';
+
+function turno(
+  id: number,
+  empleadoId: number,
+  hora: string,
+  duracionMinutos: number,
+  nombre: string,
+): TurnoAgendaDTO {
+  return {
+    id,
+    nombreServicio: nombre,
+    duracionMinutos,
+    fechaHora: `2026-11-12T${hora}:00`,
+    estadoTurno: 'CONFIRMADO',
+    empleadoNombre: 'Ana',
+    empleadoApellido: 'Pérez',
+    empleadoId,
+    clienteNombre: 'Luis',
+    clienteApellido: 'Gómez',
+  };
+}
+
+const EMPLEADOS: readonly EmpleadoAgendaDTO[] = [
+  { id: 9, nombre: 'Ana', apellido: 'Pérez', urlFotoPerfil: null },
+  { id: 10, nombre: 'Beto', apellido: 'Gómez', urlFotoPerfil: null },
+  { id: 11, nombre: 'Carla', apellido: 'Ruiz', urlFotoPerfil: null },
+];
+
+const FECHA = '2026-11-12';
+
+describe('AgendaTurnosComponent - historial de sucursal', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<AgendaTurnosComponent>>;
+  let host: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AgendaTurnosComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AgendaTurnosComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('contexto', 'sucursal');
+    fixture.componentRef.setInput('usarDiasConTurno', true);
+    fixture.componentRef.setInput('diasConTurno', new Set([FECHA]));
+    fixture.componentRef.setInput('horaApertura', '09:00');
+    fixture.componentRef.setInput('horaCierre', '11:00');
+    fixture.componentRef.setInput('empleados', EMPLEADOS);
+    fixture.componentRef.setInput('turnos', [
+      turno(1, 9, '09:00', 45, 'Corte de pelo'),
+      turno(2, 9, '10:00', 30, 'Arreglo de barba'),
+      turno(3, 10, '09:30', 60, 'Color'),
+      // Turno de un empleado que no trabaja ese día: no debe generar columna.
+      turno(4, 99, '10:30', 30, 'Manicura'),
+    ]);
+    fixture.detectChanges();
+
+    const dia = host.querySelector<HTMLButtonElement>(`button.agenda__dia[data-fecha="${FECHA}"]`);
+    expect(dia).toBeTruthy();
+    dia!.click();
+    fixture.detectChanges();
+  });
+
+  afterEach(() => fixture.destroy());
+
+  function columnas(): HTMLElement[] {
+    return Array.from(host.querySelectorAll<HTMLElement>('.agenda__empleado-col'));
+  }
+
+  function encabezados(): string[] {
+    return Array.from(host.querySelectorAll<HTMLElement>('.agenda__empleado-head')).map(
+      (head) => (head.textContent ?? '').trim(),
+    );
+  }
+
+  function turnosEnColumna(indice: number): HTMLButtonElement[] {
+    return Array.from(columnas()[indice].querySelectorAll<HTMLButtonElement>('button.agenda__turno'));
+  }
+
+  it('muestra una columna por cada empleado que trabaja ese día', () => {
+    expect(encabezados()).toEqual(['Ana Pérez', 'Beto Gómez', 'Carla Ruiz']);
+    expect(columnas()).toHaveLength(3);
+  });
+
+  it('muestra los turnos solo en la columna del empleado asignado', () => {
+    expect(turnosEnColumna(0)).toHaveLength(2);
+    expect(turnosEnColumna(0)[0].textContent).toContain('Corte de pelo');
+    expect(turnosEnColumna(0)[1].textContent).toContain('Arreglo de barba');
+    expect(turnosEnColumna(1)).toHaveLength(1);
+    expect(turnosEnColumna(1)[0].textContent).toContain('Color');
+    expect(turnosEnColumna(2)).toHaveLength(0);
+    expect(host.textContent).not.toContain('Manicura');
+  });
+
+  it('usa un único eje horario compartido', () => {
+    const horas = Array.from(
+      host.querySelectorAll<HTMLElement>('.agenda__multi-eje .agenda__hora--fila'),
+    ).map((hora) => (hora.textContent ?? '').trim());
+
+    expect(horas).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
+    expect(host.querySelector('.agenda__grid')).toBeNull();
+  });
+
+  it('posiciona los turnos según su hora de inicio y duración reales', () => {
+    const turnosAna = turnosEnColumna(0);
+    const [ana, segundo] = turnosAna;
+    const [beto] = turnosEnColumna(1);
+    expect(turnosAna).toHaveLength(2);
+
+    expect(ana.style.top).toBe('0px');
+    expect(ana.style.height).toBe('62px');
+    expect(ana.textContent).toContain('09:00 - 09:45');
+
+    expect(beto.style.top).toBe('44px');
+    expect(beto.style.height).toBe('84px');
+    expect(beto.textContent).toContain('09:30 - 10:30');
+
+    expect(segundo.style.top).toBe('88px');
+    expect(segundo.style.height).toBe('40px');
+    expect(segundo.textContent).toContain('10:00 - 10:30');
+
+    // Todas las columnas comparten la misma altura del eje.
+    expect(columnas().map((col) => col.style.height)).toEqual([
+      '220px',
+      '220px',
+      '220px',
+    ]);
+  });
+
+  it('abre el detalle del turno desde cualquier columna', () => {
+    const ids: number[] = [];
+    fixture.componentInstance.abrirDetalle.subscribe((id) => ids.push(id));
+
+    turnosEnColumna(0)[0].click();
+    turnosEnColumna(1)[0].click();
+    fixture.detectChanges();
+
+    expect(ids).toEqual([1, 3]);
+  });
+});
