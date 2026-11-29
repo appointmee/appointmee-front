@@ -114,6 +114,23 @@ export class AgendaTurnosComponent {
     return out;
   });
 
+  /** Alto de cada franja de 30 minutos, compartido por el eje y las columnas. */
+  private readonly altoFila = 44;
+
+  readonly altoEje = computed(() => this.slots().length * this.altoFila);
+
+  /** Posición exacta de un turno en el eje común (inicio real + duración real). */
+  estiloTurnoEnColumna(t: TurnoAgendaDTO): { top: string; height: string } {
+    const fecha = new Date(t.fechaHora);
+    const inicio = fecha.getHours() * 60 + fecha.getMinutes();
+    const apertura = this.parseHora(this.horaApertura() || '00:00');
+    const inicioEje = apertura.h * 60 + apertura.m;
+    const top = Math.max(0, ((inicio - inicioEje) / 30) * this.altoFila);
+    const duracion = Math.max(30, t.duracionMinutos || 30);
+    const height = Math.max(20, (duracion / 30) * this.altoFila - 4);
+    return { top: `${top}px`, height: `${height}px` };
+  }
+
   seleccionarMes(d: Date): void {
     const key = `${d.getFullYear()}-${d.getMonth()}`;
     const allowed = this.mesesPermitidos().some((m) => `${m.getFullYear()}-${m.getMonth()}` === key);

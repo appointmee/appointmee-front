@@ -28,12 +28,20 @@
 .agenda__turno { text-align: left; border: 2px solid #f7c65a; border-radius: 10px; padding: 8px 10px; background: rgba(247, 198, 90, 0.18); color: inherit; cursor: pointer; display: grid; gap: 2px; max-width: 280px; }
 .agenda__turno:hover { background: rgba(247, 198, 90, 0.35); }
 .agenda__estado-tag { font-size: 11px; opacity: 0.85; }
-.agenda__sucursal { padding: 12px; }
-.agenda__sucursal--scroll { max-height: min(52vh, 460px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.agenda__empleados { display: flex; gap: 12px; min-width: max-content; align-items: stretch; }
-.agenda__empleado-col { min-width: 260px; max-width: 320px; border: 1px solid rgba(247, 198, 90, 0.35); border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start; background: rgba(255,255,255,0.02); }
-.agenda__empleado-head { font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid rgba(247, 198, 90, 0.4); color: #f7c65a; }
-.agenda__empleado-body { display: grid; gap: 8px; }
+/* Historial de sucursal: mismo eje horario y estilo, con una columna por empleado. */
+.agenda__multi--scroll { max-height: min(52vh, 460px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.agenda__multi-contenido { min-width: max-content; }
+.agenda__multi-head,
+.agenda__multi-body { display: flex; }
+.agenda__multi-head { position: sticky; top: 0; z-index: 2; background: linear-gradient(135deg, #ffdd8f, #f7c65a); color: #1a1406; }
+.agenda__multi-hora-head { flex: 0 0 72px; width: 72px; padding: 10px 8px; font-weight: 700; }
+.agenda__empleado-head { flex: 0 0 260px; width: 260px; padding: 10px; font-weight: 700; overflow-wrap: anywhere; border-left: 1px solid rgba(26, 20, 6, 0.25); }
+.agenda__multi-eje { flex: 0 0 72px; width: 72px; display: grid; grid-auto-rows: 44px; }
+.agenda__hora--fila { display: flex; align-items: center; padding-top: 0; border-bottom: 1px solid rgba(247, 198, 90, 0.18); }
+.agenda__empleado-col { position: relative; flex: 0 0 260px; width: 260px; border-left: 1px solid rgba(247, 198, 90, 0.28); background: repeating-linear-gradient(to bottom, transparent 0, transparent 43px, rgba(247, 198, 90, 0.1) 43px, rgba(247, 198, 90, 0.1) 44px); }
+.agenda__turno--posicionado { position: absolute; left: 4px; right: 4px; width: auto; max-width: none; overflow: hidden; }
 @media (max-width: 640px) {
   .agenda__fila { grid-template-columns: 60px 1fr; }
+  .agenda__multi-hora-head,
+  .agenda__multi-eje { flex-basis: 60px; width: 60px; }
 }

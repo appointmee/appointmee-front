@@ -70,17 +70,33 @@
           }
         </div>
       } @else {
-        <div class="agenda__sucursal agenda__sucursal--scroll">
+        <div class="agenda__multi agenda__multi--scroll">
           @if (empleados.length === 0) {
             <p class="agenda__empty">No hay empleados que trabajen este día.</p>
           } @else {
-            <div class="agenda__empleados">
-              @for (emp of empleados; track emp.id) {
-                <div class="agenda__empleado-col">
+            <div class="agenda__multi-contenido">
+              <div class="agenda__multi-head">
+                <div class="agenda__multi-hora-head">Hora</div>
+                @for (emp of empleados; track emp.id) {
                   <div class="agenda__empleado-head">{{ emp.nombre }} {{ emp.apellido }}</div>
-                  <div class="agenda__empleado-body">
+                }
+              </div>
+              <div class="agenda__multi-body" [style.height.px]="altoEje()">
+                <div class="agenda__multi-eje" [style.height.px]="altoEje()">
+                  @for (slot of slots(); track slot) {
+                    <div class="agenda__hora agenda__hora--fila">{{ slot }}</div>
+                  }
+                </div>
+                @for (emp of empleados; track emp.id) {
+                  <div class="agenda__empleado-col" [style.height.px]="altoEje()">
                     @for (t of turnosPorEmpleado(emp.id); track t.id) {
-                      <button type="button" class="agenda__turno agenda__turno--amarillo" (click)="abrirDetalle.emit(t.id)">
+                      <button
+                        type="button"
+                        class="agenda__turno agenda__turno--amarillo agenda__turno--posicionado"
+                        [style.top]="estiloTurnoEnColumna(t).top"
+                        [style.height]="estiloTurnoEnColumna(t).height"
+                        (click)="abrirDetalle.emit(t.id)"
+                      >
                         <strong>{{ t.nombreServicio }}</strong>
                         <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
                         <span>{{ nombreCliente(t) }}</span>
@@ -88,8 +104,8 @@
                       </button>
                     }
                   </div>
-                </div>
-              }
+                }
+              </div>
             </div>
           }
         </div>
