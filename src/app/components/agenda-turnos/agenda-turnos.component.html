@@ -1,0 +1,129 @@
+<div class="agenda">
+  <div class="agenda__toolbar">
+    <div class="agenda__mes">
+      <button type="button" class="agenda__nav" (click)="irAnteriorMes()" [disabled]="!puedeAnterior()" aria-label="Mes anterior">‹</button>
+      <span class="agenda__mes-label">{{ mesActual() | date:'MMMM yyyy' }}</span>
+      <button type="button" class="agenda__nav" (click)="irSiguienteMes()" [disabled]="!puedeSiguiente()" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="agenda__estado">
+      <label for="agenda-estado">Estado</label>
+      <select id="agenda-estado" [value]="estadoTurno" (change)="cambiarEstado($any($event.target).value)">
+        <option value="PENDIENTE">Pendiente</option>
+        <option value="CONFIRMADO">Confirmado</option>
+        <option value="REALIZADO">Realizado</option>
+        <option value="CANCELADO">Cancelado</option>
+        <option value="PAGO_RECHAZADO">Pago rechazado</option>
+      </select>
+    </div>
+  </div>
+
+  @if (cargandoDiasConTurno()) {
+    <p class="agenda__loading">Cargando días con turnos…</p>
+  }
+  @if (errorDiasConTurno && !cargandoDiasConTurno()) {
+    <p class="agenda__loading" role="alert">{{ errorDiasConTurno }}</p>
+  }
+  @if (!cargandoDiasConTurno() && !errorDiasConTurno && sinTurnosEnMesVisible()) {
+    <p class="agenda__hint" role="status">No hay turnos para el estado seleccionado en este mes.</p>
+  }
+  <div class="agenda__dias-wrap" (wheel)="onDiasWheel($event)">
+    <div class="agenda__dias">
+      @for (d of diasDelMes(); track d.fecha) {
+        <button
+          type="button"
+          class="agenda__dia"
+          [attr.data-fecha]="d.fecha"
+          [class.agenda__dia--activo]="diaSeleccionadoSignal() === d.fecha"
+          [disabled]="!d.habilitado || cargandoDiasConTurno()"
+          (click)="seleccionarDia(d.fecha, d.habilitado)"
+        >
+          <span class="agenda__dia-semana">{{ d.etiquetaSemana }}</span>
+          <span class="agenda__dia-num">{{ d.dia }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (cargando) {
+    <p class="agenda__loading">Cargando turnos…</p>
+  }
+
+  @if (!cargando && diaSeleccionadoSignal()) {
+    <div class="agenda__horarios-wrap">
+      <div class="agenda__horarios-head">Horarios del día</div>
+      @if (contexto() !== 'sucursal') {
+        <div class="agenda__simple">
+          <div class="agenda__grid agenda__grid--simple" [style.grid-template-rows]="filasGrid()">
+            @for (slot of slots(); track slot; let i = $index) {
+              <div class="agenda__hora agenda__hora--celda" [style.grid-row]="i + 1" [style.grid-column]="1">{{ slot }}</div>
+              <div class="agenda__celda" [style.grid-row]="i + 1" [style.grid-column]="2"></div>
+            }
+            @for (t of turnosAgenda(); track t.id) {
+              <button
+                type="button"
+                class="agenda__turno agenda__turno--celda agenda__turno--simple"
+                [ngClass]="claseEstadoTurno(t)"
+                [style.grid-row]="filaTurno(t)"
+                [style.grid-column]="2"
+                (click)="abrirDetalle.emit(t.id)"
+              >
+                <strong>{{ t.nombreServicio }}</strong>
+                <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
+                <span>{{ contexto() === 'cliente' ? nombreEmpleado(t) : nombreCliente(t) }}</span>
+                <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="agenda__multi agenda__multi--scroll">
+          @if (empleados().length === 0) {
+            <p class="agenda__empty">No hay empleados que trabajen este día.</p>
+          } @else {
+            <div class="agenda__multi-contenido">
+              <div class="agenda__multi-head" [style.grid-template-columns]="columnasGrid()">
+                <div class="agenda__multi-hora-head">Hora</div>
+                @for (emp of empleados(); track emp.id) {
+                  <div class="agenda__empleado-head">{{ emp.nombre }} {{ emp.apellido }}</div>
+                }
+              </div>
+              <div
+                class="agenda__multi-body"
+                [style.grid-template-columns]="columnasGrid()"
+                [style.grid-template-rows]="filasGrid()"
+              >
+                @for (slot of slots(); track slot; let i = $index) {
+                  <div class="agenda__hora agenda__hora--celda" [style.grid-row]="i + 1" [style.grid-column]="1">{{ slot }}</div>
+                }
+                @for (emp of empleados(); track emp.id; let j = $index) {
+                  <div class="agenda__empleado-col">
+                    @for (slot of slots(); track slot; let i = $index) {
+                      <div class="agenda__celda" [style.grid-row]="i + 1" [style.grid-column]="j + 2"></div>
+                    }
+                    @for (t of turnosPorEmpleado(emp.id); track t.id) {
+                      <button
+                        type="button"
+                        class="agenda__turno agenda__turno--celda"
+                        [ngClass]="claseEstadoTurno(t)"
+                        [style.grid-row]="filaTurno(t)"
+                        [style.grid-column]="j + 2"
+                        (click)="abrirDetalle.emit(t.id)"
+                      >
+                        <strong>{{ t.nombreServicio }}</strong>
+                        <span>{{ horaInicio(t) }} - {{ horaFin(t) }}</span>
+                        <span>{{ nombreCliente(t) }}</span>
+                        <span class="agenda__estado-tag">{{ t.estadoTurno }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  } @else if (!cargando && !diaSeleccionadoSignal()) {
+    <p class="agenda__hint">Seleccioná un día para ver la agenda.</p>
+  }
+</div>

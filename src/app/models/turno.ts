@@ -44,6 +44,32 @@ export interface UsuarioMiniDTO {
   readonly apellido: string;
 }
 
+/** DTO agenda diaria (backend TurnoAgendaDTO). */
+export interface TurnoAgendaDTO {
+  readonly id: number;
+  readonly nombreServicio: string;
+  readonly duracionMinutos: number;
+  readonly fechaHora: string;
+  readonly estadoTurno: EstadoTurno;
+  readonly empleadoNombre: string | null;
+  readonly empleadoApellido: string | null;
+  readonly empleadoId: number | null;
+  readonly clienteNombre: string | null;
+  readonly clienteApellido: string | null;
+}
+
+export interface EmpleadoAgendaDTO {
+  readonly id: number;
+  readonly nombre: string;
+  readonly apellido: string;
+  readonly urlFotoPerfil: string | null;
+}
+
+export interface AgendaSucursalDiaDTO {
+  readonly empleados: readonly EmpleadoAgendaDTO[];
+  readonly turnos: readonly TurnoAgendaDTO[];
+}
+
 /** Datos históricos de la sucursal del turno (SucursalTurnoResponseDTO). */
 export interface SucursalTurnoDTO {
   readonly id: number;

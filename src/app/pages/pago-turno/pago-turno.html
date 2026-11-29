@@ -75,8 +75,11 @@
             <div class="resumen-card__info">
               <span class="resumen-card__etiqueta">Sucursal</span>
               <span class="resumen-card__nombre">{{ sucursal()?.nombre ?? 'Sucursal' }}</span>
-              @if (sucursal()?.direccion) {
-                <span class="resumen-card__detalle">{{ sucursal()?.direccion }}</span>
+              @if (direccion()) {
+                <span
+                  class="resumen-card__detalle"
+                  [attr.title]="sucursal()?.direccion?.trim() || null"
+                >{{ direccion() }}</span>
               }
               @if (puntuacionSucursal().tienePuntuacion) {
                 <p class="resumen-card__rating">
