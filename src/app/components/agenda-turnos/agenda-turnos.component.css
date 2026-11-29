@@ -29,19 +29,23 @@
 .agenda__turno:hover { background: rgba(247, 198, 90, 0.35); }
 .agenda__estado-tag { font-size: 11px; opacity: 0.85; }
 /* Historial de sucursal: mismo eje horario y estilo, con una columna por empleado. */
-.agenda__multi--scroll { max-height: min(52vh, 460px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.agenda__multi--scroll { max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .agenda__multi-contenido { min-width: max-content; }
 .agenda__multi-head,
-.agenda__multi-body { display: flex; }
-.agenda__multi-head { position: sticky; top: 0; z-index: 2; background: linear-gradient(135deg, #ffdd8f, #f7c65a); color: #1a1406; }
-.agenda__multi-hora-head { flex: 0 0 72px; width: 72px; padding: 10px 8px; font-weight: 700; }
-.agenda__empleado-head { flex: 0 0 260px; width: 260px; padding: 10px; font-weight: 700; overflow-wrap: anywhere; border-left: 1px solid rgba(26, 20, 6, 0.25); }
-.agenda__multi-eje { flex: 0 0 72px; width: 72px; display: grid; grid-auto-rows: 44px; }
-.agenda__hora--fila { display: flex; align-items: center; padding-top: 0; border-bottom: 1px solid rgba(247, 198, 90, 0.18); }
-.agenda__empleado-col { position: relative; flex: 0 0 260px; width: 260px; border-left: 1px solid rgba(247, 198, 90, 0.28); background: repeating-linear-gradient(to bottom, transparent 0, transparent 43px, rgba(247, 198, 90, 0.1) 43px, rgba(247, 198, 90, 0.1) 44px); }
-.agenda__turno--posicionado { position: absolute; left: 4px; right: 4px; width: auto; max-width: none; overflow: hidden; }
+.agenda__multi-body { display: flex; gap: 18px; }
+.agenda__multi-head { position: sticky; top: 0; z-index: 2; }
+.agenda__multi-hora-head { flex: 0 0 96px; width: 96px; padding: 14px 12px; border-radius: 10px; background: linear-gradient(135deg, #ffdd8f, #f7c65a); color: #1a1406; font-size: 14px; font-weight: 700; }
+.agenda__empleado-head { flex: 0 0 320px; width: 320px; padding: 14px 18px; border-radius: 10px; background: linear-gradient(135deg, #ffdd8f, #f7c65a); color: #1a1406; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.agenda__multi-eje { flex: 0 0 96px; width: 96px; display: grid; grid-auto-rows: 56px; }
+.agenda__hora--fila { display: flex; align-items: center; padding: 0 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.agenda__empleado-col { position: relative; flex: 0 0 320px; width: 320px; border-radius: 12px; background: rgba(255,255,255,0.02); }
+.agenda__turno--posicionado { position: absolute; left: 8px; right: 8px; width: auto; max-width: none; overflow: hidden; padding: 10px 12px; gap: 4px; border-radius: 12px; font-size: 14px; }
 @media (max-width: 640px) {
   .agenda__fila { grid-template-columns: 60px 1fr; }
+  .agenda__multi-head,
+  .agenda__multi-body { gap: 12px; }
   .agenda__multi-hora-head,
-  .agenda__multi-eje { flex-basis: 60px; width: 60px; }
+  .agenda__multi-eje { flex-basis: 72px; width: 72px; }
+  .agenda__empleado-head,
+  .agenda__empleado-col { flex-basis: 280px; width: 280px; }
 }

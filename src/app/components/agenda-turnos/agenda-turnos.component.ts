@@ -115,7 +115,7 @@ export class AgendaTurnosComponent {
   });
 
   /** Alto de cada franja de 30 minutos, compartido por el eje y las columnas. */
-  private readonly altoFila = 44;
+  private readonly altoFila = 56;
 
   readonly altoEje = computed(() => this.slots().length * this.altoFila);
 
@@ -127,7 +127,7 @@ export class AgendaTurnosComponent {
     const inicioEje = apertura.h * 60 + apertura.m;
     const top = Math.max(0, ((inicio - inicioEje) / 30) * this.altoFila);
     const duracion = Math.max(30, t.duracionMinutos || 30);
-    const height = Math.max(20, (duracion / 30) * this.altoFila - 4);
+    const height = Math.max(28, (duracion / 30) * this.altoFila - 8);
     return { top: `${top}px`, height: `${height}px` };
   }
 
