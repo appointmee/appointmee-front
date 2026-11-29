@@ -249,11 +249,78 @@
   font-size: 0.85rem;
 }
 
-/* Días disponibles: círculos con borde amarillo. */
+/* Días disponibles: fila horizontal única desplazable, centrada cuando cabe. */
+.dias-carousel-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.dias-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(247, 198, 90, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--accent);
+  cursor: pointer;
+  transition: opacity 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.dias-nav:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.dias-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.dias-nav svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .dias {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  justify-content: center;
+  padding: 4px 4px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(247, 198, 90, 0.35) transparent;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+
+.dias::-webkit-scrollbar {
+  height: 8px;
+}
+
+.dias::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(247, 198, 90, 0.35);
+}
+
+.dias::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .dia {
@@ -897,8 +964,18 @@
     width: 100%;
   }
 
+  .dias-carousel-wrapper {
+    gap: 6px;
+  }
+
+  .dias-nav {
+    width: 36px;
+    height: 36px;
+  }
+
   .dias {
     gap: 10px;
+    justify-content: flex-start;
   }
 
   .dia {

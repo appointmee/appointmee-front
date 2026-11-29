@@ -5,9 +5,11 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -272,6 +274,35 @@ export class ElegirTurno {
     '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#10151d"/><circle cx="120" cy="92" r="38" fill="#39424f"/><path d="M48 216c9-47 36-72 72-72s63 25 72 72" fill="#39424f"/></svg>',
   )}`;
 
+  protected readonly diasCarousel = viewChild<ElementRef<HTMLElement>>('diasCarousel');
+  protected readonly puedeDesplazarDiasIzquierda = signal(false);
+  protected readonly puedeDesplazarDiasDerecha = signal(false);
+
+  protected actualizarEstadoDesplazamientoDias(): void {
+    const el = this.diasCarousel()?.nativeElement;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft;
+    this.puedeDesplazarDiasIzquierda.set(left > 1);
+    this.puedeDesplazarDiasDerecha.set(maxScroll - left > 1);
+  }
+
+  protected desplazarDias(direccion: -1 | 1): void {
+    const el = this.diasCarousel()?.nativeElement;
+    if (!el) return;
+    const paso = Math.max(el.clientWidth * 0.75, 220);
+    el.scrollBy({ left: direccion * paso, behavior: 'smooth' });
+  }
+
+  protected onRuedaDias(event: WheelEvent): void {
+    const el = this.diasCarousel()?.nativeElement;
+    if (!el) return;
+    const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    if (delta === 0) return;
+    el.scrollLeft += delta;
+    event.preventDefault();
+  }
+
   protected fotoEmpleado(): string {
     return fotoPerfilDe(this.empleado()) ?? this.placeholderAvatar;
   }
@@ -350,6 +381,15 @@ export class ElegirTurno {
 
     this.cargarContexto(sucursalId, servicioId, empleadoId);
     this.cargarDisponibilidad(empleadoId, servicioId);
+
+    afterNextRender(() => {
+      this.actualizarEstadoDesplazamientoDias();
+      if (typeof window !== 'undefined') {
+        const onResize = () => this.actualizarEstadoDesplazamientoDias();
+        window.addEventListener('resize', onResize);
+        this.destroyRef.onDestroy(() => window.removeEventListener('resize', onResize));
+      }
+    });
   }
 
   protected reintentarContexto(): void {
