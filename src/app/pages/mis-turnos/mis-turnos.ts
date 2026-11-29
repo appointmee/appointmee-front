@@ -39,6 +39,7 @@ export class MisTurnos {
   protected readonly reseniaExito = signal<string | null>(null);
 
   private requestDiasId = 0;
+  private requestAgendaId = 0;
 
   constructor() {
     const pago = this.route.snapshot.queryParamMap.get('pago');
@@ -56,8 +57,8 @@ export class MisTurnos {
 
   protected onEstadoChange(estado: EstadoTurno): void {
     this.estadoSeleccionado.set(estado);
+    this.limpiarAgenda();
     this.cargarDiasConTurno(new Date());
-    this.cargarAgenda();
   }
 
   protected onMesVisibleChange(mes: Date): void {
@@ -112,20 +113,32 @@ export class MisTurnos {
     });
   }
 
+  private limpiarAgenda(): void {
+    this.requestAgendaId++;
+    this.fechaSeleccionada.set(null);
+    this.turnos.set([]);
+    this.cargando.set(false);
+    this.error.set(null);
+    this.turnoSeleccionado.set(null);
+  }
+
   private cargarAgenda(): void {
     const fecha = this.fechaSeleccionada();
     if (!fecha) {
       this.turnos.set([]);
       return;
     }
+    const reqId = ++this.requestAgendaId;
     this.cargando.set(true);
     this.error.set(null);
     this.turnosApi.agendaPropiaDia(fecha, this.estadoSeleccionado()).subscribe({
       next: (data: TurnoAgendaDTO[]) => {
+        if (reqId !== this.requestAgendaId) return;
         this.turnos.set(data || []);
         this.cargando.set(false);
       },
       error: (err: HttpErrorResponse) => {
+        if (reqId !== this.requestAgendaId) return;
         this.error.set(err?.error?.message || 'No se pudo cargar la agenda.');
         this.turnos.set([]);
         this.cargando.set(false);

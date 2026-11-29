@@ -168,6 +168,7 @@ export class AgendaTurnosComponent {
   }
 
   cambiarEstado(estado: EstadoTurno): void {
+    this.diaSeleccionadoSignal.set(null);
     this.estadoTurnoChange.emit(estado);
   }
 
@@ -228,11 +229,28 @@ export class AgendaTurnosComponent {
 
   private normalizarDiaApertura(valor: string): string {
     if (!valor) return '';
-    return valor
+    const normalizado = valor
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toUpperCase()
       .replace(/\s+/g, '_');
+    const alias: Readonly<Record<string, string>> = {
+      MONDAY: 'LUNES',
+      TUESDAY: 'MARTES',
+      WEDNESDAY: 'MIERCOLES',
+      THURSDAY: 'JUEVES',
+      FRIDAY: 'VIERNES',
+      SATURDAY: 'SABADO',
+      SUNDAY: 'DOMINGO',
+      LUN: 'LUNES',
+      MAR: 'MARTES',
+      MIE: 'MIERCOLES',
+      JUE: 'JUEVES',
+      VIE: 'VIERNES',
+      SAB: 'SABADO',
+      DOM: 'DOMINGO',
+    };
+    return alias[normalizado] ?? normalizado;
   }
 
   private parseHora(h: string): { h: number; m: number } {

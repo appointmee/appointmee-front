@@ -52,6 +52,7 @@ export class TurnosSucursal {
 
   protected readonly turnoSeleccionado = signal<TurnoMiniDTO | null>(null);
   private requestDiasId = 0;
+  private requestAgendaId = 0;
 
   constructor() {
     if (this.sucursalValida) {
@@ -74,8 +75,8 @@ export class TurnosSucursal {
 
   protected onEstadoChange(estado: EstadoTurno): void {
     this.estadoSeleccionado.set(estado);
+    this.limpiarAgenda();
     this.cargarDiasConTurno(new Date());
-    this.cargarAgenda();
   }
 
   protected onMesVisibleChange(mes: Date): void {
@@ -144,6 +145,16 @@ export class TurnosSucursal {
     });
   }
 
+  private limpiarAgenda(): void {
+    this.requestAgendaId++;
+    this.fechaSeleccionada.set(null);
+    this.turnos.set([]);
+    this.empleados.set([]);
+    this.cargando.set(false);
+    this.error.set(null);
+    this.turnoSeleccionado.set(null);
+  }
+
   private cargarAgenda(): void {
     if (!this.sucursalValida) return;
     const fecha = this.fechaSeleccionada();
@@ -152,15 +163,18 @@ export class TurnosSucursal {
       this.empleados.set([]);
       return;
     }
+    const reqId = ++this.requestAgendaId;
     this.cargando.set(true);
     this.error.set(null);
     this.turnosApi.agendaSucursalDiaEmpleados(this.sucursalId, fecha, this.estadoSeleccionado()).subscribe({
       next: (data) => {
+        if (reqId !== this.requestAgendaId) return;
         this.empleados.set(data?.empleados || []);
         this.turnos.set(data?.turnos || []);
         this.cargando.set(false);
       },
       error: (err: HttpErrorResponse) => {
+        if (reqId !== this.requestAgendaId) return;
         this.error.set(err?.error?.message || 'No se pudo cargar la agenda.');
         this.turnos.set([]);
         this.empleados.set([]);
