@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { signal, type WritableSignal } from '@angular/core';
+import { computed, signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -13,6 +13,7 @@ import type {
   ConversacionResumenChat,
   MensajeChat,
 } from '../../models/chat';
+import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatRealtimeService } from '../../services/chat-realtime-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
 
@@ -116,6 +117,16 @@ describe('Chat (US-CHAT-04)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: chatRealtimeService, useValue: realtime },
+        {
+          provide: chatNoLeidosService,
+          useValue: {
+            total: signal(0),
+            hayNoLeidos: computed(() => false),
+            desdeLista: vi.fn(),
+            marcarLeido: vi.fn(),
+            recargar: vi.fn(),
+          },
+        },
       ],
     }).compileComponents();
 
