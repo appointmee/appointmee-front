@@ -82,16 +82,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'liquidaciones',
-    title: 'AppointMee | Liquidaciones',
-    canActivate: [authGuard],
-    data: { roles: ['EMPLEADOR', 'ADMINISTRADOR'] },
-    loadComponent: () =>
-      import('./pages/liquidaciones/liquidaciones').then(
-        (module) => module.Liquidaciones,
-      ),
-  },
-  {
     path: 'sucursal/:sucursalId/servicios/:servicioId/turnos',
     title: 'AppointMee | Seleccionar día y horario',
     data: {
