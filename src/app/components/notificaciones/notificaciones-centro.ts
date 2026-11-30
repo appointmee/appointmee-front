@@ -140,8 +140,14 @@ export class NotificacionesCentro {
       const revision = this.cambios.version();
       if (revision === this.ultimaRevision) return;
       this.ultimaRevision = revision;
-      if (this.abierto()) this.recargar(true);
-      else this.cargado = false;
+      if (this.abierto()) {
+        this.recargar(true);
+      } else {
+        // Con el panel cerrado también hay que refrescar la campana: llegó un
+        // mensaje nuevo y el usuario debe enterarse sin abrir el centro.
+        this.cargado = false;
+        this.actualizarContador();
+      }
     });
 
     afterRenderEffect(() => {
@@ -192,17 +198,7 @@ export class NotificacionesCentro {
       });
 
     if (this.auth.autenticado() && !this.auth.visitante() && !this.auth.restaurando()) {
-      this.notificacionesService
-        .contarNoLeidas()
-        .pipe(
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe((contador) => {
-          if (contador) {
-            this.noLeidas.set(contador.noLeidas);
-          }
-        });
+      this.actualizarContador();
     }
 
     this.router.events
@@ -211,6 +207,19 @@ export class NotificacionesCentro {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.cerrarNotificaciones());
+  }
+
+  /** Refresca solo el badge; el listado se recarga aparte cuando el panel está abierto. */
+  private actualizarContador(): void {
+    this.notificacionesService
+      .contarNoLeidas()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((contador) => {
+        if (contador) this.noLeidas.set(contador.noLeidas);
+      });
   }
 
   protected toggleNotificaciones(event: MouseEvent): void {

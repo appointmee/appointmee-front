@@ -528,6 +528,20 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     ).toBe(false);
   });
 
+  it('actualiza la campana con el panel cerrado cuando llega una notificación nueva', async () => {
+    const { fixture, boton } = await renderizar();
+    expect(boton.getAttribute('aria-label')).toContain('2 sin leer');
+
+    contar.mockReturnValue(of({ noLeidas: 5 }));
+    TestBed.inject(notificacionesCambiosService).notificarCambio();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(boton.getAttribute('aria-label')).toContain('5 sin leer');
+    expect(listar).not.toHaveBeenCalled();
+  });
+
   it('muestra el error inline al marcar como leída y permite reintentar', async () => {
     listar.mockReturnValue(of(pagina([sinLeer], 1)));
     marcarUna
