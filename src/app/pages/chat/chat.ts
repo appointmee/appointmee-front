@@ -29,8 +29,10 @@ import type {
   EstadoEntregaChat,
   MensajeChat,
 } from '../../models/chat';
+import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
+import { notificacionesCambiosService } from '../../services/notificaciones-cambios-service';
 import {
   fusionarMensajes,
   chatRealtimeService,
@@ -57,6 +59,8 @@ export class Chat implements OnDestroy {
   private readonly chatApi = inject(chatService);
   private readonly widget = inject(chatWidgetService);
   private readonly realtime = inject(chatRealtimeService);
+  private readonly noLeidos = inject(chatNoLeidosService);
+  private readonly cambios = inject(notificacionesCambiosService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly hilo = viewChild<ElementRef<HTMLElement>>('hilo');
@@ -176,6 +180,7 @@ export class Chat implements OnDestroy {
       .subscribe({
         next: (lista) => {
           this.conversaciones.set(lista);
+          this.noLeidos.desdeLista(lista);
           this.abrirConversacionPedida(lista);
         },
         error: (error: unknown) =>
@@ -387,10 +392,15 @@ export class Chat implements OnDestroy {
       .marcarLeido(conversacion.id)
       .pipe(takeUntil(this.cambioHilo), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () =>
+        next: () => {
           this.conversaciones.update((lista) =>
             lista.map((item) => (item.id === conversacion.id ? { ...item, noLeidos: 0 } : item)),
-          ),
+          );
+          // El backend ya marcó como leídos los avisos MENSAJE de esta conversación:
+          // avisamos al centro de notificaciones y recalculamos la burbuja del chat.
+          this.cambios.notificarCambio();
+          this.noLeidos.marcarLeido();
+        },
         // Marcar como leído es secundario: no debe romper la vista del hilo.
         error: () => undefined,
       });

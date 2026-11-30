@@ -5,7 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
 
+import { chatService } from '../../services/chat-service';
+import { chatWidgetService } from '../../services/chat-widget-service';
 import { TurnoDetalleModal } from './turno-detalle-modal';
 
 const TURNO = {
@@ -48,11 +52,49 @@ describe('TurnoDetalleModal', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<TurnoDetalleModal>>;
   let backend: HttpTestingController;
   let host: HTMLElement;
+  let crearChat: ReturnType<typeof vi.fn>;
+  let accesoChatMock: {
+    conversacionId: number | null;
+    puedeAcceder: boolean;
+    tieneConversacion: boolean;
+    mensajesNoLeidos: number;
+    interlocutor: string | null;
+    rol: 'CLIENTE' | 'EMPLEADO' | null;
+  };
 
   beforeEach(async () => {
+    crearChat = vi.fn(() =>
+      of({
+        id: 50,
+        sucursalId: 7,
+        sucursalNombre: 'Sucursal Centro',
+        turnoId: 9,
+        fechaCreacion: null,
+        participantes: [],
+      }),
+    );
+    accesoChatMock = {
+      conversacionId: null,
+      puedeAcceder: false,
+      tieneConversacion: false,
+      mensajesNoLeidos: 0,
+      interlocutor: null,
+      rol: null,
+    };
     await TestBed.configureTestingModule({
       imports: [TurnoDetalleModal],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: chatService,
+          useValue: {
+            accesoDesdeTurno: () => of(accesoChatMock),
+            crear: crearChat,
+          },
+        },
+      ],
     }).compileComponents();
 
     backend = TestBed.inject(HttpTestingController);
@@ -111,5 +153,113 @@ describe('TurnoDetalleModal', () => {
 
     expect(host.textContent).toContain('25 de Mayo 2423, Mar del Plata');
     expect(host.textContent).not.toContain('Provincia de Buenos Aires');
+  });
+
+  function abrirDetalle(): void {
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    backend
+      .expectOne((request) =>
+        request.url.endsWith('/turnos/de-sucursal/detalles/9'),
+      )
+      .flush(DETALLE);
+    fixture.detectChanges();
+  }
+
+  it('muestra la opción de chat solo para una parte autorizada del turno', () => {
+    accesoChatMock = {
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 2,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    abrirDetalle();
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--chat');
+    expect(boton?.textContent).toContain('Ir al chat (2 sin leer)');
+  });
+
+  it('oculta la opción de chat a un usuario sin relación con el turno', () => {
+    abrirDetalle();
+
+    expect(host.querySelector('.accion__boton--chat')).toBeNull();
+  });
+
+  it('abre la conversación pedida y cierra el detalle al ir al chat', () => {
+    accesoChatMock = {
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 0,
+      interlocutor: 'Ana Pérez',
+      rol: 'EMPLEADO',
+    };
+    abrirDetalle();
+    const abrir = vi.spyOn(TestBed.inject(chatWidgetService), 'abrirConversacion');
+    const cerrado = vi.fn();
+    fixture.componentInstance.close.subscribe(cerrado);
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--chat')?.click();
+    fixture.detectChanges();
+
+    expect(abrir).toHaveBeenCalledWith(50);
+    expect(cerrado).toHaveBeenCalledOnce();
+  });
+
+  it('crea el chat de forma idempotente si el turno todavía no tiene conversación', () => {
+    accesoChatMock = {
+      conversacionId: null,
+      puedeAcceder: true,
+      tieneConversacion: false,
+      mensajesNoLeidos: 0,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    abrirDetalle();
+    const abrir = vi.spyOn(TestBed.inject(chatWidgetService), 'abrirConversacion');
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--chat')?.click();
+    fixture.detectChanges();
+
+    expect(crearChat).toHaveBeenCalledWith(9);
+    expect(abrir).toHaveBeenCalledWith(50);
+  });
+
+  it('usa el detalle propio del cliente y también ofrece el chat', () => {
+    accesoChatMock = {
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 1,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    fixture.componentRef.setInput('rol', 'CLIENTE');
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        fechaReserva: DETALLE.fechaReserva,
+        fechaHora: DETALLE.fechaTurno,
+        estadoTurno: DETALLE.estadoTurno,
+        cliente: DETALLE.cliente,
+        empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
+        servicio: DETALLE.servicio,
+        resenia: null,
+        sucursal: DETALLE.sucursal,
+        empleadoActivo: true,
+        empleadoPerteneceASucursal: true,
+        sucursalActiva: true,
+        minutosVencimientoPago: 0,
+      });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Corte de pelo');
+    expect(host.querySelector('.accion__boton--chat')).not.toBeNull();
+    expect(host.querySelector('.accion__boton--finalizar')).toBeNull();
   });
 });

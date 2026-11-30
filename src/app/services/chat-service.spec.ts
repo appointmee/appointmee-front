@@ -50,6 +50,34 @@ describe('chatService', () => {
     reconexion.flush([]);
   });
 
+  it('crea o reutiliza la conversación del turno con POST', () => {
+    api.crear(12).subscribe();
+
+    const request = backend.expectOne('http://localhost:8080/conversaciones');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ turnoId: 12 });
+    expect(request.request.context.get(SIN_MANEJO_GLOBAL_DE_ERRORES)).toBe(true);
+    request.flush({ id: 50, turnoId: 12, participantes: [] });
+  });
+
+  it('consulta el acceso al chat desde el detalle de un turno', () => {
+    api.accesoDesdeTurno(12).subscribe();
+
+    const request = backend.expectOne(
+      'http://localhost:8080/conversaciones/turno/12/acceso',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SIN_MANEJO_GLOBAL_DE_ERRORES)).toBe(true);
+    request.flush({
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 2,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    });
+  });
+
   it('marca la conversación como leída con PATCH', () => {
     api.marcarLeido(50).subscribe();
 

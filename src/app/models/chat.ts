@@ -41,6 +41,19 @@ export interface ConversacionDetalleChat {
   profesionalNombre?: string | null;
 }
 
+/**
+ * Acceso al chat desde el detalle de un turno (US-CHAT-05).
+ * El backend decide la pertenencia: un usuario sin relación no recibe el id.
+ */
+export interface AccesoChatTurno {
+  conversacionId: number | null;
+  puedeAcceder: boolean;
+  tieneConversacion: boolean;
+  mensajesNoLeidos: number;
+  interlocutor: string | null;
+  rol: RolEnConversacion | null;
+}
+
 export interface MensajeChat {
   id: number;
   conversacionId: number;
