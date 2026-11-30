@@ -73,6 +73,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path [attr.d]="iconoMensaje" />
       </svg>
+      @if (noLeidos.hayNoLeidos()) {
+        <span class="chat-widget__no-leidos" aria-hidden="true">{{ noLeidos.total() }}</span>
+      }
     </button>
   </div>
 }

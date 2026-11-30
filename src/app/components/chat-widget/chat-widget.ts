@@ -14,6 +14,7 @@ import { gsap } from 'gsap';
 
 import { Chat } from '../../pages/chat/chat';
 import { authService } from '../../services/auth-service';
+import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 
@@ -34,6 +35,7 @@ export class ChatWidget implements OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly widget = inject(chatWidgetService);
+  protected readonly noLeidos = inject(chatNoLeidosService);
   protected readonly iconoMensaje = ICONO_MENSAJE;
   protected readonly iconoCerrar = ICONO_CERRAR;
 
@@ -43,9 +45,13 @@ export class ChatWidget implements OnDestroy {
       this.auth.tieneAlgunRol('CLIENTE', 'EMPLEADO', 'EMPLEADOR', 'ADMINISTRADOR'),
   );
 
-  protected readonly etiquetaBurbuja = computed(() =>
-    this.widget.abierto() ? 'Cerrar mensajes' : 'Abrir mensajes',
-  );
+  protected readonly etiquetaBurbuja = computed(() => {
+    const accion = this.widget.abierto() ? 'Cerrar mensajes' : 'Abrir mensajes';
+    const total = this.noLeidos.total();
+    if (total <= 0) return accion;
+    const sufijo = total === 1 ? '' : 's';
+    return `${accion}. ${total} mensaje${sufijo} no leído${sufijo}`;
+  });
 
   /** Contenedor detrás de la burbuja que se expande hacia la izquierda al pasar el mouse. */
   protected readonly expandido = signal(false);
