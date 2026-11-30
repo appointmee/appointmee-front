@@ -186,11 +186,12 @@
         <div class="acciones-pago">
           <div class="acciones">
             <button
+              dsButton
+              variant="primary"
               type="button"
               class="boton boton--pago"
-              [disabled]="creandoPreferencia()"
-              [attr.aria-busy]="creandoPreferencia()"
-              (click)="pagarConMercadoPago()"
+              [loading]="creandoPreferencia()"
+              (clicked)="pagarConMercadoPago()"
             >
               @if (creandoPreferencia()) {
                 Procesando pago…
@@ -202,6 +203,10 @@
 
           <p class="ayuda">
             Se abrirá Mercado Pago en una pestaña nueva. Esta página conservará tu reserva.
+          </p>
+          <p class="ayuda">
+            El estado del cobro y el de la liquidación a la sucursal se consultan por separado:
+            una reserva confirmada no implica que el dinero ya esté liquidado.
           </p>
         </div>
       }

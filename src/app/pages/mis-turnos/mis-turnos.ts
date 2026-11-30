@@ -44,7 +44,7 @@ export class MisTurnos {
   constructor() {
     const pago = this.route.snapshot.queryParamMap.get('pago');
     if (pago) {
-      this.reseniaExito.set(pago === 'aprobado' ? 'Pago aprobado.' : 'Pago rechazado.');
+      this.reseniaExito.set(pago === 'aprobado' ? 'Reserva confirmada.' : 'Pago rechazado.');
     }
     this.cargarAgenda();
     this.cargarDiasConTurno(new Date());

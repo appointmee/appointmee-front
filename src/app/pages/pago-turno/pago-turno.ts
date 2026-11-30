@@ -25,6 +25,7 @@ import { SucursalDetalleDTO } from '../../models/sucursal';
 import { TurnoMiniDTO } from '../../models/turno';
 import { formatearDireccionResumida } from '../../shared/direccion';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
+import { DsButtonComponent } from '../../shared/ui/button/button.component';
 
 
 const FORMATO_FECHA_COMPLETA = new Intl.DateTimeFormat('es-AR', {
@@ -40,7 +41,7 @@ const FORMATO_PRECIO = new Intl.NumberFormat('es-AR', {
 
 @Component({
   selector: 'app-pago-turno',
-  imports: [RouterLink],
+  imports: [RouterLink, DsButtonComponent],
   templateUrl: './pago-turno.html',
   styleUrl: './pago-turno.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -604,13 +604,14 @@ describe('Mis Turnos · parámetros de consulta', () => {
     return { backend, fixture, html: fixture.nativeElement as HTMLElement };
   }
 
-  it('avisa cuando el pago fue aprobado (?pago=aprobado)', () => {
+  it('avisa que la reserva fue confirmada (?pago=aprobado) sin decir que el dinero está liquidado', () => {
     const { backend, fixture, html } = configurar({ pago: 'aprobado' });
     backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([]);
     backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dia'))[0].flush([]);
     fixture.detectChanges();
 
-    expect(html.querySelector('[role="status"]')?.textContent).toContain('Pago aprobado.');
+    expect(html.querySelector('[role="status"]')?.textContent).toContain('Reserva confirmada.');
+    expect(html.querySelector('[role="status"]')?.textContent).not.toContain('Pago aprobado.');
     backend.verify();
     fixture.destroy();
   });
