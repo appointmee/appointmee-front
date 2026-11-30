@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 /**
- * E2E de la opción C (SCRUM-352 / US-PAGO-C10) con backend mockeado.
+ * E2E de la opción C (SCRUM-352 / US-PAGO-C10, extendido en US-PAGO-C08) con backend mockeado.
  * No se inicia el backend: todas las respuestas se sirven con `page.route`,
  * igual que en `critical-flows.spec.ts`.
  */
@@ -158,7 +158,12 @@ test('checkout centralizado abre el init_point y muestra el resultado del turno'
   expect(urls[0]).toBe(initPoint);
   expect(await page.evaluate(() => sessionStorage.getItem('appointmee.pago'))).toContain('55');
   await expect(page).toHaveURL(/\/pago\/resultado\?turnoId=55&sucursalId=1/);
-  await expect(page.getByRole('heading', { name: /Pago aprobado/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Reserva confirmada/ })).toBeVisible();
+
+  // El resultado separa la reserva confirmada del estado financiero real.
+  await expect(page.locator('[data-case="payment-state"]')).toHaveText('Cobrado');
+  await expect(page.locator('[data-case="settlement-state"]')).toHaveText('Retenido');
+  await expect(page.locator('.financiero')).toContainText('el dinero todavía no fue transferido');
 });
 
 test('checkout rechazado por el backend muestra el error inline y no abre el init_point', async ({ page }) => {
