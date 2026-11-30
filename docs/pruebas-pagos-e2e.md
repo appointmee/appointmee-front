@@ -7,15 +7,14 @@ respuestas HTTP se sirven con `page.route`, siguiendo el patrón de `critical-fl
 |---|---|---|
 | Checkout centralizado | `checkout centralizado abre el init_point y muestra el resultado del turno` | ✅ `POST /pagos/{turnoId}` devuelve texto plano con el `init_point`, se stublea `window.open`, se persiste `appointmee.pago` y se navega a `/pago/resultado`. |
 | Rechazo del checkout | `checkout rechazado por el backend muestra el error inline y no abre el init_point` | ✅ 409 → mensaje inline, sin apertura de URL externa. |
-| Consulta del estado financiero | `consulta del estado financiero: cobro aprobado no implica dinero liquidado` | ✅ Contrato con `paymentState=CAPTURED` y `settlementState=HELD_POLICY` separados; la vista no afirma que el dinero esté liquidado. |
+| Consulta de liquidación | `consulta de liquidación: cobro aprobado no implica dinero liquidado` | ✅ Vista real `/liquidaciones` (empleador): `paymentState=CAPTURED` → “Cobrado”, `settlementState=HELD_POLICY` → “Retenido”, sin afirmar que el dinero esté liquidado. |
 
-## Limitación documentada
+## Pantalla de liquidación
 
-No existe hoy una pantalla de liquidación del empleador (`SettlementState`, `PagoResponseDTO`):
-pertenece a **SCRUM-357**, que sigue pendiente. Por eso la "consulta de liquidación" se
-verifica en este E2E a nivel de contrato HTTP y de no-regresión del mensaje de resultado,
-no sobre una UI inexistente. Cuando SCRUM-357 se implemente, este test debe ampliarse con
-la vista real (`/pagos/mios`, `/pagos/{id}`, `/payout`, `/refund`).
+La vista `/liquidaciones` (modelo `models/pago.ts`, servicio `pagoService.listarMios()` y
+ruta con guard de rol) muestra `paymentState` y `settlementState` como columnas separadas.
+Es la superficie mínima necesaria para el E2E de consulta de liquidación; la gestión
+completa de pagos sigue siendo alcance de SCRUM-357.
 
 ## Ejecución
 
