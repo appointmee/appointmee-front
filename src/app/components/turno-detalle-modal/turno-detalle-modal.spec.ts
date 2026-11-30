@@ -52,18 +52,31 @@ describe('TurnoDetalleModal', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<TurnoDetalleModal>>;
   let backend: HttpTestingController;
   let host: HTMLElement;
+  let crearChat: ReturnType<typeof vi.fn>;
   let accesoChatMock: {
     conversacionId: number | null;
     puedeAcceder: boolean;
+    tieneConversacion: boolean;
     mensajesNoLeidos: number;
     interlocutor: string | null;
     rol: 'CLIENTE' | 'EMPLEADO' | null;
   };
 
   beforeEach(async () => {
+    crearChat = vi.fn(() =>
+      of({
+        id: 50,
+        sucursalId: 7,
+        sucursalNombre: 'Sucursal Centro',
+        turnoId: 9,
+        fechaCreacion: null,
+        participantes: [],
+      }),
+    );
     accesoChatMock = {
       conversacionId: null,
       puedeAcceder: false,
+      tieneConversacion: false,
       mensajesNoLeidos: 0,
       interlocutor: null,
       rol: null,
@@ -78,6 +91,7 @@ describe('TurnoDetalleModal', () => {
           provide: chatService,
           useValue: {
             accesoDesdeTurno: () => of(accesoChatMock),
+            crear: crearChat,
           },
         },
       ],
@@ -156,6 +170,7 @@ describe('TurnoDetalleModal', () => {
     accesoChatMock = {
       conversacionId: 50,
       puedeAcceder: true,
+      tieneConversacion: true,
       mensajesNoLeidos: 2,
       interlocutor: 'Ana Pérez',
       rol: 'CLIENTE',
@@ -176,6 +191,7 @@ describe('TurnoDetalleModal', () => {
     accesoChatMock = {
       conversacionId: 50,
       puedeAcceder: true,
+      tieneConversacion: true,
       mensajesNoLeidos: 0,
       interlocutor: 'Ana Pérez',
       rol: 'EMPLEADO',
@@ -192,10 +208,30 @@ describe('TurnoDetalleModal', () => {
     expect(cerrado).toHaveBeenCalledOnce();
   });
 
+  it('crea el chat de forma idempotente si el turno todavía no tiene conversación', () => {
+    accesoChatMock = {
+      conversacionId: null,
+      puedeAcceder: true,
+      tieneConversacion: false,
+      mensajesNoLeidos: 0,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    abrirDetalle();
+    const abrir = vi.spyOn(TestBed.inject(chatWidgetService), 'abrirConversacion');
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--chat')?.click();
+    fixture.detectChanges();
+
+    expect(crearChat).toHaveBeenCalledWith(9);
+    expect(abrir).toHaveBeenCalledWith(50);
+  });
+
   it('usa el detalle propio del cliente y también ofrece el chat', () => {
     accesoChatMock = {
       conversacionId: 50,
       puedeAcceder: true,
+      tieneConversacion: true,
       mensajesNoLeidos: 1,
       interlocutor: 'Ana Pérez',
       rol: 'CLIENTE',
