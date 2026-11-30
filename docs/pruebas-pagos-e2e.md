@@ -17,10 +17,15 @@ verifica en este E2E a nivel de contrato HTTP y de no-regresión del mensaje de 
 no sobre una UI inexistente. Cuando SCRUM-357 se implemente, este test debe ampliarse con
 la vista real (`/pagos/mios`, `/pagos/{id}`, `/payout`, `/refund`).
 
-Comandos:
+## Ejecución
+
+Los 3 tests pasaron con Firefox (Chromium no estaba instalado en el entorno):
 
 ```bash
+npx playwright test e2e/pagos-centralizados.spec.ts --browser=firefox --reporter=list
+# 3 passed
+
 npm run e2e:install   # una vez, instala Chromium
-npm run e2e
+npm run e2e           # con el navegador por defecto del config
 npx ng build
 ```
