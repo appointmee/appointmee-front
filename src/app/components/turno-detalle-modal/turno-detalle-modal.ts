@@ -13,21 +13,26 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, map } from 'rxjs';
 
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
 import { humanizarCategoria } from '../../models/solicitud-empleado';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 import { formatearDireccionResumida } from '../../shared/direccion';
+import type { AccesoChatTurno } from '../../models/chat';
 import { SucursalDetalleDTO } from '../../models/sucursal';
+import type { UsuarioResponseDTO } from '../../models/usuario';
 import {
   MENSAJE_EMPLEADO_DESVINCULADO,
   MENSAJE_SUCURSAL_DE_BAJA,
   EstadoTurno,
+  TurnoClienteDetalleDTO,
   TurnoEmpleadorDetalleDTO,
   TurnoMiniDTO,
 } from '../../models/turno';
+import { chatService } from '../../services/chat-service';
+import { chatWidgetService } from '../../services/chat-widget-service';
 import { turnoService } from '../../services/turno-service';
 
 const LIMITE_RESENIA = 220;
@@ -67,6 +72,8 @@ interface PartesFecha {
 })
 export class TurnoDetalleModal {
   private readonly turnosApi = inject(turnoService);
+  private readonly chatApi = inject(chatService);
+  private readonly widget = inject(chatWidgetService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formatoMoneda = new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -100,7 +107,7 @@ export class TurnoDetalleModal {
   readonly sucursalError = input<string | null>(null);
 
   /** Rol del usuario que visualiza el detalle. Determina las acciones disponibles. */
-  @Input() rol: 'EMPLEADO' | 'EMPLEADOR' = 'EMPLEADOR';
+  @Input() rol: 'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR' = 'EMPLEADOR';
 
   @Output() readonly close = new EventEmitter<void>();
   @Output() readonly reintentarSucursal = new EventEmitter<void>();
@@ -109,7 +116,21 @@ export class TurnoDetalleModal {
   protected readonly detalleCargando = signal(false);
   protected readonly detalleError = signal<string | null>(null);
   protected readonly detalleReintentando = signal(false);
+  /** El backend decide si la conversación existe y si el usuario es parte del turno. */
+  private readonly accesoChat = signal<AccesoChatTurno | null>(null);
   private readonly fotoSucursalFallida = signal<string | null>(null);
+
+  /** Demo 4: solo se ofrece el chat a las dos partes del turno con conversación. */
+  protected readonly puedeIrAlChat = computed(
+    () => this.accesoChat()?.puedeAcceder === true && this.accesoChat()?.conversacionId != null,
+  );
+  protected readonly etiquetaIrAlChat = computed(() => {
+    const acceso = this.accesoChat();
+    if (!acceso?.puedeAcceder) return 'Ir al chat';
+    return acceso.mensajesNoLeidos > 0
+      ? `Ir al chat (${acceso.mensajesNoLeidos} sin leer)`
+      : `Ir al chat con ${acceso.interlocutor ?? 'la otra parte'}`;
+  });
 
   protected readonly mensajeEmpleadoDesvinculado = MENSAJE_EMPLEADO_DESVINCULADO;
   protected readonly mensajeSucursalDeBaja = MENSAJE_SUCURSAL_DE_BAJA;
@@ -433,8 +454,34 @@ export class TurnoDetalleModal {
     this.confirmacion.set(null);
     this.errorAccion.set(null);
     this.exitoAccion.set(null);
+    this.accesoChat.set(null);
 
     this.cargarDetalle(turno.id, revision);
+    this.cargarAccesoChat(turno.id, revision);
+  }
+
+  /** Consulta al backend la conversación del turno y la pertenencia del usuario. */
+  private cargarAccesoChat(turnoId: number, revision: number): void {
+    this.chatApi
+      .accesoDesdeTurno(turnoId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (acceso) => {
+          if (revision === this.revision) this.accesoChat.set(acceso);
+        },
+        // El acceso es opcional: si falla, simplemente no se ofrece la acción.
+        error: () => {
+          if (revision === this.revision) this.accesoChat.set(null);
+        },
+      });
+  }
+
+  /** Demo 1: abre el hilo con la otra parte desde el detalle del turno. */
+  protected irAlChat(): void {
+    const conversacionId = this.accesoChat()?.conversacionId;
+    if (conversacionId == null) return;
+    this.widget.abrirConversacion(conversacionId);
+    this.close.emit();
   }
 
   private limpiar(): void {
@@ -450,14 +497,22 @@ export class TurnoDetalleModal {
     this.confirmacion.set(null);
     this.errorAccion.set(null);
     this.exitoAccion.set(null);
+    this.accesoChat.set(null);
   }
 
   private cargarDetalle(id: number, revision: number): void {
     this.detalleSub?.unsubscribe();
     this.detalleError.set(null);
 
-    this.detalleSub = this.turnosApi
-      .detalleDeSucursal(id)
+    // El cliente consulta su propio detalle: el endpoint de sucursal devolvería 403.
+    const consulta =
+      this.rol === 'CLIENTE'
+        ? this.turnosApi
+            .detallePropio(id)
+            .pipe(map((detalle) => this.deClienteAVista(detalle, id)))
+        : this.turnosApi.detalleDeSucursal(id);
+
+    this.detalleSub = consulta
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (detalle) => {
@@ -475,6 +530,35 @@ export class TurnoDetalleModal {
           this.detalleError.set(this.mensajeError(error));
         },
       });
+  }
+
+  /** Adapta el detalle del cliente a la vista compartida del modal. */
+  private deClienteAVista(
+    detalle: TurnoClienteDetalleDTO,
+    turnoId: number,
+  ): TurnoEmpleadorDetalleDTO {
+    const empleado: UsuarioResponseDTO = {
+      id: 0,
+      nombre: detalle.empleado.nombre,
+      apellido: detalle.empleado.apellido,
+      email: '',
+      urlFotoPerfil: null,
+      fotoPerfil: null,
+    };
+    return {
+      id: turnoId,
+      fechaReserva: detalle.fechaReserva,
+      fechaTurno: detalle.fechaHora,
+      estadoTurno: detalle.estadoTurno,
+      cliente: detalle.cliente,
+      empleado,
+      servicio: detalle.servicio,
+      resenia: detalle.resenia,
+      sucursal: detalle.sucursal,
+      empleadoActivo: detalle.empleadoActivo,
+      empleadoPerteneceASucursal: detalle.empleadoPerteneceASucursal,
+      sucursalActiva: detalle.sucursalActiva,
+    };
   }
 
   private mensajeError(error: unknown): string {

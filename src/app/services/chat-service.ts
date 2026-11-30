@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
 import type {
+  AccesoChatTurno,
   ConversacionDetalleChat,
   ConversacionResumenChat,
   MensajeChat,
@@ -38,6 +39,17 @@ export class chatService {
     return this.http.get<MensajeChat[]>(
       `${this.api.baseUrl}/conversaciones/${conversacionId}/mensajes`,
       { params, context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  /**
+   * Acceso al chat desde el detalle de un turno. El backend valida que el usuario
+   * sea el cliente solicitante o el empleado asignado y que exista conversación.
+   */
+  accesoDesdeTurno(turnoId: number): Observable<AccesoChatTurno> {
+    return this.http.get<AccesoChatTurno>(
+      `${this.api.baseUrl}/conversaciones/turno/${turnoId}/acceso`,
+      { context: this.contextoSinAvisoGlobal() },
     );
   }
 

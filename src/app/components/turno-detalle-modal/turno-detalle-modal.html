@@ -324,37 +324,53 @@
           }
 
           <div class="acciones__botones">
-            <div class="accion">
-              <button
-                dsButton
-                class="accion__boton accion__boton--finalizar"
-                type="button"
-                [disabled]="!puedeFinalizar() || procesandoAccion() || detalleCargando()"
-                [loading]="procesandoAccion() && accionEnCurso() === 'finalizar'"
-                (clicked)="solicitarFinalizar()"
-              >
-                Finalizar turno
-              </button>
-              @if (motivoFinalizar(); as motivo) {
-                <p class="accion__mensaje">{{ motivo }}</p>
-              }
-            </div>
-
-            @if (rol === 'EMPLEADOR') {
+            @if (rol !== 'CLIENTE') {
               <div class="accion">
                 <button
                   dsButton
-                  class="accion__boton accion__boton--cancelar"
+                  class="accion__boton accion__boton--finalizar"
                   type="button"
-                  [disabled]="!puedeCancelar() || procesandoAccion() || detalleCargando()"
-                  [loading]="procesandoAccion() && accionEnCurso() === 'cancelar'"
-                  (clicked)="solicitarCancelar()"
+                  [disabled]="!puedeFinalizar() || procesandoAccion() || detalleCargando()"
+                  [loading]="procesandoAccion() && accionEnCurso() === 'finalizar'"
+                  (clicked)="solicitarFinalizar()"
                 >
-                  Cancelar turno
+                  Finalizar turno
                 </button>
-                @if (motivoCancelar(); as motivo) {
+                @if (motivoFinalizar(); as motivo) {
                   <p class="accion__mensaje">{{ motivo }}</p>
                 }
+              </div>
+
+              @if (rol === 'EMPLEADOR') {
+                <div class="accion">
+                  <button
+                    dsButton
+                    class="accion__boton accion__boton--cancelar"
+                    type="button"
+                    [disabled]="!puedeCancelar() || procesandoAccion() || detalleCargando()"
+                    [loading]="procesandoAccion() && accionEnCurso() === 'cancelar'"
+                    (clicked)="solicitarCancelar()"
+                  >
+                    Cancelar turno
+                  </button>
+                  @if (motivoCancelar(); as motivo) {
+                    <p class="accion__mensaje">{{ motivo }}</p>
+                  }
+                </div>
+              }
+            }
+
+            @if (puedeIrAlChat()) {
+              <div class="accion">
+                <button
+                  dsButton
+                  variant="secondary"
+                  class="accion__boton accion__boton--chat"
+                  type="button"
+                  (clicked)="irAlChat()"
+                >
+                  {{ etiquetaIrAlChat() }}
+                </button>
               </div>
             }
           </div>
