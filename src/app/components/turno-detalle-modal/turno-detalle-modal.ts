@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Subscription, map } from 'rxjs';
+import { Subscription, finalize, map } from 'rxjs';
 
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
@@ -121,9 +121,8 @@ export class TurnoDetalleModal {
   private readonly fotoSucursalFallida = signal<string | null>(null);
 
   /** Demo 4: solo se ofrece el chat a las dos partes del turno con conversación. */
-  protected readonly puedeIrAlChat = computed(
-    () => this.accesoChat()?.puedeAcceder === true && this.accesoChat()?.conversacionId != null,
-  );
+  protected readonly puedeIrAlChat = computed(() => this.accesoChat()?.puedeAcceder === true);
+  protected readonly abriendoChat = signal(false);
   protected readonly etiquetaIrAlChat = computed(() => {
     const acceso = this.accesoChat();
     if (!acceso?.puedeAcceder) return 'Ir al chat';
@@ -455,6 +454,7 @@ export class TurnoDetalleModal {
     this.errorAccion.set(null);
     this.exitoAccion.set(null);
     this.accesoChat.set(null);
+    this.abriendoChat.set(false);
 
     this.cargarDetalle(turno.id, revision);
     this.cargarAccesoChat(turno.id, revision);
@@ -478,8 +478,31 @@ export class TurnoDetalleModal {
 
   /** Demo 1: abre el hilo con la otra parte desde el detalle del turno. */
   protected irAlChat(): void {
-    const conversacionId = this.accesoChat()?.conversacionId;
-    if (conversacionId == null) return;
+    const acceso = this.accesoChat();
+    const turno = this.turnoActual();
+    if (!acceso?.puedeAcceder || !turno || this.abriendoChat()) return;
+
+    if (acceso.conversacionId != null) {
+      this.abrirWidget(acceso.conversacionId);
+      return;
+    }
+
+    // El alta es idempotente: el turno ya tiene permiso, todavía no tiene chat.
+    this.abriendoChat.set(true);
+    this.errorAccion.set(null);
+    this.chatApi
+      .crear(turno.id)
+      .pipe(
+        finalize(() => this.abriendoChat.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (detalle) => this.abrirWidget(detalle.id),
+        error: () => this.errorAccion.set('No pudimos abrir el chat de este turno. Probá de nuevo.'),
+      });
+  }
+
+  private abrirWidget(conversacionId: number): void {
     this.widget.abrirConversacion(conversacionId);
     this.close.emit();
   }
@@ -498,6 +521,7 @@ export class TurnoDetalleModal {
     this.errorAccion.set(null);
     this.exitoAccion.set(null);
     this.accesoChat.set(null);
+    this.abriendoChat.set(false);
   }
 
   private cargarDetalle(id: number, revision: number): void {

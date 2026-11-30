@@ -48,6 +48,7 @@ export interface ConversacionDetalleChat {
 export interface AccesoChatTurno {
   conversacionId: number | null;
   puedeAcceder: boolean;
+  tieneConversacion: boolean;
   mensajesNoLeidos: number;
   interlocutor: string | null;
   rol: RolEnConversacion | null;

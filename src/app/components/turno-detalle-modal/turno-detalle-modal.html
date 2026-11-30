@@ -367,6 +367,8 @@
                   variant="secondary"
                   class="accion__boton accion__boton--chat"
                   type="button"
+                  [disabled]="abriendoChat()"
+                  [loading]="abriendoChat()"
                   (clicked)="irAlChat()"
                 >
                   {{ etiquetaIrAlChat() }}

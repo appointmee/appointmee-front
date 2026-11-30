@@ -43,6 +43,18 @@ export class chatService {
   }
 
   /**
+   * Crea o reutiliza la conversación del turno. El backend valida la pertenencia y
+   * es idempotente: varios clics sobre “Ir al chat” no generan dos chats.
+   */
+  crear(turnoId: number): Observable<ConversacionDetalleChat> {
+    return this.http.post<ConversacionDetalleChat>(
+      `${this.api.baseUrl}/conversaciones`,
+      { turnoId },
+      { context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  /**
    * Acceso al chat desde el detalle de un turno. El backend valida que el usuario
    * sea el cliente solicitante o el empleado asignado y que exista conversación.
    */
