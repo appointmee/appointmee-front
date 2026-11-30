@@ -1,0 +1,62 @@
+<section class="liquidaciones" aria-labelledby="liquidaciones-titulo">
+  <header class="liquidaciones__cabecera">
+    <h1 id="liquidaciones-titulo">Liquidaciones</h1>
+    <p>
+      El cobro aprobado no significa que el dinero ya esté liquidado. Acá se muestran
+      ambos estados por separado.
+    </p>
+  </header>
+
+  @if (error(); as mensaje) {
+    <div class="liquidaciones__error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button
+        dsButton
+        variant="secondary"
+        type="button"
+        [disabled]="reintentando()"
+        [attr.aria-busy]="reintentando()"
+        (clicked)="reintentar()"
+      >
+        {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+      </button>
+    </div>
+  }
+
+  <div role="status" aria-live="polite" class="sr-only">
+    @if (cargando()) { Cargando liquidaciones… }
+    @else { Se cargaron {{ pagos().length }} pagos. }
+  </div>
+
+  @if (cargando()) {
+    <p class="liquidaciones__cargando" aria-busy="true">Cargando liquidaciones…</p>
+  } @else if (!error() && pagos().length === 0) {
+    <p class="liquidaciones__vacio">Todavía no hay pagos para mostrar.</p>
+  } @else {
+    <ul class="liquidaciones__lista">
+      @for (pago of pagos(); track pago.id) {
+        <li class="pago">
+          <div class="pago__detalle">
+            <strong>{{ pago.nombreServicio ?? 'Servicio' }}</strong>
+            <span>{{ pago.nombreSucursal ?? 'Sucursal' }}</span>
+            <span class="pago__monto">{{ montoTexto(pago) }}</span>
+          </div>
+          <dl class="pago__estados">
+            <div>
+              <dt>Estado del cobro</dt>
+              <dd class="pago__estado-cobro" data-case="payment-state">
+                {{ etiquetaPago(pago.paymentState) }}
+              </dd>
+            </div>
+            <div>
+              <dt>Estado de la liquidación</dt>
+              <dd class="pago__estado-liquidacion" data-case="settlement-state">
+                {{ etiquetaLiquidacion(pago.settlementState) }}
+              </dd>
+            </div>
+          </dl>
+        </li>
+      }
+    </ul>
+  }
+</section>

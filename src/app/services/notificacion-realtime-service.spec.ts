@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Client } from '@stomp/stompjs';
+import { Client, type StompConfig } from '@stomp/stompjs';
 
 import { authService } from './auth-service';
 import { destinoNotificaciones, notificacionRealtimeService } from './notificacion-realtime-service';
@@ -31,10 +31,23 @@ describe('notificacionRealtimeService (STOMP)', () => {
   let cambios: notificacionesCambiosService;
 
   beforeEach(() => {
+    // Otras suites usan `vi.resetAllMocks()` y, como Vitest comparte el
+    // contexto entre archivos, reinstallamos la implementación del cliente
+    // STOMP antes de cada prueba para no depender del orden de ejecución.
     vi.clearAllMocks();
+    vi.mocked(Client).mockImplementation(function (this: Client, config?: StompConfig) {
+      mocks.onConnect = (config?.onConnect as (() => void) | undefined) ?? null;
+      return {
+        activate: mocks.activate,
+        deactivate: mocks.deactivate,
+        subscribe: mocks.subscribe,
+        connected: true,
+      } as unknown as Client;
+    } as (this: Client, config?: StompConfig) => void);
     mocks.onConnect = null;
     perfil.set(null);
 
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         {
