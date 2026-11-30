@@ -17,8 +17,16 @@ export type SettlementState =
   | 'REFUND_PENDING'
   | 'REFUNDED';
 
-/** Respuesta de GET /pagos/mios y GET /pagos/{id}. */
-export interface PagoDetalle {
+/**
+ * Respuesta de GET /pagos/mios, GET /pagos/{id} y de las operaciones de payout.
+ *
+ * `paymentState` describe el cobro en el proveedor y `settlementState` describe la
+ * transferencia a la sucursal. Ninguno de los dos es un `EstadoTurno`: un turno puede
+ * estar confirmado mientras el dinero sigue retenido, o rechazado con un reembolso en
+ * curso. Mantener ambos campos separados evita mostrar "pago aprobado" como si el
+ * dinero ya estuviera liquidado.
+ */
+export interface PagoDetalleDTO {
   id: number;
   turnoId: number;
   fechaTurno: string | null;
@@ -34,3 +42,6 @@ export interface PagoDetalle {
   createdAt: string | null;
   capturedAt: string | null;
 }
+
+/** Alias conservado para las pantallas que ya consumían el DTO con este nombre. */
+export type PagoDetalle = PagoDetalleDTO;
