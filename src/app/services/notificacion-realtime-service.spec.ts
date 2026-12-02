@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Client, type StompConfig } from '@stomp/stompjs';
+import { of } from 'rxjs';
 
 import { authService } from './auth-service';
 import { destinoNotificaciones, notificacionRealtimeService } from './notificacion-realtime-service';
@@ -51,6 +53,10 @@ describe('notificacionRealtimeService (STOMP)', () => {
     TestBed.configureTestingModule({
       providers: [
         {
+          provide: HttpClient,
+          useValue: { get: vi.fn().mockReturnValue(of({})) },
+        },
+        {
           provide: authService,
           useValue: { getAccessToken: () => 'token', perfil },
         },
@@ -60,9 +66,9 @@ describe('notificacionRealtimeService (STOMP)', () => {
     cambios = TestBed.inject(notificacionesCambiosService);
   });
 
-  it('deriva el canal privado desde el email normalizado', () => {
+  it('usa el canal privado resuelto por el usuario autenticado', () => {
     expect(destinoNotificaciones(' Gonza@Example.com ')).toBe(
-      '/topic/notificaciones/gonza@example.com',
+      '/user/queue/notificaciones',
     );
   });
 
@@ -79,10 +85,11 @@ describe('notificacionRealtimeService (STOMP)', () => {
 
     servicio.conectar();
     mocks.onConnect?.();
+    const versionTrasSincronizar = cambios.version();
 
     expect(mocks.activate).toHaveBeenCalledOnce();
     expect(mocks.subscribe).toHaveBeenCalledWith(
-      '/topic/notificaciones/gonza@example.com',
+      '/user/queue/notificaciones',
       expect.any(Function),
     );
 
@@ -98,7 +105,7 @@ describe('notificacionRealtimeService (STOMP)', () => {
       }),
     });
 
-    expect(cambios.version()).toBe(version + 1);
+    expect(cambios.version()).toBe(versionTrasSincronizar + 1);
     expect(servicio.ultima()?.titulo).toBe('Turno confirmado');
   });
 
@@ -108,10 +115,11 @@ describe('notificacionRealtimeService (STOMP)', () => {
 
     servicio.conectar();
     mocks.onConnect?.();
+    const versionTrasSincronizar = cambios.version();
     const recibir = mocks.subscribe.mock.calls[0][1] as (frame: { body: string }) => void;
     recibir({ body: 'no-es-json' });
 
-    expect(cambios.version()).toBe(version);
+    expect(cambios.version()).toBe(versionTrasSincronizar);
     expect(servicio.ultima()).toBeNull();
   });
 });
