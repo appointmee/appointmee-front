@@ -180,10 +180,27 @@ async function mockApi(page: Page, loginIsUnverified = false): Promise<string[]>
       return reply(route, 200, { message: 'Contraseña modificada.' });
     }
     if (method === 'GET' && path === '/usuarios/me') return reply(route, 200, usuario);
+    if (method === 'GET' && path === '/usuarios/4') return reply(route, 200, usuario);
+    if (method === 'GET' && path === '/conversaciones') return reply(route, 200, []);
+    if (method === 'GET' && path === '/notificaciones/no-leidas') return reply(route, 200, { noLeidas: 0 });
+    if (method === 'GET' && path === '/sucursales/recomendaciones') {
+      return reply(route, 200, {
+        mejores: [], masDemandadas: [], nuevas: [], vistasRecientes: [], paraVos: [], todas: [],
+      });
+    }
     if (method === 'GET' && path === '/sucursales/categorias') return reply(route, 200, ['PELUQUERIA']);
     if (method === 'GET' && path === '/sucursales/listar') return reply(route, 200, [sucursal]);
     if (method === 'GET' && path === '/sucursales/listar/filtrar') {
       return reply(route, 200, url.searchParams.has('nombre') ? [sucursal] : []);
+    }
+    if (method === 'GET' && path === '/sucursales/listar/paginado') {
+      return reply(route, 200, {
+        content: url.searchParams.has('nombre') ? [sucursal] : [],
+        totalElements: url.searchParams.has('nombre') ? 1 : 0,
+        totalPages: url.searchParams.has('nombre') ? 1 : 0,
+        number: 0,
+        size: 10,
+      });
     }
     if (method === 'GET' && path === '/sucursales/1') return reply(route, 200, sucursal);
     if (method === 'GET' && path === '/sucursales/1/resenias') return reply(route, 200, []);
@@ -210,7 +227,7 @@ test('login dirige a una ruta interna y no registra errores de consola', async (
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
   await expect(page).toHaveURL(/\/sucursales$/);
-  await expect(page.getByRole('heading', { name: 'Encontrá tu sucursal' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Encontrá tu próxima sucursal' })).toBeVisible();
   expect(unexpected).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
@@ -329,7 +346,8 @@ test('búsqueda conserva el término y muestra resultados sin errores de consola
   const consoleErrors = watchConsole(page);
   const unexpected = await mockApi(page);
   await page.goto('/sucursales');
-  await page.getByRole('searchbox', { name: 'Buscar sucursales por nombre' }).fill('Sucursal');
+  await page.getByRole('combobox', { name: 'Buscar sucursal por nombre' }).fill('Sucursal');
+  await page.getByRole('combobox', { name: 'Buscar sucursal por nombre' }).press('Enter');
 
   await expect(page.getByRole('heading', { name: 'Sucursal Demo' })).toBeVisible();
   await expect(page).toHaveURL(/busqueda=Sucursal/);
@@ -347,10 +365,10 @@ test('detalle permite seleccionar un servicio sin errores de consola', async ({ 
   await expect(page.getByRole('heading', { name: 'Seleccionar servicio' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Corte de cabello' })).toBeVisible();
 
-  const empleado = page.getByRole('button', { name: 'Seleccionar empleado' });
-  await expect(empleado).toBeDisabled();
-  await page.getByRole('button', { name: 'Seleccionar Corte de cabello' }).click();
-  await expect(empleado).toBeEnabled();
+  const siguiente = page.getByRole('button', { name: 'Siguiente' });
+  await expect(siguiente).toBeDisabled();
+  await page.getByRole('radio', { name: 'Seleccionar Corte de cabello' }).click();
+  await expect(siguiente).toBeEnabled();
   await expect(page).toHaveURL(/\/sucursal\/1\/servicios$/);
   expect(unexpected).toEqual([]);
   expect(consoleErrors).toEqual([]);

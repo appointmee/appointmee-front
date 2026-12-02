@@ -13,6 +13,7 @@ import { AgendaTurnosComponent } from '../components/agenda-turnos/agenda-turnos
 import { MisTurnos } from './mis-turnos/mis-turnos';
 import { TurnosAsignadosSucursal } from './turnos-asignados-sucursal/turnos-asignados-sucursal';
 import { TurnosSucursal } from './turnos-sucursal/turnos-sucursal';
+import { vi } from 'vitest';
 
 type Contexto = 'cliente' | 'empleado' | 'sucursal';
 
@@ -198,6 +199,15 @@ function cambiarEstado(
 }
 
 describe('Agenda: días con turno y cambio de filtro de estado', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-12T12:00:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(CONTEXTOS)(
     'muestra todos los días con turno del estado y respeta la apertura en %s',
     async (contexto) => {
@@ -209,7 +219,8 @@ describe('Agenda: días con turno y cambio de filtro de estado', () => {
         diasApertura: ['TUESDAY'],
       });
 
-      expect(fechasVisibles(html)).toEqual(contexto === 'cliente' ? [lunes, martes] : [martes]);
+      const esperadas = contexto === 'cliente' ? [lunes, martes] : [martes];
+      expect(fechasVisibles(html)).toEqual([...esperadas].sort());
       const botones = Array.from(html.querySelectorAll<HTMLButtonElement>('button.agenda__dia'));
       expect(botones.length).toBeGreaterThan(0);
       expect(botones.every((boton) => !boton.disabled)).toBe(true);
