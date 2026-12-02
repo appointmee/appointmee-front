@@ -33,6 +33,10 @@
           [class.ajustes__subpestana--activa]="seccionCuenta() === 'eliminar'"
           [attr.aria-pressed]="seccionCuenta() === 'eliminar'"
           (click)="seccionCuenta.set('eliminar')">Eliminar cuenta</button>
+        <button dsButton type="button" class="ajustes__subpestana"
+          [class.ajustes__subpestana--activa]="seccionCuenta() === 'notificaciones'"
+          [attr.aria-pressed]="seccionCuenta() === 'notificaciones'"
+          (click)="seccionCuenta.set('notificaciones')">Notificaciones</button>
       }
     </nav>
 
@@ -42,6 +46,26 @@
       <app-cambiar-password />
     } @else if (seccionCuenta() === 'eliminar' && auth.autenticado()) {
       <app-eliminar-cuenta />
+    } @else if (seccionCuenta() === 'notificaciones' && auth.autenticado()) {
+      <section class="verificacion" aria-labelledby="push-titulo">
+        <div class="verificacion__cabecera">
+          <div>
+            <h2 id="push-titulo">Notificaciones del dispositivo</h2>
+            <p>Recibí avisos aunque no tengas abierta la página.</p>
+          </div>
+          <span class="verificacion__estado" [class.verificacion__estado--lista]="pushActivo()">
+            {{ pushActivo() ? 'Activas' : 'Inactivas' }}
+          </span>
+        </div>
+        <button dsButton class="verificacion__principal" type="button"
+          [disabled]="pushCargando()" [attr.aria-busy]="pushCargando()"
+          (click)="alternarPush()">
+          {{ pushCargando() ? 'Configurando…' : pushActivo() ? 'Desactivar notificaciones' : 'Activar notificaciones' }}
+        </button>
+        @if (pushError()) {
+          <p class="verificacion__error" role="alert">{{ pushError() }}</p>
+        }
+      </section>
     } @else {
       <section class="verificacion" aria-labelledby="verificacion-titulo">
         <div class="verificacion__cabecera">

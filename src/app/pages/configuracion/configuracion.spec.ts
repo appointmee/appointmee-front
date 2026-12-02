@@ -386,6 +386,7 @@ describe('Ajustes · Verificar cuenta', () => {
         'Datos personales',
         'Cambiar contraseña',
         'Eliminar cuenta',
+        'Notificaciones',
       ]);
     });
 

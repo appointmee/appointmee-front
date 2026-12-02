@@ -12,6 +12,7 @@ import { ApiError } from '../../models/api-error';
 import { verificacionPendienteService } from '../../services/verificacion-pendiente-service';
 import { authService } from '../../services/auth-service';
 import { verificacionService } from '../../services/verificacion-service';
+import { pushNotificacionService } from '../../services/push-notificacion-service';
 import { CambiarPassword } from '../../components/cambiar-password/cambiar-password';
 import { Creditos } from '../../components/creditos/creditos';
 import { EliminarCuenta } from '../../components/eliminar-cuenta/eliminar-cuenta';
@@ -34,7 +35,7 @@ import { EditarPerfil } from '../../components/editar-perfil/editar-perfil';
 })
 export class Configuracion implements OnInit {
   seccion = signal<'cuenta' | 'creditos'>('cuenta');
-  seccionCuenta = signal<'verificacion' | 'perfil' | 'password' | 'eliminar'>('verificacion');
+  seccionCuenta = signal<'verificacion' | 'perfil' | 'password' | 'eliminar' | 'notificaciones'>('verificacion');
 
   auth = inject(authService);
   private verificacion = inject(verificacionService);
@@ -42,6 +43,7 @@ export class Configuracion implements OnInit {
   private route = inject(ActivatedRoute);
   private pendiente = inject(verificacionPendienteService);
   private destroyRef = inject(DestroyRef);
+  private push = inject(pushNotificacionService);
   private ultimoCodigoIntentado: string | null = null;
   private camposCodigo = viewChildren<ElementRef<HTMLInputElement>>('casillaCodigo');
 
@@ -80,6 +82,9 @@ export class Configuracion implements OnInit {
   verificada = signal(this.auth.autenticado());
   aviso = signal('');
   error = signal('');
+  pushCargando = signal(false);
+  pushActivo = signal(false);
+  pushError = signal('');
 
 
   contextoValido = computed(() => this.verificacionForm.email().valid());
@@ -143,6 +148,25 @@ export class Configuracion implements OnInit {
     this.actualizarVigencia(true);
     if (!this.verificada() && this.contextoValido() && !this.codigoEnviado() && !this.bloqueada() && this.segundosReenvio() === 0) {
       this.enviarCodigo(false);
+    }
+  }
+
+  async alternarPush(): Promise<void> {
+    if (this.pushCargando()) return;
+    this.pushCargando.set(true);
+    this.pushError.set('');
+    try {
+      if (this.pushActivo()) {
+        await this.push.desactivar();
+        this.pushActivo.set(false);
+      } else {
+        this.pushActivo.set(await this.push.activar());
+        if (!this.pushActivo()) this.pushError.set('No se pudo activar Web Push en este navegador.');
+      }
+    } catch {
+      this.pushError.set('No pudimos configurar las notificaciones del dispositivo.');
+    } finally {
+      this.pushCargando.set(false);
     }
   }
 
