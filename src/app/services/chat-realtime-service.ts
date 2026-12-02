@@ -58,11 +58,13 @@ export class chatRealtimeService {
     this.desconectar();
     this.conversacionId = conversacionId;
     this.ultimoId = desdeId;
+    this.mensajes.set([]);
 
     const client = new Client({
       brokerURL: urlWebSocketDesde(this.api.baseUrl),
       connectHeaders: { Authorization: `Bearer ${token}` },
       reconnectDelay: 3000,
+      maxReconnectDelay: 30000,
       heartbeatIncoming: 4000,
       heartbeatOutgoing: 4000,
       onConnect: () => {
@@ -72,6 +74,7 @@ export class chatRealtimeService {
       },
       onWebSocketClose: () => this.conectado.set(false),
       onStompError: () => this.conectado.set(false),
+      onWebSocketError: () => this.conectado.set(false),
     });
 
     this.client = client;
@@ -106,13 +109,17 @@ export class chatRealtimeService {
     this.suscripcion = this.client.subscribe(
       `/topic/conversaciones/${id}`,
       (frame) => {
-        const mensaje = JSON.parse(frame.body) as MensajeChat;
-        this.agregar([mensaje]);
-        // El backend ignora el ACK de mensajes propios.
-        this.client?.publish({
-          destination: `/app/conversaciones/${id}/entregado`,
-          body: String(mensaje.id),
-        });
+        try {
+          const mensaje = JSON.parse(frame.body) as MensajeChat;
+          this.agregar([mensaje]);
+          // El backend ignora el ACK de mensajes propios.
+          this.client?.publish({
+            destination: `/app/conversaciones/${id}/entregado`,
+            body: String(mensaje.id),
+          });
+        } catch {
+          // Un frame inválido no debe romper la suscripción del chat.
+        }
       },
     );
   }
@@ -125,7 +132,10 @@ export class chatRealtimeService {
       .get<MensajeChat[]>(`${this.api.baseUrl}/conversaciones/${id}/mensajes`, {
         params: { afterId: String(this.ultimoId), size: '100' },
       })
-      .subscribe((mensajes) => this.agregar(mensajes));
+      .subscribe({
+        next: (mensajes) => this.agregar(mensajes),
+        error: () => this.conectado.set(false),
+      });
   }
 
   private agregar(mensajes: MensajeChat[]): void {

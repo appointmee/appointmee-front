@@ -1,15 +1,17 @@
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Client, StompSubscription } from '@stomp/stompjs';
 
+import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
 import type { NotificacionDTO } from '../models/notificacion';
 import { authService } from './auth-service';
 import { backendService } from './backend-service';
 import { urlWebSocketDesde } from './chat-realtime-service';
 import { notificacionesCambiosService } from './notificaciones-cambios-service';
 
-/** Canal privado por email: el back publica aquí cada notificación nueva. */
-export function destinoNotificaciones(email: string): string {
-  return `/topic/notificaciones/${email.trim().toLowerCase()}`;
+/** Canal privado resuelto por el Principal autenticado del backend. */
+export function destinoNotificaciones(_email?: string): string {
+  return '/user/queue/notificaciones';
 }
 
 /**
@@ -21,6 +23,7 @@ export function destinoNotificaciones(email: string): string {
 export class notificacionRealtimeService {
   private readonly api = inject(backendService);
   private readonly auth = inject(authService);
+  private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cambios = inject(notificacionesCambiosService);
 
@@ -55,6 +58,7 @@ export class notificacionRealtimeService {
       onConnect: () => {
         this.conectado.set(true);
         this.suscribir(destino);
+        this.sincronizarTrasReconectar();
       },
       onWebSocketClose: () => this.conectado.set(false),
       onStompError: () => this.conectado.set(false),
@@ -85,5 +89,22 @@ export class notificacionRealtimeService {
         // Un frame malformado no debe romper la suscripción.
       }
     });
+  }
+
+  /**
+   * La base de datos es la fuente de verdad. Después de conectar o reconectar
+   * se fuerza una actualización para recuperar avisos que llegaron mientras
+   * el navegador estaba desconectado.
+   */
+  private sincronizarTrasReconectar(): void {
+    this.http
+      .get(`${this.api.baseUrl}/notificaciones`, {
+        params: { pagina: '0', tamano: '1' },
+        context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
+      })
+      .subscribe({
+        next: () => this.cambios.notificarCambio(),
+        error: () => undefined,
+      });
   }
 }
