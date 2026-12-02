@@ -10,7 +10,12 @@ for (const width of [320, 390, 1280]) {
   test(`Home muestra los accesos de cuenta sin desbordar a ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const actions = page.locator('.landing-nav__actions');
+    const actions = width < 720
+      ? page.locator('.sheet')
+      : page.locator('.navbar__actions');
+    if (width < 720) {
+      await page.getByRole('button', { name: 'Abrir menú' }).click();
+    }
     for (const name of ['Iniciar sesión', 'Crear cuenta']) {
       const link = actions.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();

@@ -326,8 +326,6 @@ export class ElegirTurno {
   private onWheelDias = (event: WheelEvent): void => {
     const el = this.diasCarousel()?.nativeElement;
     if (!el) return;
-    // eslint-disable-next-line no-console
-    console.log('wheel', event.deltaY);
     event.preventDefault();
     el.scrollTo({ left: el.scrollLeft + event.deltaY + event.deltaX, behavior: 'auto' });
     this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias());

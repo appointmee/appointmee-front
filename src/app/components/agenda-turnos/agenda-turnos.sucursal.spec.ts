@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { AgendaTurnosComponent } from './agenda-turnos.component';
 import { EmpleadoAgendaDTO, EstadoTurno, TurnoAgendaDTO } from '../../models/turno';
@@ -38,6 +39,9 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
   let host: HTMLElement;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-12T12:00:00'));
+
     await TestBed.configureTestingModule({
       imports: [AgendaTurnosComponent],
     }).compileComponents();
@@ -65,7 +69,10 @@ describe('AgendaTurnosComponent - historial de sucursal', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => fixture.destroy());
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+  });
 
   function columnas(): HTMLElement[] {
     return Array.from(host.querySelectorAll<HTMLElement>('.agenda__empleado-col'));
