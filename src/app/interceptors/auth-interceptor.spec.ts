@@ -113,7 +113,7 @@ describe('Autenticación e interceptor', () => {
       `${API_URL}/auth/login`,
       `${API_URL}/sucursales/listar/filtrar`,
       `${API_URL}/servicios/listar/sucursal/7`,
-      `${API_URL}/turnos/disponibilidad/empleado/9/servicio/3`,
+      `${API_URL}/servicios/3/empleados-habilitados`,
       `${API_URL}/observabilidad/error`,
     ]) {
       (url.endsWith('/observabilidad/error') ? http.post(url, { screen: 'error' }) : http.get(url)).subscribe();
@@ -121,6 +121,22 @@ describe('Autenticación e interceptor', () => {
       expect(request.request.headers.has('Authorization')).toBe(false);
       request.flush({});
     }
+  });
+
+  it('envía JWT en disponibilidad cuando el usuario está autenticado (SCRUM-376)', () => {
+    sesion();
+    http.get(`${API_URL}/turnos/disponibilidad/empleado/9/servicio/3`).subscribe();
+    const request = backend.expectOne(`${API_URL}/turnos/disponibilidad/empleado/9/servicio/3`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer access-viejo');
+    request.flush([]);
+  });
+
+  it('permite consultar disponibilidad sin sesión ni Authorization (SCRUM-376)', () => {
+    http.get(`${API_URL}/turnos/disponibilidad/empleado/9/servicio/3`).subscribe();
+    const request = backend.expectOne(`${API_URL}/turnos/disponibilidad/empleado/9/servicio/3`);
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush([]);
+    backend.expectNone(`${API_URL}/auth/refresh`);
   });
 
   it('dos respuestas 401 comparten un solo refresh y reintentan con el nuevo access', () => {

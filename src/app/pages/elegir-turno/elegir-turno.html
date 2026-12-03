@@ -292,7 +292,7 @@
               <h2>No hay días disponibles en este momento</h2>
               <p>
                 No encontramos horarios para este profesional y servicio dentro de los
-                próximos 21 días. Podés elegir otro profesional o volver más tarde.
+                próximos 70 días. Podés elegir otro profesional o volver más tarde.
               </p>
               <a
                 class="boton"
@@ -314,43 +314,70 @@
               }
             </div>
 
-            <div
-              class="dias"
-              role="radiogroup"
-              aria-labelledby="fechas-titulo"
-              aria-describedby="fechas-ayuda"
-            >
-              @for (dia of diasDisponibles(); track trackFecha($index, dia)) {
-                <button
-                  class="dia"
-                  type="button"
-                  role="radio"
-                  [class.dia--seleccionado]="estaSeleccionadoDia(dia)"
-                  [attr.aria-checked]="estaSeleccionadoDia(dia)"
-                  [attr.aria-label]="
-                    'Día ' + dia.etiqueta + ', ' + dia.horarios.length + ' horarios disponibles'
-                  "
-                  [attr.tabindex]="esDiaEnfocable(dia) ? 0 : -1"
-                  [attr.data-fecha]="dia.fecha"
-                  [disabled]="seleccionDeshabilitada()"
-                  (click)="seleccionarFecha(dia.fecha)"
-                  (keydown)="onTeclaDia($event, dia)"
-                >
-                  <span class="dia__numero">{{ dia.numero }}</span>
-                  <span class="dia__mes">{{ dia.mes }}</span>
-                  @if (estaSeleccionadoDia(dia)) {
-                    <span class="dia__check" aria-hidden="true">
-                      <svg viewBox="0 0 24 24">
-                        <path d="m5 12 5 5 9-10" />
-                      </svg>
-                    </span>
-                  }
-                </button>
-              }
+            <div class="dias-carousel-wrapper">
+              <button
+                type="button"
+                class="dias-nav dias-nav--prev"
+                aria-label="Ver días anteriores"
+                [disabled]="!puedeDesplazarDiasIzquierda() || seleccionDeshabilitada()"
+                (click)="desplazarDias(-1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+
+              <div
+                #diasCarousel
+                class="dias"
+                role="radiogroup"
+                aria-labelledby="fechas-titulo"
+                aria-describedby="fechas-ayuda"
+                (scroll)="actualizarEstadoDesplazamientoDias()"
+              >
+                @for (dia of diasDisponibles(); track trackFecha($index, dia)) {
+                  <button
+                    class="dia"
+                    type="button"
+                    role="radio"
+                    [class.dia--seleccionado]="estaSeleccionadoDia(dia)"
+                    [attr.aria-checked]="estaSeleccionadoDia(dia)"
+                    [attr.aria-label]="
+                      'Día ' + dia.etiqueta + ', ' + dia.horarios.length + ' horarios disponibles'
+                    "
+                    [attr.tabindex]="esDiaEnfocable(dia) ? 0 : -1"
+                    [attr.data-fecha]="dia.fecha"
+                    [disabled]="seleccionDeshabilitada()"
+                    (click)="seleccionarFecha(dia.fecha)"
+                    (keydown)="onTeclaDia($event, dia)"
+                  >
+                    <span class="dia__numero">{{ dia.numero }}</span>
+                    <span class="dia__mes">{{ dia.mes }}</span>
+                    @if (estaSeleccionadoDia(dia)) {
+                      <span class="dia__check" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                          <path d="m5 12 5 5 9-10" />
+                        </svg>
+                      </span>
+                    }
+                  </button>
+                }
+              </div>
+
+              <button
+                type="button"
+                class="dias-nav dias-nav--next"
+                aria-label="Ver días siguientes"
+                [disabled]="!puedeDesplazarDiasDerecha() || seleccionDeshabilitada()"
+                (click)="desplazarDias(1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </button>
             </div>
             <p id="fechas-ayuda" class="ayuda">
-              Sólo se muestran los días con horarios disponibles. Usá las flechas para
-              recorrer y Enter o Espacio para elegir.
+              Sólo se muestran los días con horarios disponibles. Usá las flechas, la rueda del mouse o el gesto táctil para recorrer.
             </p>
           </section>
 

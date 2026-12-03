@@ -66,6 +66,25 @@
   white-space: nowrap;
 }
 
+/* Guard global: aparece solo cuando hay cambios sin persistir. */
+.panel__guardar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.panel__pendiente {
+  color: var(--accent-strong);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.panel__guardar-dias {
+  min-width: 104px;
+}
+
 /*
  * El listado tiene su propio scroll: se muestran como máximo cinco empleados
  * y, si la sucursal tiene más, se desplazan dentro del contenedor sin mover
@@ -220,6 +239,58 @@
 
 .empleado__eliminar:disabled {
   opacity: 0.45;
+}
+
+/*
+ * Días laborables del empleado: botones compactos en la misma fila que
+ * «Eliminar», a su izquierda. Amarillo = trabaja ese día; apagado = no.
+ */
+.empleado__acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.empleado__dias {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.empleado__dia {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.empleado__dia--activo {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+  color: #1a1405;
+}
+
+.empleado__dia:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+}
+
+.empleado__dia:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .lista__ayuda {

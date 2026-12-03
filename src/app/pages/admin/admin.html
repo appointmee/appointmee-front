@@ -92,18 +92,19 @@
     <section id="admin-solicitudes-panel" class="panel" aria-labelledby="admin-lista-titulo" [hidden]="seccionActiva() !== 'solicitudes'">
       <header class="panel__cabecera">
         <div>
-          <span class="panel__eyebrow">Pendientes de revisión</span>
+          <span class="panel__eyebrow">Solicitudes {{ etiquetaFiltro() }}</span>
           <h2 id="admin-lista-titulo">Solicitudes recibidas</h2>
         </div>
 
         <div class="panel__acciones">
-          <span class="panel__contador" [attr.aria-label]="pendientes() + ' solicitudes pendientes'">
-            {{ pendientes() }} {{ pendientes() === 1 ? 'pendiente' : 'pendientes' }}
+          <span class="panel__contador" [attr.aria-label]="etiquetaTotal() + ' en total'">
+            {{ etiquetaTotal() }}
           </span>
           <button dsButton
             class="actualizar"
             type="button"
-            [disabled]="reintentando()"
+            [disabled]="reintentando() || cargandoPaginaSolicitudes()"
+            [attr.aria-busy]="reintentando() || cargandoPaginaSolicitudes()"
             (click)="reintentar()"
           >
             {{ reintentando() ? 'Actualizando…' : 'Actualizar' }}
@@ -111,9 +112,25 @@
         </div>
       </header>
 
+      <div class="solicitudes-filtros">
+        <label for="admin-solicitudes-estado">Estado</label>
+        <select
+          id="admin-solicitudes-estado"
+          [value]="filtroEstadoSolicitud()"
+          [disabled]="reintentando() || cargandoPaginaSolicitudes()"
+          aria-controls="admin-solicitudes-lista"
+          (change)="cambiarFiltroEstado($any($event.target).value)"
+        >
+          <option value="PENDIENTE">Pendientes</option>
+          <option value="APROBADA">Aprobadas</option>
+          <option value="RECHAZADA">Rechazadas</option>
+        </select>
+      </div>
+
       <p class="panel__ayuda">
-        El listado incluye únicamente solicitudes pendientes. Abrí una solicitud para consultar
-        su detalle antes de resolverla.
+        El listado se consulta al servidor según el estado elegido. Abrí una solicitud para
+        consultar su detalle antes de resolverla; las aprobaciones y los rechazos se muestran en
+        su correspondiente filtro.
       </p>
 
       @if (cargando()) {
@@ -150,6 +167,10 @@
           </div>
         }
 
+        @if (cargandoPaginaSolicitudes()) {
+          <p class="panel__nota" role="status" aria-live="polite">Actualizando el listado…</p>
+        }
+
         @if (solicitudes().length === 0) {
           <div class="estado estado--vacio" role="status">
             <span class="estado__icono" aria-hidden="true">
@@ -157,21 +178,17 @@
                 <path d="M4 5h16v14H4zM8 9h8M8 13h5" />
               </svg>
             </span>
-            <h3>No hay solicitudes pendientes</h3>
+            <h3>
+              {{ filtroEstadoSolicitud() === 'PENDIENTE'
+                ? 'No hay solicitudes pendientes'
+                : 'No hay solicitudes ' + etiquetaFiltro() }}
+            </h3>
             <p>
-              Cuando alguien solicite convertirse en empleador, la solicitud va a aparecer en
-              este panel para su revisión.
+              Cuando haya solicitudes con este estado, van a aparecer en este panel.
             </p>
           </div>
         } @else {
-          @if (hayResueltas()) {
-            <p class="panel__nota" role="status">
-              Las solicitudes resueltas en esta sesión quedan visibles sin acciones hasta que
-              actualices el panel.
-            </p>
-          }
-
-          <ul class="lista" aria-live="polite">
+          <ul id="admin-solicitudes-lista" class="lista" aria-live="polite">
             @for (solicitud of solicitudes(); track solicitud.id) {
               <li>
                 <app-solicitud-empleador-card
@@ -193,6 +210,21 @@
               </li>
             }
           </ul>
+
+          <div class="solicitudes-paginacion">
+            <p class="panel__nota" role="status" aria-live="polite">
+              Página {{ paginaSolicitudes() + 1 }} de {{ totalPaginasSolicitudes() || 1 }} ·
+              {{ etiquetaTotal() }} en total · {{ tamanioPaginaSolicitudes }} por página
+            </p>
+            @if (totalPaginasSolicitudes() > 1) {
+              <ds-pagination
+                [page]="paginaSolicitudes() + 1"
+                [totalPages]="totalPaginasSolicitudes()"
+                ariaLabel="Paginación de solicitudes de empleador"
+                (pageChange)="cambiarPaginaSolicitudes($event)"
+              />
+            }
+          </div>
         }
       }
     </section>
@@ -203,11 +235,11 @@
           <span class="panel__eyebrow">Gestión global</span>
           <h2 id="sucursales-admin-titulo">Sucursales activas</h2>
         </div>
-        <span class="panel__contador">{{ sucursales().length }} activas</span>
+        <span class="panel__contador" [attr.aria-label]="totalSucursales() + ' sucursales activas en total'">{{ totalSucursales() }} activas</span>
       </header>
 
-      <p class="panel__ayuda">El listado disponible incluye solo sucursales activas. Localizalas por nombre, categoría o número.</p>
-      <div class="sucursales-admin__busqueda">
+      <p class="panel__ayuda">El listado incluye solo sucursales activas. Buscá por nombre, categoría o número y combiná con los filtros específicos.</p>
+      <div class="sucursales-admin__filtros">
         <ds-input label="Buscar sucursales" placeholder="Nombre, categoría o número">
           <input
             class="ds-input"
@@ -217,6 +249,26 @@
             aria-controls="admin-sucursales-lista"
           />
         </ds-input>
+        <ds-input class="sucursales-admin__nombre" label="Nombre" placeholder="Nombre de la sucursal">
+          <input
+            class="ds-input"
+            type="text"
+            [value]="nombreSucursal()"
+            (input)="cambiarNombreSucursales($any($event.target).value)"
+            aria-controls="admin-sucursales-lista"
+          />
+        </ds-input>
+        <ds-select
+          class="sucursales-admin__categoria"
+          label="Categoría"
+          [value]="categoriaSucursal()"
+          (change)="cambiarCategoriaSucursales($any($event.target).value)"
+        >
+          <option value="">Todas</option>
+          @for (categoria of categoriasSucursal(); track categoria) {
+            <option [value]="categoria">{{ categoria }}</option>
+          }
+        </ds-select>
       </div>
 
       @if (sucursalesCargando()) {
@@ -238,10 +290,10 @@
             {{ sucursalesReintentando() ? 'Reintentando…' : 'Reintentar' }}
           </button>
         </div>
-      } @else if (sucursalesFiltradas().length === 0) {
+      } @else if (sucursales().length === 0) {
         <div class="estado estado--vacio" role="status">
-          <h3>{{ sucursales().length === 0 ? 'Todavía no hay sucursales activas' : 'No encontramos sucursales' }}</h3>
-          <p>{{ sucursales().length === 0 ? 'Las sucursales activas aparecerán en este panel.' : 'Probá con otro nombre, categoría o número.' }}</p>
+          <h3>{{ !busquedaSucursal().trim() && !nombreSucursal().trim() && !categoriaSucursal() && totalSucursales() === 0 ? 'Todavía no hay sucursales activas' : 'No encontramos sucursales' }}</h3>
+          <p>{{ !busquedaSucursal().trim() && !nombreSucursal().trim() && !categoriaSucursal() && totalSucursales() === 0 ? 'Las sucursales activas aparecerán en este panel.' : 'Probá con otra búsqueda, nombre o categoría.' }}</p>
         </div>
       } @else {
         @if (sucursalesError()) {
@@ -251,7 +303,7 @@
           </div>
         }
         <ul id="admin-sucursales-lista" class="lista sucursales-admin" aria-live="polite">
-          @for (sucursal of sucursalesPaginadas(); track sucursal.id) {
+          @for (sucursal of sucursales(); track sucursal.id) {
             <li class="sucursal-admin">
               <div>
                 <h3>{{ sucursal.nombre }}</h3>
@@ -270,7 +322,7 @@
         </ul>
         @if (totalPaginasSucursales() > 1) {
           <ds-pagination
-            [page]="paginaSucursales()"
+            [page]="paginaSucursales() + 1"
             [totalPages]="totalPaginasSucursales()"
             ariaLabel="Paginación de sucursales activas"
             (pageChange)="cambiarPaginaSucursales($event)"
@@ -291,21 +343,63 @@
           <span class="panel__eyebrow">Gestión de cuentas</span>
           <h2 id="admin-usuarios-titulo">Usuarios</h2>
         </div>
+        <span class="panel__contador" [attr.aria-label]="totalUsuarios() + ' usuarios en total'">{{ totalUsuarios() }} usuarios</span>
       </header>
 
       @if (usuarioActualizado()) {
         <p class="aviso aviso--exito" role="status" aria-live="polite">{{ usuarioActualizado() }}</p>
       }
 
+      <p class="panel__ayuda">Combiná los filtros que necesites. Nombre, apellido y correo admiten coincidencia parcial.</p>
       <div class="usuarios-filtros">
-        <label class="usuarios-filtros__estado">
-          Estado de cuenta
-          <select aria-label="Filtrar usuarios por estado de cuenta" [value]="filtroEstadoUsuario()" (change)="cambiarFiltroUsuario($any($event.target).value)">
-            <option value="todos">Todos</option>
-            <option value="activos">Activos</option>
-            <option value="inactivos">Inactivos</option>
-          </select>
-        </label>
+        <ds-input class="usuarios-filtros__nombre" label="Nombre" placeholder="Ej.: Gio">
+          <input
+            class="ds-input"
+            type="text"
+            [value]="nombreUsuario()"
+            (input)="cambiarFiltroTextoUsuario('nombre', $any($event.target).value)"
+            aria-controls="admin-usuarios-lista"
+          />
+        </ds-input>
+        <ds-input class="usuarios-filtros__apellido" label="Apellido" placeholder="Ej.: Mar">
+          <input
+            class="ds-input"
+            type="text"
+            [value]="apellidoUsuario()"
+            (input)="cambiarFiltroTextoUsuario('apellido', $any($event.target).value)"
+            aria-controls="admin-usuarios-lista"
+          />
+        </ds-input>
+        <ds-input class="usuarios-filtros__email" label="Correo electrónico" placeholder="Ej.: @example.com">
+          <input
+            class="ds-input"
+            type="text"
+            [value]="emailUsuario()"
+            (input)="cambiarFiltroTextoUsuario('email', $any($event.target).value)"
+            aria-controls="admin-usuarios-lista"
+          />
+        </ds-input>
+        <ds-select
+          class="usuarios-filtros__rol"
+          label="Rol"
+          [value]="rolUsuario()"
+          (change)="cambiarFiltroRolUsuario($any($event.target).value)"
+        >
+          <option value="">Todos</option>
+          @for (rol of rolesUsuario; track rol) {
+            <option [value]="rol">{{ rol }}</option>
+          }
+        </ds-select>
+        <ds-select
+          class="usuarios-filtros__estado"
+          label="Estado de cuenta"
+          [value]="filtroEstadoUsuario()"
+          (change)="cambiarFiltroUsuario($any($event.target).value)"
+        >
+          <option value="todos">Todos</option>
+          <option value="activos">Activos</option>
+          <option value="inactivos">Inactivos</option>
+        </ds-select>
       </div>
 
       @if (usuariosCargando()) {
@@ -330,8 +424,8 @@
         @if (usuariosError()) {
           <div class="aviso aviso--error" role="alert"><p>No se pudo actualizar la lista. Se muestran los últimos resultados.</p><button dsButton type="button" [disabled]="usuariosReintentando()" (clicked)="reintentarUsuarios()">Reintentar</button></div>
         }
-        <ul class="lista usuarios-admin" aria-label="Resultados de usuarios" aria-live="polite">
-          @for (usuario of usuariosPaginados(); track usuario.id) {
+        <ul id="admin-usuarios-lista" class="lista usuarios-admin" aria-label="Resultados de usuarios" aria-live="polite">
+          @for (usuario of usuarios(); track usuario.id) {
             <li class="usuario-admin">
               <span class="usuario-admin__foto" aria-hidden="true">
                 @if (fotoUsuario(usuario); as foto) {
@@ -358,7 +452,7 @@
         </ul>
         @if (totalPaginasUsuarios() > 1) {
           <ds-pagination
-            [page]="paginaUsuarios()"
+            [page]="paginaUsuarios() + 1"
             [totalPages]="totalPaginasUsuarios()"
             ariaLabel="Paginación de usuarios"
             (pageChange)="cambiarPaginaUsuarios($event)"

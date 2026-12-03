@@ -15,6 +15,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, EventEmitter, Hos
     .ds-btn:disabled { opacity:.5;cursor:not-allowed }
     .ds-btn--primary { background:var(--accent);color:var(--on-accent);border-color:var(--accent) }
     .ds-btn--primary:hover:not(:disabled) { background:var(--accent-strong) }
+    .ds-btn--success { background:var(--success);color:var(--on-success);border-color:var(--success) }
+    .ds-btn--success:hover:not(:disabled) { background:var(--success-strong) }
     .ds-btn--danger { background:var(--danger);color:var(--on-danger);border-color:var(--danger) }
     .ds-btn--danger:hover:not(:disabled) { background:var(--danger);filter:brightness(.96) }
     .ds-btn--sm { padding:var(--space-1) var(--space-2);font-size:var(--font-size-sm) }
@@ -25,7 +27,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, EventEmitter, Hos
   `],
 })
 export class DsButtonComponent {
-  @Input() variant: 'primary' | 'secondary' | 'danger' = 'secondary';
+  @Input() variant: 'primary' | 'secondary' | 'success' | 'danger' = 'secondary';
   @Input() size: 'sm' | 'md' | 'lg' = 'md';
   @Input() type: 'button' | 'submit' | 'reset' = 'button';
   @Input({ transform: booleanAttribute }) disabled = false;
@@ -34,6 +36,7 @@ export class DsButtonComponent {
 
   @HostBinding('class.ds-btn') readonly baseClass = true;
   @HostBinding('class.ds-btn--primary') get primary() { return this.variant === 'primary'; }
+  @HostBinding('class.ds-btn--success') get success() { return this.variant === 'success'; }
   @HostBinding('class.ds-btn--danger') get danger() { return this.variant === 'danger'; }
   @HostBinding('class.ds-btn--sm') get small() { return this.size === 'sm'; }
   @HostBinding('class.ds-btn--lg') get large() { return this.size === 'lg'; }

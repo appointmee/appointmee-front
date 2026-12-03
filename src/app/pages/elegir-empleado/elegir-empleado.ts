@@ -18,7 +18,6 @@ import { ServicioDTO } from '../../models/servicio';
 import { SucursalDetalleDTO } from '../../models/sucursal';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
-import { empleadoService } from '../../services/empleado-service';
 import { servicioService } from '../../services/servicio-service';
 import { sucursalService } from '../../services/sucursal-service';
 
@@ -58,7 +57,6 @@ export class ElegirEmpleado {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly empleadoService = inject(empleadoService);
   private readonly servicioService = inject(servicioService);
   private readonly sucursalService = inject(sucursalService);
   private readonly destroyRef = inject(DestroyRef);
@@ -215,7 +213,7 @@ export class ElegirEmpleado {
                 of<ResultadoServicios>({ ok: false, error }),
               ),
             ),
-            empleados: this.empleadoService.listarPorSucursal(idSucursal).pipe(
+            empleados: this.servicioService.listarEmpleadosHabilitados(idServicio).pipe(
               map(
                 (empleados): ResultadoEmpleados => ({
                   ok: true,
@@ -527,7 +525,7 @@ export class ElegirEmpleado {
 
     if (error.status === 401) {
       this.error.set(
-        'Necesitás iniciar sesión para ver los profesionales de esta sucursal.',
+        'Tu sesión expiró o no es válida. Volvé a iniciar sesión e intentá de nuevo.',
       );
       return;
     }

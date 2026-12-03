@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 
 import { authService } from '../../services/auth-service';
+import { GOOGLE_MAPS_CONFIG } from '../../services/google-maps-service';
 import { destinoDespuesDelLogin } from '../../guards/login-destination';
 import { SucursalDetalleDTO } from '../../models/sucursal';
 import { SucursalDetalle } from './sucursal-detalle';
@@ -22,6 +23,8 @@ class TestShell {}
   template: '',
 })
 class Dummy {}
+
+const VISTA_PREVIA_RESENIAS_VACIA = { content: [], totalElements: 0, hayMas: false };
 
 const SUCURSAL = {
   id: 7,
@@ -67,6 +70,7 @@ describe('US-SUC-05 · Iniciar la reserva desde el detalle', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: authService, useValue: auth },
+        { provide: GOOGLE_MAPS_CONFIG, useValue: { apiKey: 'clave-de-prueba' } },
         { provide: ReporteError, useValue: { registrar: vi.fn() } },
       ],
     }).compileComponents();
@@ -78,6 +82,13 @@ describe('US-SUC-05 · Iniciar la reserva desde el detalle', () => {
   });
 
   afterEach(() => {
+    // La visita es una petición secundaria: puede quedar pendiente en cualquier
+    // test con sesión. Se cierra acá para que `verify` detecte sólo fugas nuevas.
+    for (const visita of backend.match((request) => request.url.endsWith('/vistas'))) {
+      if (!visita.cancelled) {
+        visita.flush('Visita registrada');
+      }
+    }
     fixture.destroy();
     backend.verify();
   });
@@ -93,7 +104,7 @@ describe('US-SUC-05 · Iniciar la reserva desde el detalle', () => {
     fixture.detectChanges();
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/resenias'))
-      .flush([]);
+      .flush(VISTA_PREVIA_RESENIAS_VACIA);
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush([]);
@@ -116,14 +127,18 @@ describe('US-SUC-05 · Iniciar la reserva desde el detalle', () => {
     fixture.detectChanges();
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/resenias'))
-      .flush([]);
+      .flush(VISTA_PREVIA_RESENIAS_VACIA);
     backend
       .expectOne((request) => request.url.endsWith('/sucursales/7/elegir-empleado'))
       .flush([]);
 
     await fixture.whenStable();
     fixture.detectChanges();
-    for (const request of backend.match(request => /\/(resenias|elegir-empleado)$/.test(request.url))) request.flush([]);
+    for (const request of backend.match((request) => /\/(resenias|elegir-empleado)$/.test(request.url))) {
+      request.flush(
+        request.request.url.endsWith('/resenias') ? VISTA_PREVIA_RESENIAS_VACIA : [],
+      );
+    }
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -282,6 +297,74 @@ describe('US-SUC-05 · Iniciar la reserva desde el detalle', () => {
     fixture.detectChanges();
 
     expect(navegarPorUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('muestra el mapa con los geodatos que ya devuelve el detalle público', async () => {
+    const host = await abrirConSucursal({
+      ...SUCURSAL,
+      googlePlaceId: 'ChIJ_detalle',
+      latitud: -34.6037,
+      longitud: -58.3816,
+    });
+
+    expect(host.querySelector('.panel--mapa h2')?.textContent).toContain('Cómo llegar');
+    const src = host.querySelector('.panel--mapa iframe')?.getAttribute('src') ?? '';
+    expect(new URL(src).searchParams.get('q')).toBe('place_id:ChIJ_detalle');
+  });
+
+  it('con sucursal antigua sin ubicación conserva el detalle y el CTA de reserva', async () => {
+    const host = await abrirConSucursal(SUCURSAL);
+
+    expect(texto(host)).toContain('todavía no tiene una ubicación registrada');
+    expect(host.querySelector('.panel--mapa iframe')).toBeNull();
+    expect(botonReserva(host).textContent).toContain('Reservar turno');
+  });
+
+  it('muestra solo calle y localidad en la dirección del detalle público', async () => {
+    const host = await abrirConSucursal({
+      ...SUCURSAL,
+      direccion: '25 de Mayo 2899, B7600GWG Mar del Plata, Provincia de Buenos Aires, Argentina',
+    });
+
+    const dato = Array.from(host.querySelectorAll('.datos .dato')).find(
+      (articulo) => articulo.querySelector('h3')?.textContent === 'Dirección',
+    );
+    const direccion = dato?.querySelector('p');
+
+    expect(direccion?.textContent).toBe('25 de Mayo 2899, Mar del Plata');
+    expect(direccion?.getAttribute('title')).toContain('B7600GWG Mar del Plata');
+    expect(texto(host)).not.toContain('Provincia de Buenos Aires');
+  });
+
+  it('con sesión registra la visita para «Visto recientemente»', async () => {
+    auth.autenticado.mockReturnValue(true);
+
+    await abrir('/sucursal/7');
+
+    const visitas = backend.match((request) => request.url.endsWith('/sucursales/7/vistas'));
+    expect(visitas).toHaveLength(1);
+    expect(visitas[0].request.method).toBe('POST');
+    visitas[0].flush('Visita registrada');
+  });
+
+  it('sin sesión no intenta registrar la visita', async () => {
+    await abrir('/sucursal/7');
+
+    expect(backend.match((request) => request.url.endsWith('/sucursales/7/vistas'))).toHaveLength(0);
+  });
+
+  it('un fallo al registrar la visita no rompe el detalle de la sucursal', async () => {
+    auth.autenticado.mockReturnValue(true);
+
+    const host = await abrir('/sucursal/7');
+    const visita = backend.expectOne((request) => request.url.endsWith('/sucursales/7/vistas'));
+    visita.flush('error', { status: 500, statusText: 'Internal Server Error' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.detalle__hero-img')).toBeTruthy();
+    expect(host.querySelector('.panel--reserva button.btn--primary')?.textContent).toContain(
+      'Reservar turno',
+    );
   });
 
   it('si la sucursal no existe muestra el estado de no encontrada con salida al listado', async () => {

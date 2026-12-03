@@ -12,9 +12,7 @@
 }
 
 .site-footer__inner {
-  width: min(calc(100% - (2 * var(--space-6))), 74rem);
-  margin: 0 auto;
-  padding: calc(2 * var(--space-8)) 0 var(--space-6);
+  padding-block: calc(2 * var(--space-8)) var(--space-6);
 }
 
 .site-footer__top {
@@ -125,7 +123,6 @@
 
 @media (max-width: 64rem) {
   .site-footer__inner {
-    width: min(calc(100% - (2 * var(--space-6))), 74rem);
     padding-top: calc(2 * var(--space-6));
   }
 
@@ -163,7 +160,6 @@
 
 @media (max-width: 36rem) {
   .site-footer__inner {
-    width: calc(100% - 32px);
     padding-top: 28px;
     padding-bottom: max(24px, env(safe-area-inset-bottom));
   }

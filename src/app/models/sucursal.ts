@@ -1,3 +1,4 @@
+import type { PaginaDTO } from './paginacion';
 
 /**
  * Modelos sucursal
@@ -11,7 +12,22 @@ export interface SucursalMiniDTO {
   readonly puntuacion: number | null;
   readonly cantidadPuntuaciones: number;
   readonly diasApertura?: readonly string[];
+  readonly latitud?: number | null;
+  readonly longitud?: number | null;
 }
+
+/** Respuesta de GET /sucursales/recomendaciones para el Home. */
+export interface RecomendacionesSucursalesDTO {
+  readonly mejores: readonly SucursalMiniDTO[];
+  readonly masDemandadas: readonly SucursalMiniDTO[];
+  readonly nuevas: readonly SucursalMiniDTO[];
+  readonly vistasRecientes: readonly SucursalMiniDTO[];
+  readonly paraVos: readonly SucursalMiniDTO[];
+  readonly todas: readonly SucursalMiniDTO[];
+}
+
+/** Respuesta de GET /sucursales/listar/paginado. page/number es 0-based. */
+export type PaginaSucursalesDTO = PaginaDTO<SucursalMiniDTO>;
 
 /**
  * Respuesta de GET /sucursales/{id} (SucursalResponseDTO del backend).
@@ -50,6 +66,10 @@ export interface SucursalDetalleDTO {
   readonly cantidadPuntuaciones: number | null;
   readonly fotoPerfil: string | null;
   readonly imagenes?: readonly (string | SucursalImagenDTO)[] | null;
+  /** Pueden ser null en sucursales creadas antes de seleccionar ubicación. */
+  readonly latitud?: number | null;
+  readonly longitud?: number | null;
+  readonly googlePlaceId?: string | null;
 }
 
 export interface SucursalPayload {
@@ -79,6 +99,9 @@ export interface SucursalCrearPayload {
   readonly diasApertura: readonly string[];
   readonly fotoUrl: string;
   readonly fotoPublicId: string | null;
+  readonly latitud?: number | null;
+  readonly longitud?: number | null;
+  readonly googlePlaceId?: string | null;
 }
 
 /**
@@ -99,4 +122,16 @@ export interface SucursalModificarPayload {
   readonly diasApertura: readonly string[];
   readonly fotoUrl?: string | null;
   readonly fotoPublicId?: string | null;
+  /** Solo se envían cuando se eligió otra ubicación; van siempre los tres juntos. */
+  readonly latitud?: number | null;
+  readonly longitud?: number | null;
+  readonly googlePlaceId?: string | null;
+}
+
+/**
+ * Estado completo de los cierres excepcionales de una sucursal.
+ * Las fechas viajan como `YYYY-MM-DD` (formato `LocalDate` del backend).
+ */
+export interface SucursalCierresExcepcionalesDTO {
+  readonly fechas: readonly string[];
 }

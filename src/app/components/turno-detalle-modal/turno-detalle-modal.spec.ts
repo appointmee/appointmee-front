@@ -1,0 +1,265 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+
+import { chatService } from '../../services/chat-service';
+import { chatWidgetService } from '../../services/chat-widget-service';
+import { TurnoDetalleModal } from './turno-detalle-modal';
+
+const TURNO = {
+  id: 9,
+  nombreServicio: 'Corte de pelo',
+  fechaTurno: '2026-11-20T10:00:00',
+  estadoTurno: 'CONFIRMADO',
+  puntuacion: null,
+} as const;
+
+const DETALLE = {
+  id: 9,
+  fechaReserva: '2026-11-15T10:00:00',
+  fechaTurno: '2026-11-20T10:00:00',
+  estadoTurno: 'CONFIRMADO',
+  cliente: { nombre: 'Luis', apellido: 'Gómez' },
+  empleado: {
+    id: 3,
+    nombre: 'Ana',
+    apellido: 'Pérez',
+    email: 'ana@example.com',
+    urlFotoPerfil: null,
+    fotoPerfil: null,
+  },
+  servicio: { id: 5, nombre: 'Corte de pelo', precio: '12500.00', duracion: 45 },
+  resenia: null,
+  sucursal: {
+    id: 7,
+    nombre: 'Sucursal Centro',
+    direccion:
+      'Av. Siempre Viva 123, B7600GWE Mar del Plata, Provincia de Buenos Aires, Argentina',
+    telefono: null,
+    categoria: 'PELUQUERIA',
+    fotoPerfil: null,
+  },
+  sucursalActiva: true,
+} as const;
+
+describe('TurnoDetalleModal', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<TurnoDetalleModal>>;
+  let backend: HttpTestingController;
+  let host: HTMLElement;
+  let crearChat: ReturnType<typeof vi.fn>;
+  let accesoChatMock: {
+    conversacionId: number | null;
+    puedeAcceder: boolean;
+    tieneConversacion: boolean;
+    mensajesNoLeidos: number;
+    interlocutor: string | null;
+    rol: 'CLIENTE' | 'EMPLEADO' | null;
+  };
+
+  beforeEach(async () => {
+    crearChat = vi.fn(() =>
+      of({
+        id: 50,
+        sucursalId: 7,
+        sucursalNombre: 'Sucursal Centro',
+        turnoId: 9,
+        fechaCreacion: null,
+        participantes: [],
+      }),
+    );
+    accesoChatMock = {
+      conversacionId: null,
+      puedeAcceder: false,
+      tieneConversacion: false,
+      mensajesNoLeidos: 0,
+      interlocutor: null,
+      rol: null,
+    };
+    await TestBed.configureTestingModule({
+      imports: [TurnoDetalleModal],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: chatService,
+          useValue: {
+            accesoDesdeTurno: () => of(accesoChatMock),
+            crear: crearChat,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TurnoDetalleModal);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    backend.verify();
+  });
+
+  it('muestra la dirección resumida con el mismo formato que el detalle de sucursal', () => {
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) =>
+        request.url.endsWith('/turnos/de-sucursal/detalles/9'),
+      )
+      .flush(DETALLE);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Av. Siempre Viva 123, Mar del Plata');
+    expect(host.textContent).not.toContain('Provincia de Buenos Aires');
+    expect(host.textContent).not.toContain('B7600GWE');
+  });
+
+  it('muestra la dirección resumida cuando solo hay datos actuales de la sucursal', () => {
+    fixture.componentRef.setInput('sucursal', {
+      id: 8,
+      nombre: 'Sucursal Norte',
+      direccion:
+        '25 de Mayo 2423, B7600GWE Mar del Plata, Provincia de Buenos Aires, Argentina',
+      telefono: null,
+      descripcion: null,
+      fechaCreacion: null,
+      categoria: 'PELUQUERIA',
+      horaApertura: null,
+      horaCierre: null,
+      diasApertura: null,
+      puntuacion: null,
+      cantidadPuntuaciones: null,
+      fotoPerfil: null,
+    });
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) =>
+        request.url.endsWith('/turnos/de-sucursal/detalles/9'),
+      )
+      .flush({ ...DETALLE, sucursal: null });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('25 de Mayo 2423, Mar del Plata');
+    expect(host.textContent).not.toContain('Provincia de Buenos Aires');
+  });
+
+  function abrirDetalle(): void {
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    backend
+      .expectOne((request) =>
+        request.url.endsWith('/turnos/de-sucursal/detalles/9'),
+      )
+      .flush(DETALLE);
+    fixture.detectChanges();
+  }
+
+  it('muestra la opción de chat solo para una parte autorizada del turno', () => {
+    accesoChatMock = {
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 2,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    abrirDetalle();
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--chat');
+    expect(boton?.textContent).toContain('Ir al chat (2 sin leer)');
+  });
+
+  it('oculta la opción de chat a un usuario sin relación con el turno', () => {
+    abrirDetalle();
+
+    expect(host.querySelector('.accion__boton--chat')).toBeNull();
+  });
+
+  it('abre la conversación pedida y cierra el detalle al ir al chat', () => {
+    accesoChatMock = {
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 0,
+      interlocutor: 'Ana Pérez',
+      rol: 'EMPLEADO',
+    };
+    abrirDetalle();
+    const abrir = vi.spyOn(TestBed.inject(chatWidgetService), 'abrirConversacion');
+    const cerrado = vi.fn();
+    fixture.componentInstance.close.subscribe(cerrado);
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--chat')?.click();
+    fixture.detectChanges();
+
+    expect(abrir).toHaveBeenCalledWith(50);
+    expect(cerrado).toHaveBeenCalledOnce();
+  });
+
+  it('crea el chat de forma idempotente si el turno todavía no tiene conversación', () => {
+    accesoChatMock = {
+      conversacionId: null,
+      puedeAcceder: true,
+      tieneConversacion: false,
+      mensajesNoLeidos: 0,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    abrirDetalle();
+    const abrir = vi.spyOn(TestBed.inject(chatWidgetService), 'abrirConversacion');
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--chat')?.click();
+    fixture.detectChanges();
+
+    expect(crearChat).toHaveBeenCalledWith(9);
+    expect(abrir).toHaveBeenCalledWith(50);
+  });
+
+  it('usa el detalle propio del cliente y también ofrece el chat', () => {
+    accesoChatMock = {
+      conversacionId: 50,
+      puedeAcceder: true,
+      tieneConversacion: true,
+      mensajesNoLeidos: 1,
+      interlocutor: 'Ana Pérez',
+      rol: 'CLIENTE',
+    };
+    fixture.componentRef.setInput('rol', 'CLIENTE');
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        fechaReserva: DETALLE.fechaReserva,
+        fechaHora: DETALLE.fechaTurno,
+        estadoTurno: DETALLE.estadoTurno,
+        cliente: DETALLE.cliente,
+        empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
+        servicio: DETALLE.servicio,
+        resenia: null,
+        sucursal: DETALLE.sucursal,
+        empleadoActivo: true,
+        empleadoPerteneceASucursal: true,
+        sucursalActiva: true,
+        minutosVencimientoPago: 0,
+      });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Corte de pelo');
+    expect(host.querySelector('.accion__boton--chat')).not.toBeNull();
+    expect(host.querySelector('.accion__boton--finalizar')).toBeNull();
+  });
+});

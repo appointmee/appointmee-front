@@ -1,0 +1,165 @@
+<main class="notificaciones">
+  <header class="notificaciones__cabecera">
+    <div>
+      <h1>Mis notificaciones</h1>
+      <p class="notificaciones__resumen" role="status" aria-live="polite" aria-atomic="true">
+        {{ resumen() }}
+      </p>
+    </div>
+    <a class="notificaciones__volver" routerLink="/">Volver al inicio</a>
+  </header>
+
+  <div class="notificaciones__filtros" role="group" aria-label="Filtrar notificaciones">
+    <label for="filtro-tipo">Tipo de notificación</label>
+    <select id="filtro-tipo" [value]="filtroTipo()" (change)="cambiarFiltroTipo($event)">
+      <option value="TODOS">Todos los tipos</option>
+      @for (tipo of tipos; track tipo) {
+        <option [value]="tipo">{{ etiquetaTipo(tipo) }}</option>
+      }
+    </select>
+    <label for="filtro-lectura">Estado de lectura</label>
+    <select
+      id="filtro-lectura"
+      [value]="filtroLectura()"
+      (change)="cambiarFiltroLectura($event)"
+    >
+      <option value="TODAS">Todas</option>
+      <option value="NO_LEIDAS">Sin leer</option>
+      <option value="LEIDAS">Leídas</option>
+    </select>
+    @if (hayFiltros()) {
+      <button type="button" class="notificaciones__limpiar" (click)="limpiarFiltros()">
+        Limpiar filtros
+      </button>
+    }
+  </div>
+
+  <div class="notificaciones__acciones">
+    <button
+      dsButton
+      type="button"
+      [disabled]="!puedeMarcarTodas()"
+      [loading]="marcandoTodas()"
+      (click)="marcarTodas()"
+    >
+      {{ marcandoTodas() ? 'Marcando…' : 'Marcar todas como leídas' }}
+    </button>
+  </div>
+
+  @if (accionError()) {
+    <div class="notificaciones__accion-error" role="alert" aria-live="assertive" aria-atomic="true">
+      <span>{{ accionError() }}</span>
+      <button
+        dsButton
+        type="button"
+        [disabled]="idEnProceso() !== null || marcandoTodas()"
+        [loading]="idEnProceso() !== null || marcandoTodas()"
+        (click)="reintentarAccion()"
+      >
+        Reintentar
+      </button>
+    </div>
+  }
+
+  @if (sinConexion()) {
+    <div class="notificaciones__aviso" role="status" aria-live="polite">
+      Sin conexión a internet. Podés reintentar cuando vuelva la conexión.
+    </div>
+  }
+
+  @if (cargando()) {
+    <div class="notificaciones__lista" aria-busy="true">
+      <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        Cargando notificaciones…
+      </span>
+      @for (item of [1, 2, 3, 4, 5]; track item) {
+        <div class="notificaciones__skeleton" aria-hidden="true">
+          <ds-skeleton width="36px" height="36px" />
+          <div class="notificaciones__skeleton-lineas">
+            <ds-skeleton width="60%" height="0.9rem" />
+            <ds-skeleton width="90%" height="0.75rem" />
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="notificaciones__estado" role="alert" aria-live="assertive" aria-atomic="true">
+      <h2>No pudimos cargar tus notificaciones</h2>
+      <p>{{ error() }}</p>
+      <button
+        dsButton
+        type="button"
+        [disabled]="reintentando()"
+        [loading]="reintentando()"
+        (click)="reintentar()"
+      >
+        {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+      </button>
+    </div>
+  } @else if (notificaciones().length === 0) {
+    <ds-empty-state message="No tenés notificaciones por ahora.">
+      <button
+        dsButton
+        type="button"
+        [disabled]="reintentando()"
+        [loading]="reintentando()"
+        (click)="reintentar()"
+      >
+        Actualizar
+      </button>
+    </ds-empty-state>
+  } @else {
+    <ol class="notificaciones__lista" aria-label="Listado de notificaciones">
+      @for (notificacion of notificaciones(); track notificacion.id) {
+        <li>
+          <div class="notificaciones__item">
+          <button
+            class="notificacion"
+            type="button"
+            [class.notificacion--no-leida]="!notificacion.leida"
+            [attr.aria-label]="ariaNotificacion(notificacion)"
+            (click)="abrir(notificacion)"
+          >
+            <span class="notificacion__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path [attr.d]="iconoTipo(notificacion.tipo)" />
+              </svg>
+            </span>
+            <span class="notificacion__cuerpo">
+              <span class="notificacion__titulo">{{ notificacion.titulo }}</span>
+              <span class="notificacion__mensaje">{{ notificacion.mensaje }}</span>
+              <span class="notificacion__meta">
+                <time [attr.datetime]="notificacion.fecha">
+                  {{ fechaDe(notificacion.fecha) }}
+                </time>
+              </span>
+            </span>
+          </button>
+            @if (!notificacion.leida) {
+              <button
+                class="notificaciones__marcar"
+                type="button"
+                [disabled]="idEnProceso() !== null || marcandoTodas() || cargando() || reintentando()"
+                [attr.aria-busy]="idEnProceso() === notificacion.id"
+                [attr.aria-label]="'Marcar como leída: ' + notificacion.titulo"
+                (click)="marcarLeida(notificacion)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  }
+
+  <ds-pagination
+    class="notificaciones__paginacion"
+    ariaLabel="Paginación de notificaciones"
+    [page]="pagina()"
+    [totalPages]="totalPaginas()"
+    (pageChange)="cambiarPagina($event)"
+  />
+</main>

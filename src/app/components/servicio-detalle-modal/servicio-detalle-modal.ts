@@ -15,7 +15,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, Subject, of } from 'rxjs';
 import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 
-import { ServicioDTO } from '../../models/servicio';
+import { EmpleadoAsignacionServicioDTO, ServicioDTO } from '../../models/servicio';
 import { authService } from '../../services/auth-service';
 import { servicioService } from '../../services/servicio-service';
 import { formatearDuracion } from '../../shared/duracion';
@@ -78,6 +78,22 @@ export class ServicioDetalleModal {
   protected readonly editando = signal(false);
   /** Indica que las confirmaciones de eliminación están abiertas por encima. */
   protected readonly confirmandoEliminacion = signal(false);
+  protected readonly asignando = signal(false);
+  protected readonly empleadosAsignacion = signal<readonly EmpleadoAsignacionServicioDTO[]>([]);
+  protected readonly seleccionAsignacion = signal<ReadonlySet<number>>(new Set());
+  protected readonly paginaAsignaciones = signal(1);
+  protected readonly cargandoAsignaciones = signal(false);
+  protected readonly guardandoAsignaciones = signal(false);
+  protected readonly errorAsignaciones = signal<string | null>(null);
+  protected readonly exitoAsignaciones = signal<string | null>(null);
+  protected readonly tamanoPaginaAsignaciones = 5;
+  protected readonly totalPaginasAsignaciones = computed(() =>
+    Math.max(1, Math.ceil(this.empleadosAsignacion().length / this.tamanoPaginaAsignaciones)),
+  );
+  protected readonly empleadosPaginaActual = computed(() => {
+    const inicio = (this.paginaAsignaciones() - 1) * this.tamanoPaginaAsignaciones;
+    return this.empleadosAsignacion().slice(inicio, inicio + this.tamanoPaginaAsignaciones);
+  });
 
   /**
    * Solo el empleador puede eliminar servicios: es el rol que autoriza el
@@ -86,6 +102,7 @@ export class ServicioDetalleModal {
    * solo evita mostrar una acción que el servidor va a rechazar.
    */
   protected readonly puedeEliminar = computed(() => this.auth.tieneAlgunRol('EMPLEADOR'));
+  protected readonly puedeGestionarAsignaciones = computed(() => this.auth.tieneAlgunRol('EMPLEADOR'));
 
   protected readonly abierto = computed(() => this.servicioId() !== null);
 
@@ -94,8 +111,37 @@ export class ServicioDetalleModal {
   )}`;
 
   private readonly recargar$ = new Subject<void>();
+  private readonly recargarAsignaciones$ = new Subject<{ servicioId: number; preservarExito: boolean }>();
 
   constructor() {
+    this.recargarAsignaciones$
+      .pipe(
+        switchMap(({ servicioId, preservarExito }) => {
+          this.cargandoAsignaciones.set(true);
+          this.errorAsignaciones.set(null);
+          if (!preservarExito) this.exitoAsignaciones.set(null);
+          return this.api.listarAsignacionesEmpleados(servicioId).pipe(
+            map((empleados) => ({ ok: true as const, empleados: empleados ?? [], preservarExito })),
+            catchError((error: HttpErrorResponse) => of({ ok: false as const, error, preservarExito })),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resultado) => {
+        if (!resultado.ok) {
+          this.empleadosAsignacion.set([]);
+          this.seleccionAsignacion.set(new Set());
+          this.cargandoAsignaciones.set(false);
+          this.errorAsignaciones.set(this.mensajeErrorAsignaciones(resultado.error));
+          return;
+        }
+        this.empleadosAsignacion.set(resultado.empleados);
+        this.seleccionAsignacion.set(new Set(resultado.empleados.filter((e) => e.asignado).map((e) => e.id)));
+        this.paginaAsignaciones.update((p) => Math.min(p, this.totalPaginasCalculado(resultado.empleados.length)));
+        this.cargandoAsignaciones.set(false);
+        if (resultado.preservarExito) this.exitoAsignaciones.set('Las asignaciones se guardaron correctamente.');
+      });
+
     toObservable(this.servicioId)
       .pipe(
         switchMap((id) => {
@@ -104,6 +150,7 @@ export class ServicioDetalleModal {
           this.exito.set(null);
           this.editando.set(false);
           this.confirmandoEliminacion.set(false);
+          this.cerrarAsignaciones(true);
           return this.recargar$.pipe(startWith(undefined), map(() => id));
         }),
         switchMap((id) => this.cargarDetalle(id)),
@@ -157,7 +204,7 @@ export class ServicioDetalleModal {
    * cierra.
    */
   protected solicitarCierre(): void {
-    if (this.editando() || this.confirmandoEliminacion()) return;
+    if (this.editando() || this.confirmandoEliminacion() || this.asignando()) return;
     this.cerrar.emit();
   }
 
@@ -198,6 +245,90 @@ export class ServicioDetalleModal {
   protected onEliminado(): void {
     this.confirmandoEliminacion.set(false);
     this.eliminado.emit();
+  }
+
+  protected abrirAsignaciones(): void {
+    const servicio = this.servicio();
+    if (!servicio || !this.puedeGestionarAsignaciones()) return;
+    this.exitoAsignaciones.set(null);
+    this.errorAsignaciones.set(null);
+    this.asignando.set(true);
+    this.paginaAsignaciones.set(1);
+    this.cargarAsignaciones(servicio.id);
+  }
+
+  protected cerrarAsignaciones(reset = false): void {
+    this.asignando.set(false);
+    this.guardandoAsignaciones.set(false);
+    this.cargandoAsignaciones.set(false);
+    if (reset) {
+      this.empleadosAsignacion.set([]);
+      this.seleccionAsignacion.set(new Set());
+      this.paginaAsignaciones.set(1);
+      this.errorAsignaciones.set(null);
+      this.exitoAsignaciones.set(null);
+    }
+  }
+
+  protected estaAsignado(empleadoId: number): boolean {
+    return this.seleccionAsignacion().has(empleadoId);
+  }
+
+  protected toggleAsignacion(empleadoId: number, checked: boolean): void {
+    if (this.guardandoAsignaciones()) return;
+    const actual = new Set(this.seleccionAsignacion());
+    if (checked) actual.add(empleadoId);
+    else actual.delete(empleadoId);
+    this.seleccionAsignacion.set(actual);
+  }
+
+  protected paginaAnterior(): void {
+    if (this.paginaAsignaciones() > 1) this.paginaAsignaciones.update((p) => p - 1);
+  }
+
+  protected paginaSiguiente(): void {
+    if (this.paginaAsignaciones() < this.totalPaginasAsignaciones()) {
+      this.paginaAsignaciones.update((p) => p + 1);
+    }
+  }
+
+  protected guardarAsignaciones(): void {
+    const servicio = this.servicio();
+    if (!servicio || this.guardandoAsignaciones()) return;
+    this.guardandoAsignaciones.set(true);
+    this.errorAsignaciones.set(null);
+    this.exitoAsignaciones.set(null);
+    const empleadosIds = Array.from(this.seleccionAsignacion());
+    this.api
+      .actualizarAsignacionesEmpleados(servicio.id, { empleadosIds })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.guardandoAsignaciones.set(false);
+          this.cargarAsignaciones(servicio.id, true);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.guardandoAsignaciones.set(false);
+          this.errorAsignaciones.set(this.mensajeErrorAsignaciones(error));
+        },
+      });
+  }
+
+  private cargarAsignaciones(servicioId: number, preservarExito = false): void {
+    this.recargarAsignaciones$.next({ servicioId, preservarExito });
+  }
+
+  private totalPaginasCalculado(total: number): number {
+    return Math.max(1, Math.ceil(total / this.tamanoPaginaAsignaciones));
+  }
+
+  private mensajeErrorAsignaciones(error: HttpErrorResponse): string {
+    if (error.status === 401) return 'Tu sesión expiró. Volvé a iniciar sesión.';
+    if (error.status === 403) return 'No tenés permisos para gestionar las asignaciones de este servicio.';
+    if (error.status === 404) return 'No encontramos el servicio o sus empleados.';
+    if (error.status === 409) return 'Algunos empleados no pertenecen a la sucursal del servicio.';
+    if (error.status === 0) return 'No pudimos conectar con el servidor. Intentá de nuevo.';
+    return 'No pudimos guardar las asignaciones. Intentá de nuevo.';
   }
 
   protected duracion(minutos: number | null | undefined): string {

@@ -4,86 +4,62 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
+import type { EstadoTurno, TurnoAgendaDTO, TurnoClienteDetalleDTO } from '../../models/turno';
 import { MisTurnos } from './mis-turnos';
 
-const TURNOS = [
-  {
-    id: 1,
-    nombreServicio: 'Corte de pelo',
-    fechaTurno: '2026-11-10T09:00:00',
-    estadoTurno: 'PENDIENTE',
-    puntuacion: null,
-  },
-  {
-    id: 2,
-    nombreServicio: 'Color completo',
-    fechaTurno: '2026-11-14T17:30:00',
-    estadoTurno: 'CANCELADO',
-    puntuacion: null,
-  },
-  {
-    id: 3,
-    nombreServicio: 'Arreglo de barba',
-    fechaTurno: '2026-11-12T11:15:00',
-    estadoTurno: 'REALIZADO',
-    puntuacion: null,
-  },
-] as const;
+function isoEn(mes: Date, dia: number): string {
+  return `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
 
-const DETALLE = {
+const HOY = isoEn(new Date(), new Date().getDate());
+
+function turnoAgenda(
+  id: number,
+  hora: string,
+  nombre: string,
+  estado: EstadoTurno = 'PENDIENTE',
+  duracionMinutos = 45,
+): TurnoAgendaDTO {
+  return {
+    id,
+    nombreServicio: nombre,
+    duracionMinutos,
+    fechaHora: `${HOY}T${hora}:00`,
+    estadoTurno: estado,
+    empleadoNombre: 'Ana',
+    empleadoApellido: 'Pérez',
+    empleadoId: 9,
+    clienteNombre: 'Luis',
+    clienteApellido: 'Gómez',
+  };
+}
+
+const TURNOS: readonly TurnoAgendaDTO[] = [
+  turnoAgenda(1, '09:00', 'Corte de pelo'),
+  turnoAgenda(2, '10:30', 'Color completo', 'CONFIRMADO'),
+  turnoAgenda(3, '12:00', 'Arreglo de barba', 'REALIZADO'),
+];
+
+const DETALLE: TurnoClienteDetalleDTO = {
   fechaReserva: '2026-11-05T10:12:00',
-  fechaHora: '2026-11-12T23:30:00',
-  estadoTurno: 'CONFIRMADO',
+  fechaHora: `${HOY}T09:00:00`,
+  estadoTurno: 'PENDIENTE',
   empleado: { nombre: 'Ana', apellido: 'Pérez' },
   servicio: { id: 5, nombre: 'Corte de pelo', precio: '12500.00', duracion: 45 },
   cliente: { nombre: 'Luis', apellido: 'Gómez' },
   resenia: null,
-} as const;
-
-const DETALLE_PENDIENTE = {
-  ...DETALLE,
-  estadoTurno: 'PENDIENTE',
-} as const;
-
-const DETALLE_REALIZADO = {
-  ...DETALLE,
-  estadoTurno: 'REALIZADO',
-} as const;
-
-const RESENIA = {
-  puntuacion: 5,
-  comentario: 'Excelente atención',
-  fechaResenia: '2026-11-12T12:00:00',
-} as const;
-
-const DETALLE_RESENIADO = {
-  ...DETALLE_REALIZADO,
-  resenia: RESENIA,
-} as const;
-
-const SERVICIO = {
-  id: 5,
-  nombre: 'Corte de pelo',
-  nombreSucursal: 'Sucursal Centro',
-  direccionSucursal: 'Av. Siempre Viva 123',
-  categoriaSucursal: 'PELUQUERIA',
+  sucursal: {
+    id: 7,
+    nombre: 'Sucursal Centro',
+    direccion: 'Av. Siempre Viva 123',
+    telefono: null,
+    categoria: 'PELUQUERIA',
+    fotoPerfil: null,
+  },
+  sucursalActiva: true,
 };
-
-const SUCURSAL = {
-  id: 7,
-  nombre: 'Sucursal Centro',
-  categoria: 'PELUQUERIA',
-  fotoPerfil: 'https://example.com/sucursal.jpg',
-  puntuacion: 4.5,
-  cantidadPuntuaciones: 12,
-};
-
-const SERVICIOS_SUCURSAL = [
-  { id: 5, nombre: 'Corte de pelo', precio: 12500, duracion: 45 },
-  { id: 9, nombre: 'Color', precio: 18000, duracion: 90 },
-];
 
 describe('Mis Turnos', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<MisTurnos>>;
@@ -93,7 +69,20 @@ describe('Mis Turnos', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [MisTurnos],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({}),
+              queryParamMap: convertToParamMap({}),
+            },
+          },
+        },
+      ],
     }).compileComponents();
 
     backend = TestBed.inject(HttpTestingController);
@@ -107,583 +96,546 @@ describe('Mis Turnos', () => {
     backend.verify();
   });
 
-  function flushLista(turnos: readonly unknown[] = TURNOS): void {
-    backend.expectOne((request) => request.url.endsWith('/turnos/propios')).flush(turnos);
-    fixture.detectChanges();
-  }
-
-  function botonesTurno(): HTMLButtonElement[] {
-    return Array.from(html.querySelectorAll<HTMLButtonElement>('button.turno'));
-  }
-
-  async function abrirDetalleDe(
-    nombreServicio: string,
-    id: number,
-    detalle: object = DETALLE,
-  ): Promise<void> {
-    const boton = botonesTurno().find((elemento) =>
-      elemento.getAttribute('aria-label')?.includes(nombreServicio),
+  function primera(url: string, estado: EstadoTurno, params: Record<string, string> = {}) {
+    const peticiones = backend.match(
+      (request) =>
+        request.url.endsWith(url) &&
+        request.params.get('estadoTurno') === estado &&
+        Object.entries(params).every(([clave, valor]) => request.params.get(clave) === valor),
     );
-    expect(boton).toBeTruthy();
-    boton!.click();
-    fixture.detectChanges();
-
-    backend
-      .expectOne((request) => request.url.endsWith(`/turnos/propios/detalles/${id}`))
-      .flush(detalle);
-    fixture.detectChanges();
-
-    backend
-      .expectOne((request) => request.url.endsWith('/servicios/5'))
-      .flush(SERVICIO);
-    fixture.detectChanges();
-
-    backend
-      .expectOne((request) => request.url.endsWith('/sucursales/listar/filtrar'))
-      .flush([SUCURSAL]);
-    fixture.detectChanges();
-
-    backend
-      .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
-      .flush(SERVICIOS_SUCURSAL);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    expect(peticiones.length).toBeGreaterThan(0);
+    return peticiones[0];
   }
 
-  async function abrirDetalle(id = 1): Promise<void> {
-    await abrirDetalleDe('Corte de pelo', id);
+  function primeraSinFiltro(url: string) {
+    const peticiones = backend.match((request) => request.url.endsWith(url));
+    expect(peticiones.length).toBeGreaterThan(0);
+    return peticiones[0];
   }
 
-  function botonPorTexto(texto: string, scope: ParentNode = html): HTMLButtonElement {
-    const boton = Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(
-      (elemento) => elemento.textContent?.includes(texto),
+  function flushDias(estado: EstadoTurno, fechas: readonly string[]): void {
+    primera('/turnos/propios/agenda-dias', estado).flush([...fechas]);
+    fixture.detectChanges();
+  }
+
+  function flushAgenda(
+    estado: EstadoTurno,
+    fecha: string,
+    turnos: readonly TurnoAgendaDTO[],
+  ): void {
+    primera('/turnos/propios/agenda-dia', estado, { fecha }).flush([...turnos]);
+    fixture.detectChanges();
+  }
+
+  function dia(fecha: string): HTMLButtonElement {
+    const boton = html.querySelector<HTMLButtonElement>(
+      `button.agenda__dia[data-fecha="${fecha}"]`,
     );
     expect(boton).toBeTruthy();
     return boton!;
   }
 
+  function turnosVisibles(): HTMLButtonElement[] {
+    return Array.from(html.querySelectorAll<HTMLButtonElement>('button.agenda__turno'));
+  }
+
+  function inicializar(
+    opciones: {
+      readonly fechas?: readonly string[];
+      readonly turnos?: readonly TurnoAgendaDTO[];
+      readonly estado?: EstadoTurno;
+    } = {},
+  ): void {
+    const estado = opciones.estado ?? 'PENDIENTE';
+    const fechas = opciones.fechas ?? [HOY];
+    const turnos = opciones.turnos ?? TURNOS;
+    primera('/turnos/propios/agenda-dias', estado).flush([...fechas]);
+    primera('/turnos/propios/agenda-dia', estado, { fecha: HOY }).flush([...turnos]);
+    fixture.detectChanges();
+  }
+
+  function seleccionarDia(
+    fecha: string,
+    turnos: readonly TurnoAgendaDTO[],
+    estado: EstadoTurno = 'PENDIENTE',
+  ): void {
+    dia(fecha).click();
+    fixture.detectChanges();
+    flushAgenda(estado, fecha, turnos);
+  }
+
+  function cambiarEstado(estado: EstadoTurno, fechas: readonly string[]): void {
+    const select = html.querySelector<HTMLSelectElement>('#agenda-estado')!;
+    select.value = estado;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    flushDias(estado, fechas);
+  }
+
+  function abrirDetalle(id: number, detalle: object = DETALLE): void {
+    const boton = turnosVisibles().find((elemento) => elemento.textContent?.includes(
+      (detalle as { servicio?: { nombre?: string } }).servicio?.nombre ?? '',
+    )) ?? turnosVisibles()[0];
+    expect(boton).toBeTruthy();
+    boton!.click();
+    fixture.detectChanges();
+    primeraSinFiltro(`/turnos/propios/detalles/${id}`).flush(detalle);
+    primeraSinFiltro(`/conversaciones/turno/${id}/acceso`).flush({
+      conversacionId: null,
+      puedeAcceder: false,
+      tieneConversacion: false,
+      mensajesNoLeidos: 0,
+      interlocutor: null,
+      rol: null,
+    });
+    fixture.detectChanges();
+  }
+
   function dialogo(): HTMLElement {
-    return html.querySelector('[role="dialog"]') as HTMLElement;
+    return html.querySelector<HTMLElement>('[role="dialog"]')!;
   }
 
-  async function abrirModalResenia(): Promise<HTMLElement> {
-    await abrirDetalleDe('Arreglo de barba', 3, DETALLE_REALIZADO);
-    const resenar = botonPorTexto('Reseñar', dialogo());
-    expect(resenar.disabled).toBe(false);
-    resenar.click();
+  it('consulta la agenda de hoy con el estado PENDIENTE al iniciar', () => {
+    const diaReq = primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY });
+    expect(diaReq.request.method).toBe('GET');
+    expect(html.textContent).toContain('Cargando turnos');
+    primera('/turnos/propios/agenda-dias', 'PENDIENTE').flush([HOY]);
+    diaReq.flush([]);
     fixture.detectChanges();
-    await fixture.whenStable();
-    return dialogo();
-  }
+  });
 
-  function seleccionarAbeja(valor: number): void {
-    const radio = html.querySelector<HTMLInputElement>(
-      `input[name="resenia-puntuacion"][value="${valor}"]`,
+  it('consulta los días con turno en un rango de siete meses', () => {
+    const req = primera('/turnos/propios/agenda-dias', 'PENDIENTE');
+    expect(req.request.params.get('desde')).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(req.request.params.get('hasta')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(req.request.params.get('desde')! < req.request.params.get('hasta')!).toBe(true);
+    req.flush([]);
+    primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush([]);
+    fixture.detectChanges();
+  });
+
+  it('muestra el encabezado y el estado inicial del filtro', () => {
+    expect(html.textContent).toContain('Tu agenda');
+    expect(html.textContent).toContain('Mis turnos');
+    expect(html.querySelector<HTMLSelectElement>('#agenda-estado')?.value).toBe('PENDIENTE');
+    flushDias('PENDIENTE', []);
+    flushAgenda('PENDIENTE', HOY, []);
+  });
+
+  it('pide un día antes de mostrar la agenda', () => {
+    flushDias('PENDIENTE', [HOY]);
+    flushAgenda('PENDIENTE', HOY, TURNOS);
+    expect(html.textContent).toContain('Seleccioná un día para ver la agenda.');
+    expect(turnosVisibles()).toHaveLength(0);
+  });
+
+  it('muestra los turnos del día seleccionado ordenados por hora', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+
+    expect(turnosVisibles()).toHaveLength(3);
+    expect(turnosVisibles().map((boton) => boton.textContent)).toEqual([
+      expect.stringContaining('Corte de pelo'),
+      expect.stringContaining('Color completo'),
+      expect.stringContaining('Arreglo de barba'),
+    ]);
+    expect(turnosVisibles()[0].textContent).toContain('09:00 - 09:45');
+  });
+
+  it('muestra el estado de cada turno con su clase', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+
+    expect(turnosVisibles()[0].className).toContain('agenda__turno--pendiente');
+    expect(turnosVisibles()[1].className).toContain('agenda__turno--confirmado');
+    expect(turnosVisibles()[2].className).toContain('agenda__turno--realizado');
+  });
+
+  it('consulta de nuevo la agenda al elegir otra fecha', () => {
+    const mes = new Date();
+    const ultimo = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+    const otroDia = mes.getDate() === ultimo ? mes.getDate() - 1 : mes.getDate() + 1;
+    const otraFecha = isoEn(mes, otroDia);
+    inicializar({ fechas: [HOY, otraFecha] });
+    seleccionarDia(HOY, TURNOS);
+
+    const otroTurno = turnoAgenda(7, '11:00', 'Pedicura');
+    seleccionarDia(otraFecha, [otroTurno]);
+
+    expect(turnosVisibles()).toHaveLength(1);
+    expect(turnosVisibles()[0].textContent).toContain('Pedicura');
+    expect(dia(otraFecha).className).toContain('agenda__dia--activo');
+  });
+
+  it('limpia la agenda al cambiar el estado del filtro', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    expect(turnosVisibles()).toHaveLength(3);
+
+    cambiarEstado('CONFIRMADO', [HOY]);
+    expect(turnosVisibles()).toHaveLength(0);
+    expect(html.querySelector<HTMLSelectElement>('#agenda-estado')?.value).toBe('CONFIRMADO');
+  });
+
+  it('consulta la agenda con el nuevo estado y muestra sus turnos', () => {
+    inicializar({ estado: 'PENDIENTE' });
+    cambiarEstado('CANCELADO', [HOY]);
+    const cancelado = turnoAgenda(8, '14:00', 'Manicura', 'CANCELADO');
+    seleccionarDia(HOY, [cancelado], 'CANCELADO');
+
+    expect(turnosVisibles()).toHaveLength(1);
+    expect(turnosVisibles()[0].className).toContain('agenda__turno--cancelado');
+  });
+
+  it('ignora la respuesta tardía de una agenda anterior al cambiar el estado', () => {
+    inicializar();
+    dia(HOY).click();
+    fixture.detectChanges();
+
+    cambiarEstado('CANCELADO', [HOY]);
+    flushAgenda('PENDIENTE', HOY, TURNOS);
+    expect(turnosVisibles()).toHaveLength(0);
+
+    seleccionarDia(HOY, [], 'CANCELADO');
+    expect(turnosVisibles()).toHaveLength(0);
+  });
+
+  it('vuelve a consultar los días al navegar al mes siguiente', () => {
+    const inicial = primera('/turnos/propios/agenda-dias', 'PENDIENTE');
+    const desdeInicial = inicial.request.params.get('desde')!;
+    inicial.flush([HOY]);
+    primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush([...TURNOS]);
+    fixture.detectChanges();
+
+    // Navegamos al mes siguiente y atendemos la nueva consulta de días.
+    html.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!.click();
+    fixture.detectChanges();
+
+    const peticiones = backend.match((request) =>
+      request.url.endsWith('/turnos/propios/agenda-dias'),
     );
-    expect(radio).toBeTruthy();
-    radio!.checked = true;
-    radio!.dispatchEvent(new Event('change'));
+    expect(peticiones).toHaveLength(1);
+    expect(peticiones[0].request.params.get('desde')! > desdeInicial).toBe(true);
+    peticiones[0].flush([]);
     fixture.detectChanges();
-  }
-
-  function escribirComentario(texto: string): void {
-    const textarea = html.querySelector<HTMLTextAreaElement>('#resenia-comentario');
-    expect(textarea).toBeTruthy();
-    textarea!.value = texto;
-    textarea!.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-  }
-
-  async function abrirConfirmacionPublicacion(
-    puntuacion = 4,
-    comentario = '',
-  ): Promise<HTMLElement> {
-    seleccionarAbeja(puntuacion);
-    if (comentario) escribirComentario(comentario);
-    botonPorTexto('Confirmar reseña', dialogo()).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    return dialogo();
-  }
-
-  it('carga todos los turnos y los ordena del más reciente al más antiguo', () => {
-    expect(html.textContent).toContain('Cargando tus turnos');
-    flushLista();
-
-    const botones = botonesTurno();
-    expect(botones).toHaveLength(3);
-    expect(botones[0].textContent).toContain('Color completo');
-    expect(botones[1].textContent).toContain('Arreglo de barba');
-    expect(botones[2].textContent).toContain('Corte de pelo');
-
-    expect(html.textContent).toContain('Pendiente');
-    expect(html.textContent).toContain('Cancelado');
-    expect(html.textContent).toContain('Realizado');
-    expect(html.querySelector('.panel__contador')?.textContent?.trim()).toBe('3');
   });
 
-  it('filtra por estado y permite volver a ver todos', () => {
-    flushLista();
-    const select = html.querySelector('select') as HTMLSelectElement;
+  it('mantiene los turnos visibles al navegar entre meses', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    expect(turnosVisibles()).toHaveLength(3);
 
-    select.value = 'CANCELADO';
-    select.dispatchEvent(new Event('change'));
+    html.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!.click();
     fixture.detectChanges();
-    expect(botonesTurno()).toHaveLength(1);
-    expect(botonesTurno()[0].textContent).toContain('Color completo');
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([]);
+    fixture.detectChanges();
 
-    select.value = 'PAGO_RECHAZADO';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(html.textContent).toContain('No tenés turnos con ese estado');
-
-    const verTodos = Array.from(html.querySelectorAll('button')).find((boton) =>
-      boton.textContent?.includes('Ver todos los turnos'),
-    ) as HTMLButtonElement;
-    verTodos.click();
-    fixture.detectChanges();
-    expect(botonesTurno()).toHaveLength(3);
+    expect(turnosVisibles()).toHaveLength(3);
   });
 
-  it('muestra el estado vacío cuando el cliente todavía no tiene turnos', () => {
-    flushLista([]);
-    expect(html.textContent).toContain('Todavía no tenés turnos');
-    expect(html.querySelector('a[href="/sucursales"]')).not.toBeNull();
+  it('avisa cuando no hay turnos para el estado en el mes visible', () => {
+    flushDias('PENDIENTE', []);
+    flushAgenda('PENDIENTE', HOY, []);
+    expect(html.textContent).toContain('No hay turnos para el estado seleccionado en este mes.');
   });
 
-  it('muestra un error inline y permite reintentar la carga', () => {
-    backend
-      .expectOne((request) => request.url.endsWith('/turnos/propios'))
-      .flush(null, { status: 500, statusText: 'Error' });
+  it('no muestra días mientras se cargan los días con turnos', () => {
+    const reqDias = primera('/turnos/propios/agenda-dias', 'PENDIENTE');
+    expect(html.textContent).toContain('Cargando días con turnos');
+    expect(html.querySelectorAll('button.agenda__dia')).toHaveLength(0);
+    reqDias.flush([HOY]);
+    primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush([]);
     fixture.detectChanges();
-
-    const alerta = html.querySelector('[role="alert"]');
-    expect(alerta?.textContent).toContain('No pudimos cargar tus turnos');
-
-    const reintentar = Array.from(html.querySelectorAll('button')).find((boton) =>
-      boton.textContent?.includes('Reintentar'),
-    ) as HTMLButtonElement;
-    reintentar.click();
-    fixture.detectChanges();
-    expect(reintentar.disabled).toBe(true);
-    expect(reintentar.getAttribute('aria-busy')).toBe('true');
-
-    flushLista();
-    expect(botonesTurno()).toHaveLength(3);
-    expect(html.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('abre el detalle con sucursal, servicio, personas, fechas y estado', async () => {
-    flushLista();
-    await abrirDetalle();
-
-    const dialogo = html.querySelector('[role="dialog"]') as HTMLElement;
-    expect(dialogo).not.toBeNull();
-    expect(dialogo.getAttribute('aria-labelledby')).toBe('detalle-turno-titulo');
-    expect(dialogo.textContent).toContain('Sucursal Centro');
-    expect(dialogo.textContent).toContain('Corte de pelo');
-    expect(dialogo.textContent).toContain('12.500');
-    expect(dialogo.textContent).toContain('45 min');
-    expect(dialogo.textContent).toContain('Ana Pérez');
-    expect(dialogo.textContent).toContain('Luis Gómez');
-    expect(dialogo.textContent).toContain('05/11/2026');
-    expect(dialogo.textContent).toContain('12/11/2026 · 23:30');
-    expect(dialogo.textContent).toContain('13/11/2026 · 00:15');
-    expect(dialogo.textContent).toContain('4.5 de 5');
-    expect(dialogo.textContent).toContain('12 reseñas');
-    expect(dialogo.querySelector('a[href="/sucursal/7"]')?.textContent).toContain(
-      'Ver sucursal',
+  it('muestra el mensaje del backend cuando falla la agenda', () => {
+    primera('/turnos/propios/agenda-dias', 'PENDIENTE').flush([]);
+    primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush(
+      { message: 'No se pudo cargar la agenda.' },
+      { status: 500, statusText: 'Error' },
     );
+    fixture.detectChanges();
 
-    const resenar = Array.from(dialogo.querySelectorAll('button')).find((boton) =>
-      boton.textContent?.trim() === 'Reseñar',
-    ) as HTMLButtonElement;
-    expect(resenar).toBeTruthy();
-    expect(resenar.disabled).toBe(true);
+    expect(html.querySelector('[role="alert"]')?.textContent).toContain(
+      'No se pudo cargar la agenda.',
+    );
   });
 
-  it('muestra el error del detalle y permite reintentarlo', async () => {
-    flushLista();
-    const boton = botonesTurno()[2];
-    boton.click();
-    fixture.detectChanges();
-
-    backend
-      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/1'))
-      .flush(null, { status: 500, statusText: 'Error' });
-    fixture.detectChanges();
-    expect(html.querySelector('[role="dialog"]')?.textContent).toContain(
-      'No pudimos cargar el detalle',
+  it('usa un mensaje genérico si el backend no informa el error', () => {
+    primera('/turnos/propios/agenda-dias', 'PENDIENTE').flush([]);
+    primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush(
+      {},
+      { status: 500, statusText: 'Error' },
     );
+    fixture.detectChanges();
 
-    const reintentar = Array.from(
-      html.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
-    ).find((elemento) => elemento.textContent?.includes('Reintentar'));
+    expect(html.querySelector('[role="alert"]')?.textContent).toContain('No se pudo cargar la agenda.');
+  });
+
+  it('avisa cuando falla la carga de días y permite reintentarla', () => {
+    primera('/turnos/propios/agenda-dias', 'PENDIENTE').flush(
+      {},
+      { status: 500, statusText: 'Error' },
+    );
+    primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush([]);
+    fixture.detectChanges();
+
+    expect(html.textContent).toContain('No se pudieron cargar los días con turnos');
+    const reintentar = Array.from(html.querySelectorAll<HTMLButtonElement>('button')).find(
+      (boton) => boton.textContent?.includes('Reintentar carga de días'),
+    );
     expect(reintentar).toBeTruthy();
     reintentar!.click();
     fixture.detectChanges();
 
-    backend
-      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/1'))
-      .flush(DETALLE);
+    const reintento = primera('/turnos/propios/agenda-dias', 'PENDIENTE');
+    reintento.flush([HOY]);
     fixture.detectChanges();
-    backend
-      .expectOne((request) => request.url.endsWith('/servicios/5'))
-      .flush(SERVICIO);
-    fixture.detectChanges();
-    backend
-      .expectOne((request) => request.url.endsWith('/sucursales/listar/filtrar'))
-      .flush([SUCURSAL]);
-    fixture.detectChanges();
-    backend
-      .expectOne((request) => request.url.endsWith('/servicios/listar/sucursal/7'))
-      .flush(SERVICIOS_SUCURSAL);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(html.querySelector('[role="dialog"]')?.textContent).toContain('Ana Pérez');
+    expect(html.textContent).not.toContain('No se pudieron cargar los días con turnos');
+    expect(dia(HOY)).toBeTruthy();
   });
 
-  it('cierra el detalle con el botón visible y con Escape', async () => {
-    flushLista();
-    await abrirDetalle();
+  it('abre el detalle del turno desde la agenda', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1);
 
-    const cerrar = html.querySelector(
-      '.detalle__cerrar',
-    ) as HTMLButtonElement;
-    expect(cerrar.getAttribute('aria-label')).toBe('Cerrar detalle del turno');
-    cerrar.click();
+    expect(dialogo()).toBeTruthy();
+    expect(dialogo().textContent).toContain('Corte de pelo');
+    expect(dialogo().textContent).toContain('Ana Pérez');
+    expect(dialogo().textContent).toContain('Luis Gómez');
+  });
+
+  it('muestra las fechas y el importe del detalle del cliente', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1);
+
+    expect(dialogo().textContent).toContain('05/11/2026');
+    expect(dialogo().textContent).toContain('12.500');
+    expect(dialogo().textContent).toContain('45 min');
+  });
+
+  it('muestra el estado del turno en el detalle', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1);
+
+    expect(dialogo().textContent).toContain('Pendiente');
+  });
+
+  it('no ofrece Ir al chat cuando el backend informa que no hay acceso', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1);
+
+    expect(dialogo().textContent).not.toContain('Ir al chat');
+  });
+
+  it('cierra el detalle con el botón del modal', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1);
+
+    html.querySelector<HTMLButtonElement>('.detalle__cerrar')!.click();
     fixture.detectChanges();
     expect(html.querySelector('[role="dialog"]')).toBeNull();
-
-    await abrirDetalle();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    expect(html.querySelector('[role="dialog"]')).toBeNull();
+    expect(turnosVisibles()).toHaveLength(3);
   });
 
-  it('abre el modal de reseña con cinco abejas accesibles y puntuación obligatoria', async () => {
-    flushLista();
-    const modal = await abrirModalResenia();
-
-    expect(modal.getAttribute('aria-labelledby')).toBe('resenar-turno-titulo');
-    expect(modal.querySelector('h2')?.textContent?.trim()).toBe('Reseñar turno');
-
-    const radios = Array.from(
-      modal.querySelectorAll<HTMLInputElement>('input[name="resenia-puntuacion"]'),
-    );
-    expect(radios).toHaveLength(5);
-    expect(radios.map((radio) => radio.type)).toEqual(Array(5).fill('radio'));
-    expect(radios.map((radio) => radio.value)).toEqual(['1', '2', '3', '4', '5']);
-    expect(radios[0].getAttribute('aria-describedby')).toContain(
-      'resenia-puntuacion-ayuda',
-    );
-    expect(radios[0].closest('label')?.textContent).toContain('1 abeja');
-    expect(modal.textContent).toContain('1 abeja');
-    expect(modal.textContent).toContain('5 abejas');
-    expect(modal.querySelector('legend')?.textContent).toContain('Puntuación');
-    expect(modal.querySelector('legend')?.textContent).toContain('obligatoria');
-
-    const textarea = modal.querySelector<HTMLTextAreaElement>('#resenia-comentario');
-    expect(textarea?.getAttribute('maxlength')).toBe('400');
-    expect(modal.textContent).toContain('Mínimo 9 caracteres');
-    expect(modal.textContent).toContain('0 / 400');
-
-    botonPorTexto('Confirmar reseña', modal).click();
+  it('mantiene la agenda al cerrar el detalle', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(2, { ...DETALLE, estadoTurno: 'CONFIRMADO', servicio: { ...DETALLE.servicio, nombre: 'Color completo' } });
+    html.querySelector<HTMLButtonElement>('.detalle__cerrar')!.click();
     fixture.detectChanges();
 
-    expect(modal.querySelector('.resenia__puntuacion')?.getAttribute('aria-invalid')).toBe(
-      'true',
-    );
-    expect(modal.textContent).toContain('Elegí una puntuación de 1 a 5 abejas.');
-    expect(document.activeElement).toBe(radios[0]);
-    expect(dialogo()).toBe(modal);
+    expect(turnosVisibles()).toHaveLength(3);
+    expect(turnosVisibles()[1].textContent).toContain('Color completo');
   });
 
-  it('valida el comentario opcional y conserva los valores al volver desde la confirmación', async () => {
-    flushLista();
-    await abrirModalResenia();
-
-    seleccionarAbeja(4);
-    escribirComentario('Corto');
-    botonPorTexto('Confirmar reseña').click();
+  it('muestra el error del detalle y permite reintentarlo', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    turnosVisibles()[0].click();
+    fixture.detectChanges();
+    primeraSinFiltro('/conversaciones/turno/1/acceso').flush({ puedeAcceder: false });
+    primeraSinFiltro('/turnos/propios/detalles/1').flush(
+      {},
+      { status: 500, statusText: 'Error' },
+    );
     fixture.detectChanges();
 
-    expect(html.textContent).toContain('al menos 9 caracteres');
-    expect(
-      dialogo().querySelector<HTMLTextAreaElement>('#resenia-comentario')?.value,
-    ).toBe('Corto');
-
-    escribirComentario('Excelente atención');
-    expect(html.textContent).toContain('18 / 400');
-    botonPorTexto('Confirmar reseña').click();
+    expect(dialogo().textContent).toContain('No pudimos cargar el detalle');
+    const reintentar = Array.from(dialogo().querySelectorAll<HTMLButtonElement>('button')).find(
+      (boton) => boton.textContent?.trim() === 'Reintentar',
+    );
+    expect(reintentar).toBeTruthy();
+    reintentar!.click();
     fixture.detectChanges();
-    await fixture.whenStable();
-
-    const confirmacion = dialogo();
-    expect(confirmacion.getAttribute('aria-labelledby')).toBe('confirmar-resenia-titulo');
-    expect(confirmacion.textContent).toContain('¿Publicar tu reseña?');
-    expect(confirmacion.textContent).toContain('Excelente atención');
-    expect(
-      confirmacion.querySelector('.confirmacion__abejas')?.getAttribute('aria-label'),
-    ).toBe('4 de 5 abejas');
-
-    botonPorTexto('Volver atrás', confirmacion).click();
+    primeraSinFiltro('/turnos/propios/detalles/1').flush(DETALLE);
     fixture.detectChanges();
-    await fixture.whenStable();
-
-    const formulario = dialogo();
-    expect(formulario.getAttribute('aria-labelledby')).toBe('resenar-turno-titulo');
-    expect(
-      formulario.querySelector<HTMLInputElement>('input[value="4"]')?.checked,
-    ).toBe(true);
-    expect(
-      formulario.querySelector<HTMLTextAreaElement>('#resenia-comentario')?.value,
-    ).toBe('Excelente atención');
+    expect(dialogo().textContent).toContain('Corte de pelo');
   });
 
-  it('publica la reseña, cierra los modales y marca el turno como reseñado', async () => {
-    flushLista();
-    await abrirModalResenia();
-    const confirmacion = await abrirConfirmacionPublicacion(5);
-
-    botonPorTexto('Confirmar publicación', confirmacion).click();
-    const peticion = backend.expectOne(
-      (request) =>
-        request.url.endsWith('/turnos/3/resenia') && request.method === 'POST',
-    );
-    expect(peticion.request.body).toEqual({ puntuacion: 5, comentario: null });
-    peticion.flush('Reseña guardada correctamente');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(html.querySelector('[role="dialog"]')).toBeNull();
-    expect(html.querySelector('.aviso--exito')?.textContent).toContain(
-      'Reseña guardada correctamente',
-    );
-
-    const turno = botonesTurno().find((boton) =>
-      boton.textContent?.includes('Arreglo de barba'),
-    );
-    expect(turno?.textContent).toContain('Reseñado');
-    expect(turno?.getAttribute('aria-label')).toContain('reseñado');
-
-    await abrirDetalleDe('Arreglo de barba', 3, DETALLE_RESENIADO);
-    const detalle = dialogo();
-    expect(detalle.textContent).toContain('Reseña publicada');
-    expect(detalle.textContent).toContain('Excelente atención');
-    expect(
-      Array.from(detalle.querySelectorAll('button')).some(
-        (boton) => boton.textContent?.trim() === 'Reseñar',
-      ),
-    ).toBe(false);
-  });
-
-  it('muestra un turno ya reseñado y evita publicar una segunda reseña', async () => {
-    flushLista([{ ...TURNOS[2], puntuacion: 5 }]);
-    const turno = botonesTurno().find((boton) =>
-      boton.textContent?.includes('Arreglo de barba'),
-    );
-    expect(turno?.textContent).toContain('Reseñado');
-
-    await abrirDetalleDe('Arreglo de barba', 3, DETALLE_RESENIADO);
-    const detalle = dialogo();
-    expect(detalle.textContent).toContain('Reseña publicada');
-    expect(
-      Array.from(detalle.querySelectorAll('button')).some(
-        (boton) => boton.textContent?.trim() === 'Reseñar',
-      ),
-    ).toBe(false);
-  });
-
-  it('mantiene la confirmación abierta ante un error de red y permite reintentar', async () => {
-    flushLista();
-    await abrirModalResenia();
-    const confirmacion = await abrirConfirmacionPublicacion(3, 'Muy buena experiencia');
-
-    botonPorTexto('Confirmar publicación', confirmacion).click();
-    const primera = backend.expectOne((request) =>
-      request.url.endsWith('/turnos/3/resenia'),
-    );
-    primera.flush(null, { status: 0, statusText: 'Error de red' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const conError = dialogo();
-    expect(conError.getAttribute('aria-labelledby')).toBe('confirmar-resenia-titulo');
-    expect(conError.textContent).toContain('No pudimos conectarnos');
-    expect(conError.textContent).toContain('Tus datos siguen cargados');
-    expect(botonPorTexto('Volver atrás', conError).disabled).toBe(false);
-
-    botonPorTexto('Confirmar publicación', conError).click();
-    const segunda = backend.expectOne((request) =>
-      request.url.endsWith('/turnos/3/resenia'),
-    );
-    expect(segunda.request.body).toEqual({
-      puntuacion: 3,
-      comentario: 'Muy buena experiencia',
+  it('muestra una reseña breve del detalle sin botón de expansión', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1, {
+      ...DETALLE,
+      estadoTurno: 'REALIZADO',
+      resenia: { puntuacion: 5, comentario: 'Excelente atención', fechaResenia: '2026-11-12T12:00:00' },
     });
-    segunda.flush('Reseña guardada correctamente');
-    fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(html.querySelector('[role="dialog"]')).toBeNull();
-    expect(html.querySelector('.aviso--exito')?.textContent).toContain(
-      'Reseña guardada correctamente',
+    expect(dialogo().textContent).toContain('Excelente atención');
+    expect(dialogo().textContent).not.toContain('Ver más');
+  });
+
+  it('permite expandir una reseña larga del detalle', () => {
+    const larga = 'Muy buena atención'.repeat(20);
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1, {
+      ...DETALLE,
+      estadoTurno: 'REALIZADO',
+      resenia: { puntuacion: 4, comentario: larga, fechaResenia: '2026-11-12T12:00:00' },
+    });
+
+    const verMas = Array.from(dialogo().querySelectorAll<HTMLButtonElement>('button')).find(
+      (boton) => boton.textContent?.includes('Ver más'),
     );
+    expect(verMas).toBeTruthy();
+    verMas!.click();
+    fixture.detectChanges();
+    expect(dialogo().textContent).toContain(larga);
   });
 
-  it('muestra el error del servidor y conserva los datos al volver al formulario', async () => {
-    flushLista();
-    await abrirModalResenia();
-    const confirmacion = await abrirConfirmacionPublicacion(5, 'Una experiencia genial');
+  it('avisa cuando el empleado del turno fue desvinculado', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1, { ...DETALLE, empleadoActivo: false });
 
-    botonPorTexto('Confirmar publicación', confirmacion).click();
-    backend
-      .expectOne((request) => request.url.endsWith('/turnos/3/resenia'))
-      .flush('No se pudo guardar la reseña', { status: 500, statusText: 'Error' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(dialogo().textContent).toContain('No se pudo guardar la reseña');
-
-    botonPorTexto('Volver atrás', dialogo()).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const formulario = dialogo();
-    expect(
-      formulario.querySelector<HTMLInputElement>('input[value="5"]')?.checked,
-    ).toBe(true);
-    expect(
-      formulario.querySelector<HTMLTextAreaElement>('#resenia-comentario')?.value,
-    ).toBe('Una experiencia genial');
+    expect(dialogo().textContent).toContain('El empleado ya no pertenece a esta sucursal');
   });
 
-  it('bloquea envíos duplicados mientras publica la reseña', async () => {
-    flushLista();
-    await abrirModalResenia();
-    const confirmacion = await abrirConfirmacionPublicacion(4);
+  it('avisa cuando la sucursal del turno fue dada de baja', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1, { ...DETALLE, sucursalActiva: false });
 
-    botonPorTexto('Confirmar publicación', confirmacion).click();
-    fixture.detectChanges();
+    expect(dialogo().textContent).toContain('Esta sucursal ya no forma parte de AppointMee');
+  });
 
-    const peticion = backend.expectOne(
-      (request) =>
-        request.url.endsWith('/turnos/3/resenia') && request.method === 'POST',
-    );
-    const publicando = botonPorTexto('Publicando', dialogo());
-    expect(publicando.disabled).toBe(true);
-    expect(publicando.getAttribute('aria-busy')).toBe('true');
+  it('muestra los datos históricos de la sucursal cuando sigue activa', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1, {
+      ...DETALLE,
+      sucursal: { ...DETALLE.sucursal!, nombre: 'Sucursal Centro Histórica', direccion: 'Av. Histórica 123' },
+    });
 
-    publicando.click();
-    fixture.detectChanges();
-    peticion.flush('Reseña guardada correctamente');
-    fixture.detectChanges();
-    await fixture.whenStable();
+    expect(dialogo().textContent).toContain('Sucursal Centro Histórica');
+    expect(dialogo().textContent).toContain('Av. Histórica 123');
+    expect(dialogo().querySelector('a[href="/sucursal/7"]')).toBeTruthy();
+  });
 
+  it('oculta el enlace a la sucursal cuando está dada de baja', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    abrirDetalle(1, { ...DETALLE, sucursalActiva: false });
+
+    expect(dialogo().querySelector('a[href="/sucursal/7"]')).toBeNull();
+  });
+
+  it('no abre el detalle cuando el turno recibido ya no está en la agenda', () => {
+    inicializar();
+    seleccionarDia(HOY, []);
+    expect(turnosVisibles()).toHaveLength(0);
     expect(html.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('cancela la reseña y vuelve al listado sin publicar', async () => {
-    flushLista();
-    await abrirModalResenia();
-
-    seleccionarAbeja(2);
-    escribirComentario('Comentario de prueba');
-    botonPorTexto('Cancelar', dialogo()).click();
+  it('conserva el día seleccionado al cambiar de mes y volver', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    html.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([]);
+    fixture.detectChanges();
+    html.querySelector<HTMLButtonElement>('button[aria-label="Mes anterior"]')!.click();
+    fixture.detectChanges();
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([HOY]);
+    fixture.detectChanges();
+
+    expect(turnosVisibles()).toHaveLength(3);
+  });
+
+  it('distingue los turnos por su duración en la grilla', () => {
+    inicializar();
+    const largos = [turnoAgenda(1, '09:00', 'Corte de pelo', 'PENDIENTE', 90)];
+    seleccionarDia(HOY, largos);
+
+    expect(turnosVisibles()[0].textContent).toContain('09:00 - 10:30');
+  });
+});
+
+describe('Mis Turnos · parámetros de consulta', () => {
+  function configurar(query: Record<string, string>) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [MisTurnos],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({}),
+              queryParamMap: convertToParamMap(query),
+            },
+          },
+        },
+      ],
+    });
+    const backend = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(MisTurnos);
+    fixture.detectChanges();
+    return { backend, fixture, html: fixture.nativeElement as HTMLElement };
+  }
+
+  it('avisa que la reserva fue confirmada (?pago=aprobado) sin decir que el dinero está liquidado', () => {
+    const { backend, fixture, html } = configurar({ pago: 'aprobado' });
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([]);
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dia'))[0].flush([]);
+    fixture.detectChanges();
+
+    expect(html.querySelector('[role="status"]')?.textContent).toContain('Reserva confirmada.');
+    expect(html.querySelector('[role="status"]')?.textContent).not.toContain('Pago aprobado.');
+    backend.verify();
+    fixture.destroy();
+  });
+
+  it('avisa cuando el pago fue rechazado (?pago=rechazado)', () => {
+    const { backend, fixture, html } = configurar({ pago: 'rechazado' });
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([]);
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dia'))[0].flush([]);
+    fixture.detectChanges();
+
+    expect(html.querySelector('[role="status"]')?.textContent).toContain('Pago rechazado.');
+    backend.verify();
+    fixture.destroy();
+  });
+
+  it('no abre un detalle con ?turnoId= porque la agenda se elige por día', () => {
+    const { backend, fixture, html } = configurar({ turnoId: '2' });
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dias'))[0].flush([HOY]);
+    backend.match((request) => request.url.endsWith('/turnos/propios/agenda-dia'))[0].flush([]);
+    fixture.detectChanges();
 
     expect(html.querySelector('[role="dialog"]')).toBeNull();
-    expect(html.textContent).toContain('Todos tus turnos');
-  });
-
-  it('muestra el botón Pagar solo en el detalle de un turno pendiente', async () => {
-    flushLista();
-    await abrirDetalleDe('Corte de pelo', 1, DETALLE_PENDIENTE);
-
-    const modal = dialogo();
-    const pagar = Array.from(modal.querySelectorAll('button')).find(
-      (boton) => boton.textContent?.trim() === 'Pagar',
-    ) as HTMLButtonElement | undefined;
-    expect(pagar).toBeTruthy();
-    expect(pagar!.disabled).toBe(false);
-    expect(modal.textContent).toContain('Pago pendiente');
-  });
-
-  it('no muestra el botón Pagar en turnos con estado distinto de pendiente', async () => {
-    flushLista();
-    await abrirDetalleDe('Corte de pelo', 1, DETALLE);
-
-    const modal = dialogo();
-    expect(
-      Array.from(modal.querySelectorAll('button')).some(
-        (boton) => boton.textContent?.trim() === 'Pagar',
-      ),
-    ).toBe(false);
-  });
-
-  it('permite pagar un turno pendiente y actualiza solo su detalle cuando se confirma', async () => {
-    vi.useFakeTimers();
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
-    const setTimeoutSpy = vi
-      .spyOn(window, 'setTimeout')
-      .mockImplementation(((handler: TimerHandler) => {
-        if (typeof handler === 'function') {
-          queueMicrotask(() => handler());
-        }
-        return 1 as unknown as ReturnType<typeof setTimeout>;
-      }) as typeof setTimeout);
-    try {
-      flushLista();
-      await abrirDetalleDe('Corte de pelo', 1, DETALLE_PENDIENTE);
-
-      botonPorTexto('Pagar', dialogo()).click();
-      fixture.detectChanges();
-
-      const pagoReq = backend.expectOne(
-        (request) => request.url.endsWith('/pagos/1') && request.method === 'POST',
-      );
-      pagoReq.flush('https://mp.test/pago/1');
-      await Promise.resolve();
-      await Promise.resolve();
-      fixture.detectChanges();
-
-      expect(openSpy).toHaveBeenCalledWith(
-        'https://mp.test/pago/1',
-        '_blank',
-        'noopener,noreferrer',
-      );
-
-      await Promise.resolve();
-      fixture.detectChanges();
-
-      const seguimiento = backend.expectOne(
-        (request) =>
-          request.url.endsWith('/turnos/propios/detalles/1') && request.method === 'GET',
-      );
-      seguimiento.flush({ ...DETALLE_PENDIENTE, estadoTurno: 'CONFIRMADO' });
-      fixture.detectChanges();
-      await Promise.resolve();
-      fixture.detectChanges();
-
-      expect(dialogo().textContent).toContain('Confirmado');
-      expect(
-        Array.from(dialogo().querySelectorAll('button')).some(
-          (boton) => boton.textContent?.trim() === 'Pagar',
-        ),
-      ).toBe(false);
-
-      const turno = botonesTurno().find((boton) =>
-        boton.textContent?.includes('Corte de pelo'),
-      );
-      expect(turno?.textContent).toContain('Confirmado');
-      backend.expectNone((request) => request.url.endsWith('/turnos/propios'));
-    } finally {
-      setTimeoutSpy.mockRestore();
-      openSpy.mockRestore();
-      vi.useRealTimers();
-    }
+    expect(html.textContent).toContain('Mis turnos');
+    backend.verify();
+    fixture.destroy();
   });
 });

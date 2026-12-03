@@ -25,6 +25,9 @@ import { SucursalDetalleModal } from '../../components/sucursal-detalle-modal/su
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MisSucursales {
+  /** Paginación local: el backend devuelve el listado completo. */
+  private static readonly SUCURSALES_POR_GRUPO = 8;
+
   private readonly sucursalesApi = inject(sucursalService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -37,6 +40,25 @@ export class MisSucursales {
   protected readonly errorSucursales = signal<string | null>(null);
   protected readonly reintentandoSucursales = signal(false);
   protected readonly fotosSucursalFallidas = signal<ReadonlySet<string>>(new Set());
+  protected readonly grupo = signal(0);
+
+  protected readonly totalGrupos = computed(() =>
+    Math.max(
+      1,
+      Math.ceil(this.sucursales().length / MisSucursales.SUCURSALES_POR_GRUPO),
+    ),
+  );
+  protected readonly sucursalesVisibles = computed(() => {
+    const inicio = this.grupo() * MisSucursales.SUCURSALES_POR_GRUPO;
+    return this.sucursales().slice(
+      inicio,
+      inicio + MisSucursales.SUCURSALES_POR_GRUPO,
+    );
+  });
+  protected readonly puedeAnterior = computed(() => this.grupo() > 0);
+  protected readonly puedeSiguiente = computed(
+    () => this.grupo() < this.totalGrupos() - 1,
+  );
 
   protected readonly sucursalSeleccionadaId = signal<number | null>(null);
   protected readonly sucursalResaltadaId = signal<number | null>(null);
@@ -86,6 +108,28 @@ export class MisSucursales {
     this.fotosSucursalFallidas.update((fallidas) => new Set(fallidas).add(foto));
   }
 
+  protected moverGrupo(direccion: -1 | 1): void {
+    const destino = Math.min(
+      this.totalGrupos() - 1,
+      Math.max(0, this.grupo() + direccion),
+    );
+    if (destino !== this.grupo()) this.grupo.set(destino);
+  }
+
+  /** Tras recargar o borrar, mantiene el grupo válido y visible la selección. */
+  private ajustarGrupo(): void {
+    const ultimoGrupo = this.totalGrupos() - 1;
+    if (this.grupo() > ultimoGrupo) this.grupo.set(ultimoGrupo);
+
+    const seleccionada = this.sucursalSeleccionadaId();
+    if (seleccionada === null) return;
+
+    const indice = this.sucursales().findIndex((sucursal) => sucursal.id === seleccionada);
+    if (indice >= 0) {
+      this.grupo.set(Math.floor(indice / MisSucursales.SUCURSALES_POR_GRUPO));
+    }
+  }
+
   constructor() {
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -93,6 +137,7 @@ export class MisSucursales {
         const id = Number(params.get('sucursalId'));
         if (Number.isInteger(id) && id > 0) {
           this.sucursalSeleccionadaId.set(id);
+          this.ajustarGrupo();
         }
       });
 
@@ -120,6 +165,7 @@ export class MisSucursales {
 
         this.errorSucursales.set(null);
         this.sucursales.set(resultado.sucursales);
+        this.ajustarGrupo();
         this.cargandoSucursales.set(false);
         this.reintentandoSucursales.set(false);
       });

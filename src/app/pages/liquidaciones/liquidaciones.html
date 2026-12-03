@@ -1,0 +1,125 @@
+<section class="liquidaciones" aria-labelledby="liquidaciones-titulo">
+  <header class="liquidaciones__cabecera">
+    <h1 id="liquidaciones-titulo">Liquidaciones</h1>
+    <p>
+      El cobro aprobado no significa que el dinero ya esté liquidado. Acá se muestran
+      ambos estados por separado para cada una de tus sucursales.
+    </p>
+  </header>
+
+  @if (error(); as mensaje) {
+    <ds-alert class="liquidaciones__error">
+      <p>{{ mensaje }}</p>
+      <button
+        dsButton
+        variant="secondary"
+        type="button"
+        [loading]="reintentando()"
+        (clicked)="reintentar()"
+      >
+        {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+      </button>
+    </ds-alert>
+  }
+
+  <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+    @if (cargando()) { Cargando liquidaciones… }
+    @else { {{ anuncio() }} }
+  </div>
+
+  @if (cargando()) {
+    <div class="liquidaciones__cargando" aria-busy="true" role="status">
+      <p>Cargando liquidaciones…</p>
+      <ds-skeleton width="100%" height="3rem"></ds-skeleton>
+      <ds-skeleton width="100%" height="3rem"></ds-skeleton>
+      <ds-skeleton width="70%" height="3rem"></ds-skeleton>
+    </div>
+  } @else if (!error() && pagos().length === 0) {
+    <ds-empty-state message="Todavía no hay pagos para mostrar.">
+      <button dsButton variant="secondary" type="button" (clicked)="reintentar()">
+        Reintentar
+      </button>
+    </ds-empty-state>
+  } @else {
+    <div class="liquidaciones__sucursales">
+      @for (grupo of sucursales(); track grupo.id) {
+        <ds-card class="sucursal">
+          <header class="sucursal__cabecera">
+            <h2>{{ grupo.nombre }}</h2>
+            <p>
+              {{ grupo.pagos.length }} pago(s) · Total cobrado
+              <strong>{{ totalTexto(grupo) }}</strong>
+            </p>
+          </header>
+
+          <ul class="liquidaciones__lista">
+            @for (pago of grupo.pagos; track pago.id) {
+              <li class="pago">
+                <div class="pago__detalle">
+                  <strong>{{ pago.nombreServicio ?? 'Servicio' }}</strong>
+                  <span>Turno #{{ pago.turnoId }} · {{ pago.nombreSucursal ?? 'Sucursal' }}</span>
+                  <span class="pago__monto">{{ montoTexto(pago) }}</span>
+                </div>
+
+                <dl class="pago__estados">
+                  <div>
+                    <dt>Estado del cobro</dt>
+                    <dd class="pago__estado-cobro" data-case="payment-state">
+                      <ds-badge [variant]="variantePago(pago.paymentState)">
+                        {{ etiquetaPago(pago.paymentState) }}
+                      </ds-badge>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Estado de la liquidación</dt>
+                    <dd class="pago__estado-liquidacion" data-case="settlement-state">
+                      <ds-badge [variant]="varianteLiquidacion(pago.settlementState)">
+                        {{ etiquetaLiquidacion(pago.settlementState) }}
+                      </ds-badge>
+                    </dd>
+                  </div>
+                </dl>
+
+                <div class="pago__acciones">
+                  <button
+                    dsButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [loading]="ocupado(pago.id)"
+                    [attr.aria-label]="'Consultar estado del pago ' + pago.id + ' de ' + grupo.nombre"
+                    (clicked)="consultarEstado(pago)"
+                  >
+                    Consultar estado
+                  </button>
+
+                  @if (puedeLiquidar(pago)) {
+                    <button
+                      dsButton
+                      variant="success"
+                      size="sm"
+                      type="button"
+                      [loading]="ocupado(pago.id)"
+                      [attr.aria-label]="'Liquidar el pago ' + pago.id + ' de ' + grupo.nombre"
+                      (clicked)="liquidar(pago)"
+                    >
+                      Liquidar
+                    </button>
+                  }
+
+                  @if (!esLiquidado(pago)) {
+                    <span class="pago__aviso">El dinero aún no fue transferido a la sucursal.</span>
+                  }
+                </div>
+
+                @if (errorDe(pago.id); as mensajePago) {
+                  <p class="pago__error" role="alert">{{ mensajePago }}</p>
+                }
+              </li>
+            }
+          </ul>
+        </ds-card>
+      }
+    </div>
+  }
+</section>

@@ -3,7 +3,19 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { backendService } from './backend-service';
 import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
-import { SucursalCrearPayload, SucursalDetalleDTO, SucursalMiniDTO, SucursalModificarPayload } from '../models/sucursal';
+import {
+  PaginaSucursalesDTO,
+  RecomendacionesSucursalesDTO,
+  SucursalCrearPayload,
+  SucursalCierresExcepcionalesDTO,
+  SucursalDetalleDTO,
+  SucursalMiniDTO,
+  SucursalModificarPayload,
+} from '../models/sucursal';
+import {
+  EmpleadoDiasLaborablesDTO,
+  SucursalDiasLaborablesActualizarDTO,
+} from '../models/empleado';
 import { UsuarioResponseDTO } from '../models/usuario';
 
 export interface SucursalGaleriaImagenDTO {
@@ -52,6 +64,69 @@ export class sucursalService {
       context: contextoSilenciado(silenciarErroresGlobales),
     });
   }
+  /** Listado general con paginación real en backend (page 0-based). */
+  listarPaginado(
+    categoria: string | null,
+    nombre: string | null,
+    page: number,
+    size: number,
+    silenciarErroresGlobales = true,
+  ): Observable<PaginaSucursalesDTO> {
+    let params = new HttpParams().set('page', String(page)).set('size', String(size));
+    if (categoria) {
+      params = params.set('categoria', categoria);
+    }
+    const termino = nombre?.trim();
+    if (termino) {
+      params = params.set('nombre', termino);
+    }
+    return this.http.get<PaginaSucursalesDTO>(`${this.api.baseUrl}/sucursales/listar/paginado`, {
+      params,
+      context: contextoSilenciado(silenciarErroresGlobales),
+    });
+  }
+
+  /** Listado administrativo: búsqueda libre (q), nombre y categoría combinables. */
+  listarPaginadoAdmin(
+    q: string | null,
+    nombre: string | null,
+    categoria: string | null,
+    page: number,
+    silenciarErroresGlobales = true,
+  ): Observable<PaginaSucursalesDTO> {
+    let params = new HttpParams().set('page', String(page));
+    const valores: ReadonlyArray<readonly [string, string | null]> = [
+      ['q', q],
+      ['nombre', nombre],
+      ['categoria', categoria],
+    ];
+    for (const [clave, valor] of valores) {
+      const termino = valor?.trim();
+      if (termino) params = params.set(clave, termino);
+    }
+    return this.http.get<PaginaSucursalesDTO>(
+      `${this.api.baseUrl}/sucursales/listar/paginado/admin`,
+      { params, context: contextoSilenciado(silenciarErroresGlobales) },
+    );
+  }
+
+  /** Secciones horizontales del Home; el backend resuelve el usuario por token. */
+  recomendaciones(silenciarErroresGlobales = true): Observable<RecomendacionesSucursalesDTO> {
+    return this.http.get<RecomendacionesSucursalesDTO>(
+      `${this.api.baseUrl}/sucursales/recomendaciones`,
+      { context: contextoSilenciado(silenciarErroresGlobales) },
+    );
+  }
+
+  /** Registra la visita del usuario autenticado para «Visto recientemente». */
+  registrarVisita(sucursalId: number): Observable<string> {
+    return this.http.post(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/vistas`,
+      {},
+      { context: this.contextoSinAvisoGlobal(), responseType: 'text' },
+    );
+  }
+
   /** Obtiene las categorías disponibles para construir los filtros de sucursales. */
   categorias(): Observable<string[]> {
     return this.http.get<string[]>(`${this.api.baseUrl}/sucursales/categorias`, {
@@ -106,6 +181,56 @@ export class sucursalService {
       { context: this.contextoSinAvisoGlobal(), responseType: 'text' },
     );
   }
+
+  /** Días laborables configurados para cada empleado de la sucursal. */
+  listarDiasLaborables(sucursalId: number): Observable<EmpleadoDiasLaborablesDTO[]> {
+    return this.http.get<EmpleadoDiasLaborablesDTO[]>(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/empleados/dias-laborables`,
+      { context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  /**
+   * Guarda el estado final de varios empleados en una sola operación.
+   * La respuesta es texto plano, por eso se transforma a `void`.
+   */
+  actualizarDiasLaborables(
+    sucursalId: number,
+    datos: SucursalDiasLaborablesActualizarDTO,
+  ): Observable<void> {
+    return this.http
+      .put(
+        `${this.api.baseUrl}/sucursales/${sucursalId}/empleados/dias-laborables`,
+        datos,
+        { context: this.contextoSinAvisoGlobal(), responseType: 'text' },
+      )
+      .pipe(map(() => undefined));
+  }
+
+
+  /** Consulta el conjunto completo de fechas cerradas de la sucursal. */
+  listarCierresExcepcionales(sucursalId: number): Observable<SucursalCierresExcepcionalesDTO> {
+    return this.http.get<SucursalCierresExcepcionalesDTO>(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/cierres-excepcionales`,
+      { context: contextoSilenciado(true) },
+    );
+  }
+
+  /**
+   * Reemplaza el conjunto completo de cierres. El backend devuelve el estado
+   * final, que se usa como nueva referencia sin volver a consultar el GET.
+   */
+  actualizarCierresExcepcionales(
+    sucursalId: number,
+    datos: SucursalCierresExcepcionalesDTO,
+  ): Observable<SucursalCierresExcepcionalesDTO> {
+    return this.http.put<SucursalCierresExcepcionalesDTO>(
+      `${this.api.baseUrl}/sucursales/${sucursalId}/cierres-excepcionales`,
+      datos,
+      { context: contextoSilenciado(true) },
+    );
+  }
+
 
    /** Permite elegir si el error del detalle se maneja globalmente o en su propia pantalla. */
   obtenerPorId(

@@ -20,34 +20,73 @@ import { SolicitanteSolicitudEmpleador } from '../../components/solicitud-emplea
 import { mensajeErrorSolicitud } from '../../http/solicitud-empleador-errors';
 import {
   EstadoSolicitudEmpleador,
+  PaginaSolicitudesEmpleadorDTO,
   SolicitudEmpleadorDetalleDTO,
   SolicitudEmpleadorMiniDTO,
+  TAMANO_PAGINA_SOLICITUDES,
 } from '../../models/solicitud-empleador';
 import { solicitudEmpleadorService } from '../../services/solicitud-empleador-service';
 import { sucursalService } from '../../services/sucursal-service';
-import { SucursalMiniDTO } from '../../models/sucursal';
+import { PaginaSucursalesDTO, SucursalMiniDTO } from '../../models/sucursal';
 import { SucursalDetalleModal } from '../../components/sucursal-detalle-modal/sucursal-detalle-modal';
 import { Graficos } from '../graficos/graficos';
 import { usuarioService } from '../../services/usuario-service';
-import { UsuarioMiniAdminDTO, UsuarioPerfilDTO } from '../../models/usuario';
-import { DsModalComponent, DsPaginationComponent } from '../../shared/ui/misc/misc.component';
+import {
+  FiltrosUsuariosAdmin,
+  PaginaUsuariosAdminDTO,
+  UsuarioMiniAdminDTO,
+  UsuarioPerfilDTO,
+} from '../../models/usuario';
+import {
+  DsModalComponent,
+  DsPaginationComponent,
+  DsSelectComponent,
+} from '../../shared/ui/misc/misc.component';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 
 type ResultadoLista =
-  | { readonly ok: true; readonly solicitudes: readonly SolicitudEmpleadorMiniDTO[] }
+  | { readonly ok: true; readonly pagina: PaginaSolicitudesEmpleadorDTO }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
-type ResultadoUsuarios =
-  | { readonly ok: true; readonly usuarios: readonly UsuarioMiniAdminDTO[] }
+const ESTADOS_SOLICITUD: readonly EstadoSolicitudEmpleador[] = [
+  'PENDIENTE',
+  'APROBADA',
+  'RECHAZADA',
+];
+
+const SINGULAR_ESTADO: Readonly<Record<EstadoSolicitudEmpleador, string>> = {
+  PENDIENTE: 'pendiente',
+  APROBADA: 'aprobada',
+  RECHAZADA: 'rechazada',
+};
+
+function esEstadoSolicitud(valor: string): valor is EstadoSolicitudEmpleador {
+  return ESTADOS_SOLICITUD.some((estado) => estado === valor);
+}
+
+type ResultadoSucursales =
+  | { readonly ok: true; readonly pagina: PaginaSucursalesDTO }
   | { readonly ok: false };
 
-interface FiltrosUsuarios {
-  readonly activo: boolean | undefined;
+type ResultadoUsuarios =
+  | { readonly ok: true; readonly pagina: PaginaUsuariosAdminDTO }
+  | { readonly ok: false };
+
+const ROLES_USUARIO: readonly string[] = [
+  'ADMINISTRADOR',
+  'EMPLEADOR',
+  'EMPLEADO',
+  'CLIENTE',
+];
+
+/** Evita pedir páginas que el backend ya informó que no existen. */
+function paginaValida(pagina: number, totalPaginas: number): number {
+  return Math.min(Math.max(0, pagina), Math.max(0, totalPaginas - 1));
 }
 
 @Component({
   selector: 'app-admin',
-  imports: [DsButtonComponent, DsInputComponent, DsModalComponent, DsPaginationComponent, SolicitudEmpleadorCard, SucursalDetalleModal, Graficos],
+  imports: [DsButtonComponent, DsInputComponent, DsModalComponent, DsPaginationComponent, DsSelectComponent, SolicitudEmpleadorCard, SucursalDetalleModal, Graficos],
   templateUrl: './admin.html',
   styleUrl: './admin.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,7 +99,15 @@ export class Administracion {
   private readonly recargar = new Subject<void>();
 
   private revision = 0;
-  private readonly elementosPorPagina = 10;
+
+  /** Filtro y paginación del listado administrativo: los resuelve el backend. */
+  protected readonly filtroEstadoSolicitud = signal<EstadoSolicitudEmpleador>('PENDIENTE');
+  /** Página solicitada a la API, comenzando en 0. */
+  protected readonly paginaSolicitudes = signal(0);
+  protected readonly totalSolicitudes = signal(0);
+  protected readonly totalPaginasSolicitudes = signal(0);
+  protected readonly cargandoPaginaSolicitudes = signal(false);
+  protected readonly tamanioPaginaSolicitudes = TAMANO_PAGINA_SOLICITUDES;
 
   protected readonly solicitudes = signal<readonly SolicitudEmpleadorMiniDTO[]>([]);
   protected readonly detalles = signal<ReadonlyMap<number, SolicitudEmpleadorDetalleDTO>>(new Map());
@@ -74,22 +121,35 @@ export class Administracion {
   protected readonly erroresAccion = signal<ReadonlyMap<number, string>>(new Map());
   protected readonly exito = signal<string | null>(null);
   protected readonly sucursales = signal<readonly SucursalMiniDTO[]>([]);
-  protected readonly paginaSucursales = signal(1);
+  /** Paginación y totales que resuelve el backend; `pagina` es 0-based. */
+  protected readonly totalSucursales = signal(0);
+  protected readonly totalPaginasSucursales = signal(0);
+  protected readonly paginaSucursales = signal(0);
   protected readonly sucursalesCargando = signal(true);
   protected readonly sucursalesError = signal(false);
   protected readonly sucursalesReintentando = signal(false);
   protected readonly busquedaSucursal = signal('');
+  protected readonly nombreSucursal = signal('');
+  protected readonly categoriaSucursal = signal('');
+  protected readonly categoriasSucursal = signal<readonly string[]>([]);
   protected readonly seccionActiva = signal<'sucursales' | 'solicitudes' | 'estadisticas' | 'usuarios' | null>(null);
   protected readonly sucursalDetalleId = signal<number | null>(null);
   private readonly recargarSucursales = new Subject<void>();
-  private readonly filtrosUsuarios$ = new Subject<FiltrosUsuarios>();
+  private readonly filtrosUsuarios$ = new Subject<FiltrosUsuariosAdmin>();
   protected readonly usuarios = signal<readonly UsuarioMiniAdminDTO[]>([]);
-  protected readonly paginaUsuarios = signal(1);
+  protected readonly totalUsuarios = signal(0);
+  protected readonly totalPaginasUsuarios = signal(0);
+  protected readonly paginaUsuarios = signal(0);
   protected readonly fotosUsuariosFallidas = signal<ReadonlySet<number>>(new Set());
   protected readonly usuariosCargando = signal(true);
   protected readonly usuariosError = signal(false);
   protected readonly usuariosReintentando = signal(false);
   protected readonly filtroEstadoUsuario = signal('todos');
+  protected readonly nombreUsuario = signal('');
+  protected readonly apellidoUsuario = signal('');
+  protected readonly emailUsuario = signal('');
+  protected readonly rolUsuario = signal('');
+  protected readonly rolesUsuario = ROLES_USUARIO;
   protected readonly usuarioDetalleId = signal<number | null>(null);
   protected readonly usuarioDetalle = signal<UsuarioPerfilDTO | null>(null);
   protected readonly detalleUsuarioCargando = signal(false);
@@ -102,70 +162,61 @@ export class Administracion {
   protected readonly errorActivarUsuario = signal<string | null>(null);
   protected readonly usuarioActualizado = signal<string | null>(null);
 
-  protected readonly sucursalesFiltradas = computed(() => {
-    const termino = this.busquedaSucursal().trim().toLocaleLowerCase('es');
-    if (!termino) return this.sucursales();
-    return this.sucursales().filter((sucursal) =>
-      `${sucursal.nombre} ${sucursal.categoria} ${sucursal.id}`.toLocaleLowerCase('es').includes(termino),
-    );
+  protected readonly total = computed(() => this.totalSolicitudes());
+  protected readonly etiquetaTotal = computed(() => {
+    const total = this.totalSolicitudes();
+    const singular = SINGULAR_ESTADO[this.filtroEstadoSolicitud()];
+    return `${total} ${total === 1 ? singular : `${singular}s`}`;
   });
-  protected readonly totalPaginasSucursales = computed(() =>
-    Math.max(1, Math.ceil(this.sucursalesFiltradas().length / this.elementosPorPagina)),
+  protected readonly etiquetaFiltro = computed(
+    () => `${SINGULAR_ESTADO[this.filtroEstadoSolicitud()]}s`,
   );
-  protected readonly sucursalesPaginadas = computed(() => {
-    const pagina = Math.min(this.paginaSucursales(), this.totalPaginasSucursales());
-    const inicio = (pagina - 1) * this.elementosPorPagina;
-    return this.sucursalesFiltradas().slice(inicio, inicio + this.elementosPorPagina);
-  });
-  protected readonly totalPaginasUsuarios = computed(() =>
-    Math.max(1, Math.ceil(this.usuarios().length / this.elementosPorPagina)),
-  );
-  protected readonly usuariosPaginados = computed(() => {
-    const pagina = Math.min(this.paginaUsuarios(), this.totalPaginasUsuarios());
-    const inicio = (pagina - 1) * this.elementosPorPagina;
-    return this.usuarios().slice(inicio, inicio + this.elementosPorPagina);
-  });
-
-  protected readonly total = computed(() => this.solicitudes().length);
-  protected readonly pendientes = computed(
-    () =>
-      this.solicitudes().filter((solicitud) => {
-        const detalle = this.detalles().get(solicitud.id);
-        return !detalle || detalle.estado === 'PENDIENTE';
-      }).length,
-  );
-  protected readonly hayResueltas = computed(() => this.pendientes() < this.total());
 
   constructor() {
+    this.sucursalesApi.categorias()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (categorias) => this.categoriasSucursal.set(categorias),
+        error: () => this.categoriasSucursal.set([]),
+      });
+
     this.recargarSucursales
       .pipe(
         startWith(undefined as void),
         switchMap(() => {
           this.sucursalesCargando.set(this.sucursales().length === 0);
-          return this.sucursalesApi.listar(true).pipe(
-            map((sucursales) => ({ ok: true as const, sucursales })),
-            catchError(() => of({ ok: false as const })),
+          // Nunca se pide una página que el backend ya informó que no existe.
+          const pagina = paginaValida(this.paginaSucursales(), this.totalPaginasSucursales());
+          if (pagina !== this.paginaSucursales()) this.paginaSucursales.set(pagina);
+
+          const q = this.busquedaSucursal().trim() || null;
+          const nombre = this.nombreSucursal().trim() || null;
+          const categoria = this.categoriaSucursal() || null;
+          return this.sucursalesApi.listarPaginadoAdmin(q, nombre, categoria, pagina).pipe(
+            map((pagina): ResultadoSucursales => ({ ok: true, pagina })),
+            catchError(() => of<ResultadoSucursales>({ ok: false })),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((resultado) => {
-        this.sucursalesCargando.set(false);
-        this.sucursalesReintentando.set(false);
-        this.sucursalesError.set(!resultado.ok);
-        if (resultado.ok) {
-          this.sucursales.set(resultado.sucursales);
-          this.paginaSucursales.set(1);
-        }
-      });
+      .subscribe((resultado) => this.aplicarSucursales(resultado));
 
     this.recargar
       .pipe(
         startWith(undefined as void),
         switchMap(() => {
-          this.cargando.set(this.solicitudes().length === 0);
-          return this.api.listarPendientes().pipe(
-            map((solicitudes): ResultadoLista => ({ ok: true, solicitudes })),
+          const sinLista = this.solicitudes().length === 0;
+          this.cargando.set(sinLista);
+          this.cargandoPaginaSolicitudes.set(!sinLista);
+
+          const estado = this.filtroEstadoSolicitud();
+          // Nunca se pide una página que el backend ya informó que no existe.
+          const ultimaPagina = Math.max(0, this.totalPaginasSolicitudes() - 1);
+          const page = Math.min(this.paginaSolicitudes(), ultimaPagina);
+          if (page !== this.paginaSolicitudes()) this.paginaSolicitudes.set(page);
+
+          return this.api.listarAdministrativas(estado, page).pipe(
+            map((pagina): ResultadoLista => ({ ok: true, pagina })),
             catchError((error: HttpErrorResponse) => of<ResultadoLista>({ ok: false, error })),
           );
         }),
@@ -178,25 +229,17 @@ export class Administracion {
         startWith(this.filtrosActuales()),
         switchMap((filtros) => {
           this.usuariosCargando.set(this.usuarios().length === 0);
-          const request = filtros.activo === undefined
-            ? this.usuariosApi.listarAdmin()
-            : this.usuariosApi.filtrarAdmin({ activo: filtros.activo });
-          return request.pipe(
-            map((usuarios): ResultadoUsuarios => ({ ok: true, usuarios })),
+          const pagina = paginaValida(this.paginaUsuarios(), this.totalPaginasUsuarios());
+          if (pagina !== this.paginaUsuarios()) this.paginaUsuarios.set(pagina);
+
+          return this.usuariosApi.listarPaginadoAdmin(filtros, pagina).pipe(
+            map((pagina): ResultadoUsuarios => ({ ok: true, pagina })),
             catchError(() => of<ResultadoUsuarios>({ ok: false })),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((resultado) => {
-        this.usuariosCargando.set(false);
-        this.usuariosReintentando.set(false);
-        this.usuariosError.set(!resultado.ok);
-        if (resultado.ok) {
-          this.usuarios.set(resultado.usuarios);
-          this.paginaUsuarios.set(1);
-        }
-      });
+      .subscribe((resultado) => this.aplicarUsuarios(resultado));
   }
 
   protected detalleDe(id: number): SolicitudEmpleadorDetalleDTO | null {
@@ -204,25 +247,104 @@ export class Administracion {
   }
 
   protected buscarSucursales(valor: string): void {
+    if (valor === this.busquedaSucursal()) return;
     this.busquedaSucursal.set(valor);
-    this.paginaSucursales.set(1);
+    this.reiniciarSucursales();
   }
 
-  protected cambiarPaginaSucursales(pagina: number): void {
-    this.paginaSucursales.set(pagina);
+  protected cambiarNombreSucursales(valor: string): void {
+    if (valor === this.nombreSucursal()) return;
+    this.nombreSucursal.set(valor);
+    this.reiniciarSucursales();
   }
 
-  protected cambiarPaginaUsuarios(pagina: number): void {
-    this.paginaUsuarios.set(pagina);
+  protected cambiarCategoriaSucursales(valor: string): void {
+    if (valor === this.categoriaSucursal()) return;
+    this.categoriaSucursal.set(valor);
+    this.reiniciarSucursales();
+  }
+
+  private reiniciarSucursales(): void {
+    this.paginaSucursales.set(0);
+    this.recargarSucursales.next();
+  }
+
+  /** `ds-pagination` es 1-based; la API usa páginas 0-based. */
+  protected cambiarPaginaSucursales(paginaVisible: number): void {
+    const destino = paginaValida(paginaVisible - 1, this.totalPaginasSucursales());
+    if (destino === this.paginaSucursales()) return;
+
+    this.paginaSucursales.set(destino);
+    this.recargarSucursales.next();
+  }
+
+  /** `ds-pagination` es 1-based; la API usa páginas 0-based. */
+  protected cambiarPaginaUsuarios(paginaVisible: number): void {
+    const destino = paginaValida(paginaVisible - 1, this.totalPaginasUsuarios());
+    if (destino === this.paginaUsuarios()) return;
+
+    this.paginaUsuarios.set(destino);
+    this.filtrosUsuarios$.next(this.filtrosActuales());
+  }
+
+  /** Cambia el estado consultado y vuelve siempre a la primera página (0). */
+  protected cambiarFiltroEstado(valor: string): void {
+    const estado = esEstadoSolicitud(valor) ? valor : 'PENDIENTE';
+    if (estado === this.filtroEstadoSolicitud() && this.paginaSolicitudes() === 0) return;
+
+    this.filtroEstadoSolicitud.set(estado);
+    this.paginaSolicitudes.set(0);
+    this.recargar.next();
+  }
+
+  /** `ds-pagination` es 1-based; la API usa páginas 0-based. */
+  protected cambiarPaginaSolicitudes(paginaVisible: number): void {
+    const ultimaPagina = Math.max(0, this.totalPaginasSolicitudes() - 1);
+    const destino = Math.min(Math.max(0, paginaVisible - 1), ultimaPagina);
+    if (destino === this.paginaSolicitudes()) return;
+
+    this.paginaSolicitudes.set(destino);
+    this.recargar.next();
   }
 
   protected seleccionarSeccion(seccion: 'sucursales' | 'solicitudes' | 'estadisticas' | 'usuarios'): void {
     this.seccionActiva.update((actual) => (actual === seccion ? null : seccion));
   }
 
+  /** Cambia el estado consultado y vuelve siempre a la primera página (0). */
   protected cambiarFiltroUsuario(valor: string): void {
-    this.filtroEstadoUsuario.set(valor);
-    this.paginaUsuarios.set(1);
+    const estado = valor === 'activos' || valor === 'inactivos' ? valor : 'todos';
+    if (estado === this.filtroEstadoUsuario() && this.paginaUsuarios() === 0) return;
+
+    this.filtroEstadoUsuario.set(estado);
+    this.reiniciarUsuarios();
+  }
+
+  protected cambiarFiltroTextoUsuario(
+    campo: 'nombre' | 'apellido' | 'email',
+    valor: string,
+  ): void {
+    const signal = campo === 'nombre'
+      ? this.nombreUsuario
+      : campo === 'apellido'
+        ? this.apellidoUsuario
+        : this.emailUsuario;
+    if (signal() === valor) return;
+
+    signal.set(valor);
+    this.reiniciarUsuarios();
+  }
+
+  protected cambiarFiltroRolUsuario(valor: string): void {
+    const rol = ROLES_USUARIO.includes(valor) ? valor : '';
+    if (rol === this.rolUsuario()) return;
+
+    this.rolUsuario.set(rol);
+    this.reiniciarUsuarios();
+  }
+
+  private reiniciarUsuarios(): void {
+    this.paginaUsuarios.set(0);
     this.filtrosUsuarios$.next(this.filtrosActuales());
   }
 
@@ -349,9 +471,13 @@ export class Administracion {
       : 'Sin sucursales asociadas';
   }
 
-  private filtrosActuales(): FiltrosUsuarios {
+  private filtrosActuales(): FiltrosUsuariosAdmin {
     const estado = this.filtroEstadoUsuario();
     return {
+      nombre: this.nombreUsuario().trim() || undefined,
+      apellido: this.apellidoUsuario().trim() || undefined,
+      email: this.emailUsuario().trim() || undefined,
+      rol: this.rolUsuario() || undefined,
       activo: estado === 'activos' ? true : estado === 'inactivos' ? false : undefined,
     };
   }
@@ -371,13 +497,22 @@ export class Administracion {
   }
 
   protected quitarSucursalEliminada(id: number): void {
-    this.sucursales.update((actuales) => actuales.filter((sucursal) => sucursal.id !== id));
-    this.paginaSucursales.set(1);
     this.sucursalDetalleId.set(null);
+    // La baja ya se confirmó en el backend: se recarga la página actual con sus filtros
+    // para que el listado y sus totales vuelvan a surgir de la base de datos.
+    if (this.sucursales().some((sucursal) => sucursal.id === id)) {
+      this.recargarSucursales.next();
+    }
   }
 
   protected estadoDe(id: number): EstadoSolicitudEmpleador | null {
-    return this.detalles().get(id)?.estado ?? 'PENDIENTE';
+    const detalle = this.detalles().get(id);
+    if (detalle) return detalle.estado;
+
+    return (
+      this.solicitudes().find((solicitud) => solicitud.id === id)?.estado ??
+      this.filtroEstadoSolicitud()
+    );
   }
 
   protected estaExpandida(id: number): boolean {
@@ -473,6 +608,9 @@ export class Administracion {
             ? 'La solicitud fue aprobada. La persona ya cuenta con el rol de empleador.'
             : 'La solicitud fue rechazada. La persona va a poder consultar el estado en su historial.',
         );
+        // El filtro viene del backend: al resolver, la lista se sincroniza y la
+        // solicitud deja de mostrarse en PENDIENTE sin filtrarla localmente.
+        this.recargar.next();
       },
       error: (error: HttpErrorResponse) => {
         this.quitarResolviendo(id);
@@ -491,13 +629,40 @@ export class Administracion {
     });
   }
 
+  private aplicarSucursales(resultado: ResultadoSucursales): void {
+    this.sucursalesCargando.set(false);
+    this.sucursalesReintentando.set(false);
+    this.sucursalesError.set(!resultado.ok);
+    if (!resultado.ok) return;
+
+    const { content, totalElements, totalPages, number } = resultado.pagina;
+    this.sucursales.set(content);
+    this.totalSucursales.set(totalElements);
+    this.totalPaginasSucursales.set(totalPages);
+    this.paginaSucursales.set(paginaValida(number, totalPages));
+  }
+
+  private aplicarUsuarios(resultado: ResultadoUsuarios): void {
+    this.usuariosCargando.set(false);
+    this.usuariosReintentando.set(false);
+    this.usuariosError.set(!resultado.ok);
+    if (!resultado.ok) return;
+
+    const { content, totalElements, totalPages, number } = resultado.pagina;
+    this.usuarios.set(content);
+    this.totalUsuarios.set(totalElements);
+    this.totalPaginasUsuarios.set(totalPages);
+    this.paginaUsuarios.set(paginaValida(number, totalPages));
+  }
+
   private aplicarLista(resultado: ResultadoLista): void {
     this.revision++;
+    this.cargando.set(false);
+    this.cargandoPaginaSolicitudes.set(false);
+    this.reintentando.set(false);
 
     if (!resultado.ok) {
       this.error.set(mensajeErrorSolicitud(resultado.error, 'carga'));
-      this.cargando.set(false);
-      this.reintentando.set(false);
 
       if (this.solicitudes().length === 0) {
         this.detalles.set(new Map());
@@ -506,16 +671,20 @@ export class Administracion {
       return;
     }
 
+    const { content, totalElements, totalPages, number } = resultado.pagina;
+    const paginaSegura = Math.min(Math.max(0, number), Math.max(0, totalPages - 1));
+
     this.error.set(null);
-    this.solicitudes.set(resultado.solicitudes);
+    this.solicitudes.set(content);
+    this.totalSolicitudes.set(totalElements);
+    this.totalPaginasSolicitudes.set(totalPages);
+    this.paginaSolicitudes.set(paginaSegura);
     this.detalles.set(new Map());
     this.erroresDetalle.set(new Map());
     this.erroresAccion.set(new Map());
     this.resolviendo.set(new Map());
     this.cargandoDetalle.set(new Set());
     this.expandidas.set(new Set());
-    this.cargando.set(false);
-    this.reintentando.set(false);
   }
 
   private cargarDetalle(id: number): void {

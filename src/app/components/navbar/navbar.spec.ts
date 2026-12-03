@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { Navbar } from './navbar';
 import { authService } from '../../services/auth-service';
 import { BranchSearch } from '../../services/branch-search';
+import { notificacionService } from '../../services/notificacion-service';
 import { usuarioService } from '../../services/usuario-service';
 
 @Component({ selector: 'app-navbar-test-page', template: '' })
@@ -16,6 +17,21 @@ const usuariosMock = {
   useValue: { obtenerPerfil: () => of({ nombre: 'Ana', apellido: 'Pérez' }) },
 };
 
+const notificacionesMock = {
+  provide: notificacionService,
+  useValue: {
+    contarNoLeidas: () => of({ noLeidas: 0 }),
+    listar: () => of({
+      contenido: [],
+      pagina: 0,
+      tamano: 20,
+      totalElementos: 0,
+      totalPaginas: 0,
+      noLeidas: 0,
+    }),
+  },
+};
+
 describe('Buscador del navbar', () => {
   beforeEach(() => TestBed.resetTestingModule());
   it('muestra iniciales si la foto falla y vuelve a intentar cuando cambia la URL', async () => {
@@ -23,6 +39,7 @@ describe('Buscador del navbar', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([{ path: 'sucursales', component: EmptyPage }]),
         usuariosMock,
         { provide: authService, useValue: {
@@ -37,7 +54,10 @@ describe('Buscador del navbar', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.profile__name').textContent).toContain('Ana Pérez');
+    const disparador = fixture.nativeElement.querySelector('.profile__trigger') as HTMLElement;
+    expect(disparador.querySelector('.profile__copy')).toBeNull();
+    expect(disparador.querySelector('.profile__chevron')).toBeNull();
+    expect(disparador.querySelector('.profile__avatar')).not.toBeNull();
     const photo = fixture.nativeElement.querySelector('.profile__avatar img') as HTMLImageElement;
     expect(photo.src).toContain('avatar.jpg');
     expect(getComputedStyle(photo).objectFit).toBe('cover');
@@ -60,6 +80,7 @@ describe('Buscador del navbar', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([
           { path: '', component: EmptyPage },
           { path: 'sucursales', component: EmptyPage },
@@ -93,6 +114,7 @@ describe('Acceso a Mis Turnos', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([
           { path: 'sucursales', component: EmptyPage },
           { path: 'mis-turnos', component: EmptyPage },
@@ -124,7 +146,8 @@ describe('Acceso a Mis Turnos', () => {
     const html = await renderizar(['ADMINISTRADOR']);
     expect(html.querySelector('.nav a[href="/mis-turnos"]')).toBeNull();
     expect(html.querySelector('.nav a[href="/admin"]')).not.toBeNull();
-    expect(html.querySelector('.nav a[href="/graficos/administrador"]')).not.toBeNull();
+    // Los gráficos de administración viven en /admin; la navbar no expone un enlace directo.
+    expect(html.querySelector('.nav a[href="/graficos/administrador"]')).toBeNull();
   });
 
   it('muestra Mis Turnos a clientes y empleadores', async () => {
@@ -142,6 +165,7 @@ describe('Acceso a Solicitudes en el menú de cuenta', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([
           { path: 'sucursales', component: EmptyPage },
           { path: 'perfil', component: EmptyPage },
@@ -199,6 +223,7 @@ describe('Navbar en la vista de error', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([{ path: 'error', component: EmptyPage }]),
         usuariosMock,
         { provide: authService, useValue: {
@@ -222,6 +247,7 @@ describe('Navbar en la vista de error', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([{ path: 'error', component: EmptyPage }]),
         usuariosMock,
         { provide: authService, useValue: {
@@ -241,6 +267,41 @@ describe('Navbar en la vista de error', () => {
   });
 });
 
+describe('Navbar sin acceso a Mensajes', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  it('no muestra Mensajes: el chat se abre desde el widget flotante', async () => {
+    TestBed.configureTestingModule({
+      imports: [Navbar],
+      providers: [
+        notificacionesMock,
+        provideRouter([{ path: 'sucursales', component: EmptyPage }]),
+        usuariosMock,
+        {
+          provide: authService,
+          useValue: {
+            autenticado: signal(true),
+            visitante: signal(false),
+            restaurando: signal(false),
+            perfil: signal(null),
+            iniciales: signal('AM'),
+            tieneAlgunRol: (...solicitados: string[]) =>
+              solicitados.includes('CLIENTE'),
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(Navbar);
+    await router.navigateByUrl('/sucursales');
+    fixture.detectChanges();
+
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.textContent).not.toContain('Mensajes');
+    expect(html.querySelector('a[href="/chat"]')).toBeNull();
+  });
+});
+
 describe('Restauración de sesión en el navbar', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
@@ -248,6 +309,7 @@ describe('Restauración de sesión en el navbar', () => {
     TestBed.configureTestingModule({
       imports: [Navbar],
       providers: [
+        notificacionesMock,
         provideRouter([{ path: 'private', component: EmptyPage }]),
         usuariosMock,
         {
@@ -268,5 +330,60 @@ describe('Restauración de sesión en el navbar', () => {
     expect(fixture.nativeElement.querySelector('[aria-label="Restaurando sesión"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.navbar__cta')).toBeNull();
     expect(fixture.nativeElement.querySelector('.profile__avatar')).toBeNull();
+  });
+});
+
+describe('Campana de notificaciones en el navbar', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  it('muestra la campana para usuarios autenticados y no para visitantes', async () => {
+    TestBed.configureTestingModule({
+      imports: [Navbar],
+      providers: [
+        notificacionesMock,
+        provideRouter([{ path: 'sucursales', component: EmptyPage }]),
+        usuariosMock,
+        {
+          provide: authService,
+          useValue: {
+            autenticado: signal(true),
+            visitante: signal(false),
+            restaurando: signal(false),
+            perfil: signal(null),
+            iniciales: signal('AM'),
+            tieneAlgunRol: () => false,
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(Navbar);
+    await router.navigateByUrl('/sucursales');
+    fixture.detectChanges();
+
+    const campana = fixture.nativeElement.querySelector('.notificaciones__campana') as HTMLButtonElement;
+    expect(campana).not.toBeNull();
+    expect(campana.getAttribute('aria-label')).toContain('Notificaciones');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [Navbar],
+      providers: [
+        notificacionesMock,
+        provideRouter([{ path: 'sucursales', component: EmptyPage }]),
+        usuariosMock,
+        {
+          provide: authService,
+          useValue: {
+            autenticado: signal(false),
+            visitante: signal(true),
+            restaurando: signal(false),
+          },
+        },
+      ],
+    });
+    const visitante = TestBed.createComponent(Navbar);
+    visitante.detectChanges();
+    expect(visitante.nativeElement.querySelector('.notificaciones__campana')).toBeNull();
   });
 });

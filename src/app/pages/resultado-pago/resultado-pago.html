@@ -28,22 +28,92 @@
       @if (detalle(); as d) {
         <div class="tarjeta__estado">
           <span class="tarjeta__estado-etiqueta">Estado del turno</span>
-          <span class="tarjeta__estado-valor">{{ estadoPagoTexto() }}</span>
+          <span class="tarjeta__estado-valor">{{ estadoTurnoTexto() }}</span>
         </div>
+
+        <p class="tarjeta__pago">
+          Podés pagar el turno desde la sección 'Mis turnos' siempre y cuando siga en estado PENDIENTE.
+        </p>
+
+        @if (avisoVencimiento(); as aviso) {
+          <p class="tarjeta__aviso" role="alert">{{ aviso }}</p>
+        }
       }
 
       @if (estado() === 'pending') {
-        <button type="button" class="boton boton--secundario" [disabled]="cargando()" (click)="consultarEstado()">
+        <button
+          dsButton
+          variant="secondary"
+          type="button"
+          [loading]="cargando()"
+          (clicked)="consultarEstado()"
+        >
           @if (cargando()) { Consultando… } @else { Consultar estado nuevamente }
         </button>
       }
 
       @if (estado() === 'error') {
-        <button type="button" class="boton boton--secundario" [disabled]="cargando()" (click)="consultarEstado()">
+        <button
+          dsButton
+          variant="secondary"
+          type="button"
+          [loading]="cargando()"
+          (clicked)="consultarEstado()"
+        >
           @if (cargando()) { Reintentando… } @else { Reintentar }
         </button>
       }
     </div>
+
+    <section class="financiero" aria-labelledby="financiero-titulo">
+      <h2 id="financiero-titulo">Estado financiero</h2>
+      <p class="financiero__aviso">{{ avisoLiquidacion() }}</p>
+
+      <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {{ anuncioFinanciero() }}
+      </div>
+
+      @if (cargandoFinanciero()) {
+        <div class="financiero__cargando" aria-busy="true" role="status">
+          <span>Consultando el estado del cobro y de la liquidación…</span>
+        </div>
+      } @else if (errorFinanciero(); as mensaje) {
+        <div class="financiero__error" role="alert">
+          <p>{{ mensaje }}</p>
+          <button
+            dsButton
+            variant="secondary"
+            type="button"
+            [loading]="cargandoFinanciero()"
+            (clicked)="reintentarFinanciero()"
+          >
+            Reintentar consulta financiera
+          </button>
+        </div>
+      } @else if (pago(); as pago) {
+        <dl class="financiero__estados">
+          <div>
+            <dt>Estado del cobro</dt>
+            <dd data-case="payment-state">
+              <ds-badge [variant]="varianteCobro()">{{ etiquetaCobro() }}</ds-badge>
+            </dd>
+          </div>
+          <div>
+            <dt>Estado de la liquidación</dt>
+            <dd data-case="settlement-state">
+              <ds-badge [variant]="varianteLiquidacion()">{{ etiquetaLiquidacion() }}</ds-badge>
+            </dd>
+          </div>
+        </dl>
+        <p class="financiero__detalle">
+          Cobro realizado el {{ pago.capturedAt ?? '—' }} · Importe {{ pago.monto }} {{ pago.moneda }}
+        </p>
+      } @else {
+        <p class="financiero__sin-datos">
+          Todavía no hay un cobro registrado para este turno.
+        </p>
+      }
+    </section>
 
     <div class="acciones">
       <button type="button" class="boton" (click)="volverASucursal()">Volver a la sucursal</button>
@@ -51,5 +121,3 @@
     </div>
   </div>
 </section>
-EOF
-echo done

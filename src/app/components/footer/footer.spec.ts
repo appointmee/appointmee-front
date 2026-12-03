@@ -33,6 +33,11 @@ describe('Footer', () => {
       (link) => link.getAttribute('href') ?? '',
     );
 
+  it('usa el contenedor compartido con navbar y contenido', () => {
+    const inner = (fixture.nativeElement as HTMLElement).querySelector('.site-footer__inner');
+    expect(inner?.classList.contains('container')).toBe(true);
+  });
+
   it('muestra marca, descripción, navegación y el año actual', () => {
     const element = fixture.nativeElement as HTMLElement;
 
@@ -41,8 +46,14 @@ describe('Footer', () => {
     expect(element.textContent).toContain('Conectamos clientes con establecimientos');
     expect(element.textContent).toContain(new Date().getFullYear().toString());
     expect(links()).toEqual(
-      expect.arrayContaining(['/', '/sucursales', '/#quienes-somos', '/#como-funciona']),
+      expect.arrayContaining([
+        '/',
+        '/sucursales',
+        '/#quienes-somos',
+        '/#como-funciona',
+      ]),
     );
+    expect(links()).not.toContain('/creditos');
     expect(element.textContent).toContain('Información');
   });
 

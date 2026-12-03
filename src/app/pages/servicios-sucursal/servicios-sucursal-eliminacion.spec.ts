@@ -196,9 +196,10 @@ describe('SCRUM-263 · Eliminar servicios del empleador', () => {
       const botones = Array.from(
         host().querySelectorAll<HTMLButtonElement>('footer.detalle__acciones button'),
       );
-      expect(botones.length).toBe(2);
+      expect(botones.length).toBe(3);
       expect(botones[0]).toBe(eliminar);
-      expect(botones[1]).toBe(modificar);
+      expect(botones[2]).toBe(modificar);
+      expect(texto(botones[1])).toContain('Empleados');
     });
 
     it('resplandece en rojo al pasar el mouse por encima', async () => {

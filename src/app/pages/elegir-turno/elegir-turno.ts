@@ -5,9 +5,13 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  NgZone,
+  afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,7 +22,7 @@ import { LoginModal } from '../../components/login-modal/login-modal';
 import { EmpleadoDTO } from '../../models/empleado';
 import { ServicioDTO } from '../../models/servicio';
 import { SucursalDetalleDTO } from '../../models/sucursal';
-import { DisponibilidadDTO, TurnoMiniDTO } from '../../models/turno';
+import { DisponibilidadDTO } from '../../models/turno';
 import { authService } from '../../services/auth-service';
 import { empleadoService } from '../../services/empleado-service';
 import { reservaContextoService } from '../../services/reserva-contexto-service';
@@ -98,6 +102,7 @@ export class ElegirTurno {
   private readonly reservaContexto = inject(reservaContextoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly location = inject(Location);
+  private readonly ngZone = inject(NgZone);
 
   protected readonly sucursalId = signal<number | null>(null);
   protected readonly servicioId = signal<number | null>(null);
@@ -272,6 +277,60 @@ export class ElegirTurno {
     '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#10151d"/><circle cx="120" cy="92" r="38" fill="#39424f"/><path d="M48 216c9-47 36-72 72-72s63 25 72 72" fill="#39424f"/></svg>',
   )}`;
 
+  protected readonly diasCarousel = viewChild<ElementRef<HTMLElement>>('diasCarousel');
+  protected readonly puedeDesplazarDiasIzquierda = signal(false);
+  protected readonly puedeDesplazarDiasDerecha = signal(false);
+
+  protected actualizarEstadoDesplazamientoDias(): void {
+    const el = this.diasCarousel()?.nativeElement;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft;
+    const puedeIzq = left > 2;
+    const puedeDer = maxScroll - left > 2;
+    if (this.puedeDesplazarDiasIzquierda() !== puedeIzq) {
+      this.puedeDesplazarDiasIzquierda.set(puedeIzq);
+    }
+    if (this.puedeDesplazarDiasDerecha() !== puedeDer) {
+      this.puedeDesplazarDiasDerecha.set(puedeDer);
+    }
+  }
+
+  private reducedMotion(): boolean {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  }
+
+  private centrarDiaSeleccionado(fecha: string): void {
+    const container = this.diasCarousel()?.nativeElement;
+    if (!container) return;
+    const el = this.host.nativeElement.querySelector<HTMLElement>(`[data-fecha="${fecha}"]`);
+    if (!el) return;
+    const left = el.offsetLeft - container.clientWidth / 2 + el.clientWidth / 2;
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ left, behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+    } else {
+      container.scrollLeft = left;
+    }
+    window.setTimeout(() => this.actualizarEstadoDesplazamientoDias(), 350);
+  }
+
+  protected desplazarDias(direccion: -1 | 1): void {
+    const el = this.diasCarousel()?.nativeElement;
+    if (!el) return;
+    const paso = Math.max(el.clientWidth * 0.9, 240);
+    el.scrollBy({ left: direccion * paso, behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+    window.setTimeout(() => this.actualizarEstadoDesplazamientoDias(), 350);
+  }
+
+  private onWheelDias = (event: WheelEvent): void => {
+    const el = this.diasCarousel()?.nativeElement;
+    if (!el) return;
+    event.preventDefault();
+    el.scrollTo({ left: el.scrollLeft + event.deltaY + event.deltaX, behavior: 'auto' });
+    this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias());
+  };
+
   protected fotoEmpleado(): string {
     return fotoPerfilDe(this.empleado()) ?? this.placeholderAvatar;
   }
@@ -350,6 +409,41 @@ export class ElegirTurno {
 
     this.cargarContexto(sucursalId, servicioId, empleadoId);
     this.cargarDisponibilidad(empleadoId, servicioId);
+
+    effect((onCleanup) => {
+      const ref = this.diasCarousel();
+      const el = ref?.nativeElement;
+      if (!el || typeof window === 'undefined') {
+        return;
+      }
+      this.actualizarEstadoDesplazamientoDias();
+      this.ngZone.runOutsideAngular(() => {
+        el.addEventListener('wheel', this.onWheelDias, { passive: false });
+      });
+      const onResize = () => this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias());
+      this.ngZone.runOutsideAngular(() => {
+        window.addEventListener('resize', onResize);
+      });
+      const ro =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(() => this.ngZone.run(() => this.actualizarEstadoDesplazamientoDias()))
+          : null;
+      ro?.observe(el);
+      onCleanup(() => {
+        el.removeEventListener('wheel', this.onWheelDias);
+        window.removeEventListener('resize', onResize);
+        ro?.disconnect();
+      });
+    });
+
+    afterNextRender(() => {
+      this.actualizarEstadoDesplazamientoDias();
+      if (typeof window !== 'undefined') {
+        const onResize = () => this.actualizarEstadoDesplazamientoDias();
+        window.addEventListener('resize', onResize);
+        this.destroyRef.onDestroy(() => window.removeEventListener('resize', onResize));
+      }
+    });
   }
 
   protected reintentarContexto(): void {
@@ -396,6 +490,7 @@ export class ElegirTurno {
     if (enfocarPrimerHorario) {
       queueMicrotask(() => this.enfocarPrimerHorario());
     }
+    queueMicrotask(() => this.centrarDiaSeleccionado(fecha));
   }
 
   protected seleccionarHora(hora: string): void {
@@ -687,48 +782,6 @@ export class ElegirTurno {
       });
   }
 
-  private liberarHorariosRechazados(
-    dias: readonly DisponibilidadDTO[],
-    turnos: readonly TurnoMiniDTO[],
-    nombreServicio: string,
-  ): readonly DisponibilidadDTO[] {
-    const rechazados = (turnos ?? []).filter(
-      (turno) =>
-        turno.estadoTurno === 'PAGO_RECHAZADO' &&
-        turno.nombreServicio === nombreServicio,
-    );
-
-    if (!rechazados.length) {
-      return dias ?? [];
-    }
-
-    const resultado = (dias ?? []).map((dia) => ({
-      fecha: dia.fecha,
-      horarios: [...(dia.horarios ?? [])],
-    }));
-
-    for (const turno of rechazados) {
-      const fechaTurno = (turno.fechaTurno ?? '').slice(0, 10);
-      const horaTurno = (turno.fechaTurno ?? '').slice(11, 19);
-      if (!fechaTurno || !horaTurno) {
-        continue;
-      }
-
-      let dia = resultado.find((item) => item.fecha === fechaTurno);
-      if (!dia) {
-        dia = { fecha: fechaTurno, horarios: [] };
-        resultado.push(dia);
-      }
-
-      if (!dia.horarios.includes(horaTurno)) {
-        dia.horarios.push(horaTurno);
-        dia.horarios.sort();
-      }
-    }
-
-    return resultado;
-  }
-
   private cargarDisponibilidad(empleadoId: number, servicioId: number): void {
     this.recargarDisponibilidad
       .pipe(
@@ -741,13 +794,10 @@ export class ElegirTurno {
           this.sinConexion.set(!this.hayConexion());
         }),
         switchMap(() =>
-          forkJoin({
-            dias: this.turnosApi.disponibilidad(empleadoId, servicioId),
-            turnos: this.turnosApi.propios().pipe(catchError(() => of<TurnoMiniDTO[]>([]))),
-          }).pipe(
-            map(({ dias, turnos }): Resultado<readonly DisponibilidadDTO[]> => ({
+          this.turnosApi.disponibilidad(empleadoId, servicioId).pipe(
+            map((dias): Resultado<readonly DisponibilidadDTO[]> => ({
               ok: true,
-              datos: this.liberarHorariosRechazados(dias ?? [], turnos ?? [], this.servicio()?.nombre ?? ''),
+              datos: dias ?? [],
             })),
             catchError((error: HttpErrorResponse) =>
               of<Resultado<readonly DisponibilidadDTO[]>>({ ok: false, error }),
@@ -800,6 +850,7 @@ export class ElegirTurno {
       }
 
       this.fechaSeleccionada.set(dia.fecha);
+      queueMicrotask(() => this.centrarDiaSeleccionado(dia.fecha));
 
       if (!this.horaUrl) {
         return;

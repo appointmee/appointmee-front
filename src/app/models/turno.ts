@@ -1,3 +1,4 @@
+import type { PaginaDTO } from './paginacion';
 import { UsuarioResponseDTO } from './usuario';
 
 export interface DisponibilidadDTO {
@@ -35,10 +36,54 @@ export interface TurnoMiniDTO {
   readonly puntuacion: number | null;
 }
 
+/** Respuesta de los listados paginados de turnos. */
+export type PaginaTurnosDTO = PaginaDTO<TurnoMiniDTO>;
+
 export interface UsuarioMiniDTO {
   readonly nombre: string;
   readonly apellido: string;
 }
+
+/** DTO agenda diaria (backend TurnoAgendaDTO). */
+export interface TurnoAgendaDTO {
+  readonly id: number;
+  readonly nombreServicio: string;
+  readonly duracionMinutos: number;
+  readonly fechaHora: string;
+  readonly estadoTurno: EstadoTurno;
+  readonly empleadoNombre: string | null;
+  readonly empleadoApellido: string | null;
+  readonly empleadoId: number | null;
+  readonly clienteNombre: string | null;
+  readonly clienteApellido: string | null;
+}
+
+export interface EmpleadoAgendaDTO {
+  readonly id: number;
+  readonly nombre: string;
+  readonly apellido: string;
+  readonly urlFotoPerfil: string | null;
+}
+
+export interface AgendaSucursalDiaDTO {
+  readonly empleados: readonly EmpleadoAgendaDTO[];
+  readonly turnos: readonly TurnoAgendaDTO[];
+}
+
+/** Datos históricos de la sucursal del turno (SucursalTurnoResponseDTO). */
+export interface SucursalTurnoDTO {
+  readonly id: number;
+  readonly nombre: string;
+  readonly direccion: string | null;
+  readonly telefono: string | null;
+  readonly categoria: string | null;
+  readonly fotoPerfil: string | null;
+}
+
+export const MENSAJE_EMPLEADO_DESVINCULADO =
+  'El empleado ya no pertenece a esta sucursal';
+export const MENSAJE_SUCURSAL_DE_BAJA =
+  'Esta sucursal ya no forma parte de AppointMee';
 
 /** Respuesta de GET /turnos/de-sucursal/detalles/{turnoId} (TurnoResponseDTO). */
 export interface TurnoEmpleadorDetalleDTO {
@@ -50,6 +95,10 @@ export interface TurnoEmpleadorDetalleDTO {
   readonly empleado: UsuarioResponseDTO;
   readonly servicio: ServicioTurnoDTO;
   readonly resenia: ReseniaTurnoDTO | null;
+  readonly sucursal?: SucursalTurnoDTO | null;
+  readonly empleadoActivo?: boolean;
+  readonly empleadoPerteneceASucursal?: boolean;
+  readonly sucursalActiva?: boolean;
 }
 
 export interface ServicioTurnoDTO {
@@ -78,4 +127,10 @@ export interface TurnoClienteDetalleDTO {
   readonly servicio: ServicioTurnoDTO;
   readonly cliente: UsuarioMiniDTO;
   readonly resenia: ReseniaTurnoDTO | null;
+  readonly sucursal?: SucursalTurnoDTO | null;
+  readonly empleadoActivo?: boolean;
+  readonly empleadoPerteneceASucursal?: boolean;
+  readonly sucursalActiva?: boolean;
+  /** Minutos que informa el backend para acreditar el pago antes del rechazo. */
+  readonly minutosVencimientoPago?: number;
 }

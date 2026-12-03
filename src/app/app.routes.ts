@@ -22,14 +22,34 @@ export const routes: Routes = [
     title: 'AppointMee | Sucursales',
     data: {
       title: 'Sucursales',
-      description: 'Explorá las sucursales disponibles y encontrá la más cercana.',
+      description: 'Descubrí sucursales recomendadas, nuevas y las más demandadas.',
     },
     loadComponent: () =>
-      import('./pages/sucursales/sucursales').then((module) => module.Sucursales),
+      import('./pages/sucursales-descubrimiento/sucursales-descubrimiento').then(
+        (module) => module.SucursalesDescubrimiento,
+      ),
+  },
+  {
+    path: 'mapa-sucursales',
+    title: 'AppointMee | Mapa de sucursales',
+    data: {
+      title: 'Mapa de sucursales',
+      description: 'Explorá todas las sucursales en un mapa interactivo.',
+    },
+    loadComponent: () =>
+      import('./pages/mapa-sucursales/mapa-sucursales').then(
+        (module) => module.MapaSucursales,
+      ),
   },
   {
     path: 'listado-sucursales',
-    redirectTo: 'sucursales',
+    title: 'AppointMee | Listado de sucursales',
+    data: {
+      title: 'Listado de sucursales',
+      description: 'Buscá y filtrá todas las sucursales operativas de AppointMee.',
+    },
+    loadComponent: () =>
+      import('./pages/sucursales/sucursales').then((module) => module.Sucursales),
   },
   {
     path: 'sucursal/:sucursalId/servicios/:servicioId/empleados',
@@ -59,6 +79,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/resultado-pago/resultado-pago').then(
         (module) => module.ResultadoPago,
+      ),
+  },
+  {
+    path: 'liquidaciones',
+    title: 'AppointMee | Liquidaciones',
+    canActivate: [authGuard],
+    data: { roles: ['EMPLEADOR', 'ADMINISTRADOR'] },
+    loadComponent: () =>
+      import('./pages/liquidaciones/liquidaciones').then(
+        (module) => module.Liquidaciones,
       ),
   },
   {
@@ -145,6 +175,22 @@ export const routes: Routes = [
     },
     loadComponent: () =>
       import('./pages/mis-turnos/mis-turnos').then((module) => module.MisTurnos),
+  },
+  {
+    path: 'notificaciones',
+    canActivate: [authGuard],
+    title: 'AppointMee | Notificaciones',
+    data: {
+      title: 'Notificaciones',
+      description: 'Consultá todas las notificaciones de tu cuenta.',
+    },
+    loadComponent: () =>
+      import('./pages/notificaciones/notificaciones').then((module) => module.Notificaciones),
+  },
+  {
+    // El chat dejó de ser una página: se abre desde el widget flotante del navbar.
+    path: 'chat',
+    redirectTo: '',
   },
   {
     path: 'mis-sucursales',
@@ -343,6 +389,16 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'AppointMee | Ajustes',
     loadComponent: () => import('./pages/configuracion/configuracion').then(module => module.Configuracion),
+  },
+  {
+    path: 'creditos',
+    title: 'AppointMee | Créditos del sistema',
+    data: {
+      title: 'Créditos',
+      description: 'Equipo de desarrollo e información general de AppointMee.',
+    },
+    loadComponent: () =>
+      import('./pages/creditos/creditos-page').then((module) => module.CreditosPage),
   },
   {
     path: 'error',

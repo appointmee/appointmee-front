@@ -4,7 +4,14 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
-import { ServicioDTO, ServicioModificarPayload, ServicioPayload } from '../models/servicio';
+import {
+  EmpleadoAsignacionServicioDTO,
+  ServicioAsignacionesActualizarDTO,
+  ServicioDTO,
+  ServicioModificarPayload,
+  ServicioPayload,
+} from '../models/servicio';
+import { EmpleadoDTO } from '../models/empleado';
 import { backendService } from './backend-service';
 
 /** Acceso HTTP al catálogo de servicios y a sus operaciones de edición. */
@@ -76,6 +83,40 @@ export class servicioService {
         responseType: 'text',
       })
       .pipe(map(() => undefined));
+  }
+
+  /** Lista empleados de la sucursal del servicio con su estado de asignación. */
+  listarAsignacionesEmpleados(
+    servicioId: number,
+  ): Observable<EmpleadoAsignacionServicioDTO[]> {
+    return this.http.get<EmpleadoAsignacionServicioDTO[]>(
+      `${this.api.baseUrl}/servicios/${servicioId}/empleados-asignaciones`,
+      { context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  /**
+   * Guarda el conjunto final de empleados habilitados para el servicio.
+   * El backend interpreta la lista como estado final completo.
+   */
+  actualizarAsignacionesEmpleados(
+    servicioId: number,
+    datos: ServicioAsignacionesActualizarDTO,
+  ): Observable<void> {
+    return this.http
+      .put(`${this.api.baseUrl}/servicios/${servicioId}/empleados-asignaciones`, datos, {
+        context: this.contextoSinAvisoGlobal(),
+        responseType: 'text',
+      })
+      .pipe(map(() => undefined));
+  }
+
+  /** Empleados habilitados para reservar este servicio en su sucursal. */
+  listarEmpleadosHabilitados(servicioId: number): Observable<EmpleadoDTO[]> {
+    return this.http.get<EmpleadoDTO[]>(
+      `${this.api.baseUrl}/servicios/${servicioId}/empleados-habilitados`,
+      { context: this.contextoSinAvisoGlobal() },
+    );
   }
 
   /** Deja que la pantalla presente el error inline sin duplicar el aviso global. */

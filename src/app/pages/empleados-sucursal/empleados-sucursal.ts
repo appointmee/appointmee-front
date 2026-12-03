@@ -15,10 +15,17 @@ import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import { mensajeErrorSolicitudEmpleado } from '../../http/solicitud-empleado-errors';
 import {
   EmpleadoDTO,
+  EmpleadoDiasLaborablesCambioDTO,
+  EmpleadoDiasLaborablesDTO,
   EmpleadoSucursalDTO,
   combinarEmpleadosSucursal,
 } from '../../models/empleado';
+import { SucursalDetalleDTO } from '../../models/sucursal';
 import { UsuarioResponseDTO } from '../../models/usuario';
+import {
+  ABREVIATURAS_DIAS,
+  DIAS_SUCURSAL,
+} from '../../components/sucursal-form/sucursal-form.model';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
@@ -32,10 +39,38 @@ const FORMATO_PUNTUACION = new Intl.NumberFormat('es-AR', {
 
 const MAXIMO_ABEJAS = 5;
 
+const NOMBRES_DIAS: Readonly<Record<string, string>> = {
+  MONDAY: 'lunes',
+  TUESDAY: 'martes',
+  WEDNESDAY: 'miércoles',
+  THURSDAY: 'jueves',
+  FRIDAY: 'viernes',
+  SATURDAY: 'sábado',
+  SUNDAY: 'domingo',
+};
+
 /** Resultado de cada consulta para poder resolver el error de forma independiente. */
 type Resultado<T> =
   | { readonly ok: true; readonly datos: readonly T[] }
   | { readonly ok: false; readonly error: HttpErrorResponse };
+
+type DiasPorEmpleado = ReadonlyMap<number, ReadonlySet<string>>;
+
+/** Conserva el orden de la aplicación y descarta días que no pertenezcan al contrato. */
+function normalizarDias(dias: readonly string[] | null | undefined): readonly string[] {
+  if (!dias) return [];
+  return DIAS_SUCURSAL.filter((dia) => dias.includes(dia));
+}
+
+function copiarDias(dias: DiasPorEmpleado): DiasPorEmpleado {
+  return new Map(
+    Array.from(dias, ([empleadoId, valores]) => [empleadoId, new Set(valores)] as const),
+  );
+}
+
+function mismosDias(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | undefined): boolean {
+  return normalizarDias(Array.from(a ?? [])).join(',') === normalizarDias(Array.from(b ?? [])).join(',');
+}
 
 /**
  * Pantalla de la tarjeta "Empleados" del gestor de sucursales. Muestra el
@@ -89,6 +124,41 @@ export class EmpleadosSucursal {
   protected readonly totalEmpleados = computed(() => this.empleados().length);
   protected readonly fotoSucursal = signal<string | null>(null);
 
+  /** Días en que abre la sucursal; el único conjunto que se permite configurar. */
+  protected readonly diasApertura = signal<readonly string[]>([]);
+  /** Evita mostrar controles editables mientras no se cargó la configuración. */
+  protected readonly diasCargados = signal(false);
+  /** Estado vigente en el backend y estado editado por el empleador. */
+  protected readonly diasGuardados = signal<DiasPorEmpleado>(new Map());
+  protected readonly diasActuales = signal<DiasPorEmpleado>(new Map());
+  protected readonly guardandoDias = signal(false);
+  protected readonly errorDias = signal<string | null>(null);
+  protected readonly exitoDias = signal<string | null>(null);
+
+  protected readonly diasVisibles = computed(() =>
+    DIAS_SUCURSAL.filter((dia) => this.diasApertura().includes(dia)),
+  );
+
+  /** Estado final a enviar: solo los empleados cuyos días cambiaron. */
+  protected readonly cambiosDias = computed<EmpleadoDiasLaborablesCambioDTO[]>(() => {
+    const actuales = this.diasActuales();
+    const guardados = this.diasGuardados();
+    return this.empleados()
+      .filter((empleado) => !mismosDias(actuales.get(empleado.id), guardados.get(empleado.id)))
+      .map((empleado) => ({
+        empleadoId: empleado.id,
+        diasLaborables: DIAS_SUCURSAL.filter((dia) => actuales.get(empleado.id)?.has(dia)),
+      }));
+  });
+  protected readonly hayCambiosDias = computed(() => this.cambiosDias().length > 0);
+  protected readonly puedeGuardarDias = computed(
+    () =>
+      !this.cargando() &&
+      this.diasCargados() &&
+      !this.guardandoDias() &&
+      this.hayCambiosDias(),
+  );
+
   protected readonly placeholderAvatar = `data:image/svg+xml;utf8,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#10151d"/><circle cx="120" cy="92" r="38" fill="#39424f"/><path d="M48 216c9-47 36-72 72-72s63 25 72 72" fill="#39424f"/></svg>',
   )}`;
@@ -105,11 +175,13 @@ export class EmpleadosSucursal {
     this.sucursalesApi
       .obtenerPorId(this.sucursalId, true)
       .pipe(
-        map((sucursal) => sucursal.fotoPerfil?.trim() || null),
-        catchError(() => of(null)),
+        catchError(() => of<SucursalDetalleDTO | null>(null)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((foto) => this.fotoSucursal.set(foto));
+      .subscribe((sucursal) => {
+        this.fotoSucursal.set(sucursal?.fotoPerfil?.trim() || null);
+        this.diasApertura.set(normalizarDias(sucursal?.diasApertura));
+      });
 
     this.recargar
       .pipe(
@@ -118,6 +190,9 @@ export class EmpleadosSucursal {
           this.cargando.set(this.empleados().length === 0);
           this.error.set(null);
           this.errorPuntuaciones.set(null);
+          this.errorDias.set(null);
+          this.exitoDias.set(null);
+          this.diasCargados.set(false);
 
           return forkJoin({
             empleados: this.sucursalesApi.listarEmpleados(this.sucursalId).pipe(
@@ -139,12 +214,33 @@ export class EmpleadosSucursal {
                 of<Resultado<EmpleadoDTO>>({ ok: false, error }),
               ),
             ),
+            dias: this.sucursalesApi.listarDiasLaborables(this.sucursalId).pipe(
+              map(
+                (lista): Resultado<EmpleadoDiasLaborablesDTO> => ({
+                  ok: true,
+                  datos: lista ?? [],
+                }),
+              ),
+              catchError((error: HttpErrorResponse) =>
+                of<Resultado<EmpleadoDiasLaborablesDTO>>({ ok: false, error }),
+              ),
+            ),
           });
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(({ empleados, puntuaciones }) => {
+      .subscribe(({ empleados, puntuaciones, dias }) => {
         this.reintentando.set(false);
+
+        if (dias.ok) {
+          this.aplicarDiasGuardados(dias.datos);
+          this.diasCargados.set(true);
+        } else {
+          this.diasGuardados.set(new Map());
+          this.diasActuales.set(new Map());
+          this.diasCargados.set(false);
+          this.errorDias.set('No pudimos cargar los días laborables de los empleados.');
+        }
 
         if (!empleados.ok) {
           this.empleados.set([]);
@@ -183,6 +279,62 @@ export class EmpleadosSucursal {
 
   protected marcarFotoSucursalFallida(): void {
     this.fotoSucursal.set(null);
+  }
+
+  protected etiquetaDia(dia: string): string {
+    return NOMBRES_DIAS[dia] ?? dia;
+  }
+
+  protected abreviaturaDia(dia: string): string {
+    return ABREVIATURAS_DIAS[dia] ?? dia;
+  }
+
+  protected diaActivo(empleadoId: number, dia: string): boolean {
+    return this.diasActuales().get(empleadoId)?.has(dia) ?? false;
+  }
+
+  /** Cambia un día en el estado local: no dispara ninguna petición HTTP. */
+  protected alternarDia(empleadoId: number, dia: string): void {
+    if (this.guardandoDias() || !this.diasApertura().includes(dia)) return;
+
+    const actuales = new Map(this.diasActuales());
+    const valores = new Set(actuales.get(empleadoId) ?? []);
+    if (valores.has(dia)) {
+      valores.delete(dia);
+    } else {
+      valores.add(dia);
+    }
+    actuales.set(empleadoId, valores);
+    this.diasActuales.set(actuales);
+    this.exitoDias.set(null);
+    this.errorDias.set(null);
+  }
+
+  /** Envía todos los cambios pendientes en una sola operación. */
+  protected guardarDiasLaborables(): void {
+    const cambios = this.cambiosDias();
+    if (cambios.length === 0 || this.guardandoDias()) return;
+
+    this.guardandoDias.set(true);
+    this.errorDias.set(null);
+    this.exitoDias.set(null);
+
+    this.sucursalesApi
+      .actualizarDiasLaborables(this.sucursalId, { cambios })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.guardandoDias.set(false);
+          // Lo guardado pasa a ser la nueva referencia: el botón desaparece.
+          this.diasGuardados.set(copiarDias(this.diasActuales()));
+          this.exitoDias.set('Los días laborables se guardaron correctamente.');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.guardandoDias.set(false);
+          // Los cambios siguen marcados para que el empleador pueda reintentar.
+          this.errorDias.set(this.mensajeErrorDias(error));
+        },
+      });
   }
 
   protected agregarmeComoEmpleado(): void {
@@ -360,6 +512,53 @@ export class EmpleadosSucursal {
             empleado.email?.trim().toLowerCase() === emailPerfil),
       ),
     );
+  }
+
+  private aplicarDiasGuardados(datos: readonly EmpleadoDiasLaborablesDTO[] | null | undefined): void {
+    const guardados = new Map<number, ReadonlySet<string>>();
+    for (const config of datos ?? []) {
+      guardados.set(config.empleadoId, new Set(normalizarDias(config.diasLaborables)));
+    }
+    this.diasGuardados.set(guardados);
+    this.diasActuales.set(copiarDias(guardados));
+  }
+
+
+  /** Extrae el mensaje de negocio que el backend devuelve como texto plano. */
+  private motivoDelBackend(error: HttpErrorResponse): string {
+    if (typeof error.error === 'string') return error.error.trim();
+    const cuerpo = error.error as { mensaje?: unknown; message?: unknown } | null;
+    if (typeof cuerpo?.mensaje === 'string') return cuerpo.mensaje.trim();
+    if (typeof cuerpo?.message === 'string') return cuerpo.message.trim();
+    return '';
+  }
+
+  private mensajeErrorDias(error: HttpErrorResponse): string {
+    if (error.status === 400) {
+      return 'Los días elegidos no son válidos para esta sucursal. Revisá sus días de apertura.';
+    }
+    if (error.status === 401) {
+      return 'Tu sesión expiró. Iniciá sesión nuevamente para guardar los días laborables.';
+    }
+    if (error.status === 403) {
+      return 'Solo el empleador de esta sucursal puede modificar los días laborables.';
+    }
+    if (error.status === 404) {
+      return 'No encontramos la sucursal o sus empleados.';
+    }
+    if (error.status === 409) {
+      // El backend explica la regla incumplida en texto plano: mostrarla tal
+      // cual permite al empleador saber qué días debe cambiar. Si no hay
+      // motivo, se mantiene el mensaje genérico para el resto de conflictos.
+      const motivo = this.motivoDelBackend(error);
+      return motivo.length > 0
+        ? motivo
+        : 'Algunos empleados ya no pertenecen a la sucursal. Recargá el listado.';
+    }
+    if (error.status === 0) {
+      return 'No pudimos conectar con el servidor. Intentá de nuevo.';
+    }
+    return 'No pudimos guardar los días laborables. Intentá de nuevo.';
   }
 
   private mensajeErrorListado(error: HttpErrorResponse): string {

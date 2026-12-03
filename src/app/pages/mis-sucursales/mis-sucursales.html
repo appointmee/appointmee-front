@@ -17,7 +17,40 @@
           <h1>Mis sucursales</h1>
           <p>Organizá tus espacios de trabajo y accedé rápidamente a su gestión.</p>
         </div>
-        <a routerLink="/mis-sucursales/nueva" class="boton boton--primario">Crear sucursal</a>
+        <div class="gestion__acciones">
+          <a routerLink="/mis-sucursales/nueva" class="boton boton--primario">Crear sucursal</a>
+          @if (totalGrupos() > 1) {
+            <div class="grupos" role="group" aria-label="Navegar grupos de sucursales">
+              <button
+                type="button"
+                class="grupos__flecha"
+                [disabled]="!puedeAnterior()"
+                aria-label="Grupo anterior de sucursales"
+                aria-controls="lista-mis-sucursales"
+                (click)="moverGrupo(-1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <span class="grupos__estado" aria-live="polite">
+                Grupo {{ grupo() + 1 }} de {{ totalGrupos() }}
+              </span>
+              <button
+                type="button"
+                class="grupos__flecha"
+                [disabled]="!puedeSiguiente()"
+                aria-label="Grupo siguiente de sucursales"
+                aria-controls="lista-mis-sucursales"
+                (click)="moverGrupo(1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          }
+        </div>
       </header>
     }
 
@@ -173,8 +206,8 @@
         </div>
       </section>
     } @else {
-      <ul class="lista" aria-live="polite">
-        @for (sucursal of sucursales(); track sucursal.id) {
+      <ul class="lista" id="lista-mis-sucursales" aria-live="polite">
+        @for (sucursal of sucursalesVisibles(); track sucursal.id) {
           <li class="sucursal-card">
             <button
               class="sucursal-card__accion"

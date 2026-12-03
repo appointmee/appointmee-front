@@ -4,7 +4,9 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --host localhost --port 4200",
+    "start:maps": "ng serve --host localhost --port 4200 --configuration development-local",
     "build": "ng build",
+    "build:maps": "ng build --configuration production-local",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "e2e": "playwright test",
@@ -19,6 +21,7 @@
     "@angular/forms": "^22.1.0",
     "@angular/platform-browser": "^22.1.0",
     "@angular/router": "^22.1.0",
+    "@stomp/stompjs": "^7.5.0",
     "echarts": "^6.1.0",
     "gsap": "^3.15.1",
     "ngx-echarts": "^22.0.0",
@@ -34,5 +37,11 @@
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^4.0.8"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "esbuild@0.28.2": true,
+    "lmdb@3.5.6": true,
+    "msgpackr-extract@3.0.4": true
   }
 }

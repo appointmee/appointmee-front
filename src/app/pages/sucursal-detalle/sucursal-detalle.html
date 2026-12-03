@@ -69,7 +69,7 @@
           }
         </button>
         <a class="btn btn--ghost" routerLink="/">Volver al Home</a>
-        <a class="btn btn--ghost" routerLink="/sucursales">Volver al listado</a>
+        <a class="btn btn--ghost" routerLink="/listado-sucursales">Volver al listado</a>
       </div>
       <span class="sr-only" role="status" aria-live="polite">
         @if (reintentando()) {
@@ -92,7 +92,7 @@
       <div class="detalle__hero-overlay" aria-hidden="true"></div>
 
       <div class="detalle__hero-top">
-        <a class="volver volver--flotante" routerLink="/sucursales">
+        <a class="volver volver--flotante" routerLink="/listado-sucursales">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19 12H5M11 18l-6-6 6-6" />
           </svg>
@@ -226,7 +226,7 @@
           }
 
           <div class="datos">
-            @if (s.direccion?.trim()) {
+            @if (direccion()) {
               <article class="dato">
                 <span class="dato__icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24">
@@ -236,7 +236,7 @@
                 </span>
                 <div class="dato__content">
                   <h3>Dirección</h3>
-                  <p>{{ s.direccion }}</p>
+                  <p [attr.title]="s.direccion?.trim() || null">{{ direccion() }}</p>
                 </div>
               </article>
             }
@@ -259,6 +259,14 @@
               </article>
             }
           </div>
+
+          <article class="panel panel--mapa">
+            <header class="panel__head">
+              <h2>Cómo llegar</h2>
+              <span class="panel__hint">Ubicación</span>
+            </header>
+            <app-mapa-sucursal [sucursal]="s" />
+          </article>
         </div>
 
         <aside class="detalle__aside">
