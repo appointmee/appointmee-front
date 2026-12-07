@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { AgendaTurnosComponent } from '../../components/agenda-turnos/agenda-turnos.component';
 import { TurnoDetalleModal } from '../../components/turno-detalle-modal/turno-detalle-modal';
-import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO, TurnoMiniDTO } from '../../models/turno';
+import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO, FiltroEmpleadosAgenda, TurnoMiniDTO } from '../../models/turno';
 import { SucursalDetalleDTO } from '../../models/sucursal';
 import { sucursalService } from '../../services/sucursal-service';
 import { turnoService } from '../../services/turno-service';
@@ -33,6 +33,7 @@ export class TurnosSucursal {
   protected readonly sucursalValida = Number.isInteger(this.sucursalId) && this.sucursalId > 0;
 
   protected readonly estadoSeleccionado = signal<EstadoTurno>('CONFIRMADO');
+  protected readonly filtroEmpleados = signal<FiltroEmpleadosAgenda>('ACTUALES');
   protected readonly fechaSeleccionada = signal<string | null>(hoyISO());
   protected readonly turnos = signal<readonly TurnoAgendaDTO[]>([]);
   protected readonly empleados = signal<readonly EmpleadoAgendaDTO[]>([]);
@@ -51,6 +52,7 @@ export class TurnosSucursal {
   protected readonly nombreSucursal = computed(() => this.sucursal()?.nombre ?? `Sucursal #${this.sucursalId}`);
 
   protected readonly turnoSeleccionado = signal<TurnoMiniDTO | null>(null);
+  private mesVisible = new Date();
   private requestDiasId = 0;
   private requestAgendaId = 0;
 
@@ -76,15 +78,23 @@ export class TurnosSucursal {
   protected onEstadoChange(estado: EstadoTurno): void {
     this.estadoSeleccionado.set(estado);
     this.limpiarAgenda();
-    this.cargarDiasConTurno(new Date());
+    this.cargarDiasConTurno(this.mesVisible);
+  }
+
+  protected onFiltroEmpleadosChange(filtro: FiltroEmpleadosAgenda): void {
+    this.filtroEmpleados.set(filtro);
+    this.limpiarAgenda();
+    this.cargarDiasConTurno(this.mesVisible);
   }
 
   protected onMesVisibleChange(mes: Date): void {
+    this.mesVisible = mes;
+    this.limpiarAgenda();
     this.cargarDiasConTurno(mes);
   }
 
   protected reintentarDiasConTurno(): void {
-    this.cargarDiasConTurno(new Date());
+    this.cargarDiasConTurno(this.mesVisible);
   }
 
   protected abrirDetalle(turnoId: number): void {
@@ -120,7 +130,7 @@ export class TurnosSucursal {
   private cargarDiasConTurno(mesRef: Date): void {
     const reqId = ++this.requestDiasId;
     const base = mesRef ? new Date(mesRef.getFullYear(), mesRef.getMonth(), 1) : new Date();
-    const desde = new Date(base.getFullYear(), base.getMonth() - 3, 1);
+    const desde = new Date(base.getFullYear(), base.getMonth() - 12, 1);
     const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
     const fmt = (d: Date) => {
       const y = d.getFullYear();
@@ -130,7 +140,13 @@ export class TurnosSucursal {
     };
     this.cargandoDiasConTurno.set(true);
     this.errorDiasConTurno.set(null);
-    this.turnosApi.agendaSucursalDias(this.sucursalId, fmt(desde), fmt(hasta), this.estadoSeleccionado()).subscribe({
+    this.turnosApi.agendaSucursalDias(
+      this.sucursalId,
+      fmt(desde),
+      fmt(hasta),
+      this.estadoSeleccionado(),
+      this.filtroEmpleados(),
+    ).subscribe({
       next: (fechas) => {
         if (reqId !== this.requestDiasId) return;
         this.diasConTurno.set(new Set(fechas || []));
@@ -166,7 +182,12 @@ export class TurnosSucursal {
     const reqId = ++this.requestAgendaId;
     this.cargando.set(true);
     this.error.set(null);
-    this.turnosApi.agendaSucursalDiaEmpleados(this.sucursalId, fecha, this.estadoSeleccionado()).subscribe({
+    this.turnosApi.agendaSucursalDiaEmpleados(
+      this.sucursalId,
+      fecha,
+      this.estadoSeleccionado(),
+      this.filtroEmpleados(),
+    ).subscribe({
       next: (data) => {
         if (reqId !== this.requestAgendaId) return;
         this.empleados.set(data?.empleados || []);

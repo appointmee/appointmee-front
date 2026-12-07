@@ -15,6 +15,15 @@
         <option value="PAGO_RECHAZADO">Pago rechazado</option>
       </select>
     </div>
+    @if (contexto() === 'sucursal') {
+      <div class="agenda__estado">
+        <label for="agenda-empleados">Empleados</label>
+        <select id="agenda-empleados" [value]="filtroEmpleados" (change)="cambiarFiltroEmpleados($any($event.target).value)">
+          <option value="ACTUALES">Actuales</option>
+          <option value="PASADOS">Pasados</option>
+        </select>
+      </div>
+    }
   </div>
 
   @if (cargandoDiasConTurno()) {
@@ -78,7 +87,9 @@
       } @else {
         <div class="agenda__multi agenda__multi--scroll">
           @if (empleados().length === 0) {
-            <p class="agenda__empty">No hay empleados que trabajen este día.</p>
+            <p class="agenda__empty">
+              {{ filtroEmpleados === 'PASADOS' ? 'No hay empleados con turnos este día.' : 'No hay empleados que trabajen este día.' }}
+            </p>
           } @else {
             <div class="agenda__multi-contenido">
               <div class="agenda__multi-head" [style.grid-template-columns]="columnasGrid()">
