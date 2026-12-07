@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
+import type { EstadoTurno } from '../../models/turno';
 import { TurnoDetalleModal } from './turno-detalle-modal';
 
 const TURNO = {
@@ -261,5 +262,77 @@ describe('TurnoDetalleModal', () => {
     expect(host.textContent).toContain('Corte de pelo');
     expect(host.querySelector('.accion__boton--chat')).not.toBeNull();
     expect(host.querySelector('.accion__boton--finalizar')).toBeNull();
+  });
+
+  function abrirDetalleCliente(estadoTurno: EstadoTurno, fechaReserva: string, minutos: number): void {
+    fixture.componentRef.setInput('rol', 'CLIENTE');
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno });
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        fechaReserva,
+        fechaHora: DETALLE.fechaTurno,
+        estadoTurno,
+        cliente: DETALLE.cliente,
+        empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
+        servicio: DETALLE.servicio,
+        resenia: null,
+        sucursal: DETALLE.sucursal,
+        empleadoActivo: true,
+        empleadoPerteneceASucursal: true,
+        sucursalActiva: true,
+        minutosVencimientoPago: minutos,
+      });
+    fixture.detectChanges();
+  }
+
+  it('muestra el botón Pagar al cliente cuando el turno está PENDIENTE', () => {
+    abrirDetalleCliente('PENDIENTE', '2026-12-31T10:00:00', 20);
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--pagar');
+    expect(boton).not.toBeNull();
+    expect(boton?.textContent).toContain('Pagar');
+    expect(host.textContent).toContain('Pago pendiente');
+  });
+
+  it('no muestra el botón Pagar a un usuario que no es el cliente', () => {
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({ ...DETALLE, estadoTurno: 'PENDIENTE' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.accion__boton--pagar')).toBeNull();
+  });
+
+  it('pide la preferencia al backend y abre el link de Mercado Pago', async () => {
+    abrirDetalleCliente('PENDIENTE', '2026-12-31T10:00:00', 20);
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--pagar')?.click();
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/pagos/9') && request.method === 'POST')
+      .flush('https://www.mercadopago.com.ar/checkout/123');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(abrir).toHaveBeenCalledWith(
+      'https://www.mercadopago.com.ar/checkout/123',
+      '_blank',
+      'noopener,noreferrer',
+    );
+  });
+
+  it('no permite pagar cuando el plazo de pago ya venció', () => {
+    abrirDetalleCliente('PENDIENTE', '2026-01-01T10:00:00', 10);
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--pagar');
+    expect(boton?.disabled).toBe(true);
+    expect(host.textContent).toContain('El plazo para pagar este turno venció');
   });
 });
