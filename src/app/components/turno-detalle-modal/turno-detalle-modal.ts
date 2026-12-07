@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Subscription, finalize, map } from 'rxjs';
+import { Subscription, finalize, firstValueFrom, map, tap } from 'rxjs';
 
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
@@ -33,6 +33,7 @@ import {
 } from '../../models/turno';
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
+import { pagoService } from '../../services/pago-service';
 import { turnoService } from '../../services/turno-service';
 
 const LIMITE_RESENIA = 220;
@@ -73,6 +74,7 @@ interface PartesFecha {
 export class TurnoDetalleModal {
   private readonly turnosApi = inject(turnoService);
   private readonly chatApi = inject(chatService);
+  private readonly pagosApi = inject(pagoService);
   private readonly widget = inject(chatWidgetService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formatoMoneda = new Intl.NumberFormat('es-AR', {
@@ -111,8 +113,14 @@ export class TurnoDetalleModal {
 
   @Output() readonly close = new EventEmitter<void>();
   @Output() readonly reintentarSucursal = new EventEmitter<void>();
+  @Output() readonly turnoActualizado = new EventEmitter<{
+    id: number;
+    estadoTurno: EstadoTurno;
+  }>();
 
   protected readonly detalle = signal<TurnoEmpleadorDetalleDTO | null>(null);
+  /** Detalle original del cliente: conserva el plazo de pago que calcula el backend. */
+  private readonly detalleCliente = signal<TurnoClienteDetalleDTO | null>(null);
   protected readonly detalleCargando = signal(false);
   protected readonly detalleError = signal<string | null>(null);
   protected readonly detalleReintentando = signal(false);
@@ -173,6 +181,13 @@ export class TurnoDetalleModal {
   protected readonly exitoAccion = signal<string | null>(null);
   private readonly fotoEmpleadoFallida = signal<string | null>(null);
 
+  /** Pago con Mercado Pago: sólo aplica al cliente y a turnos PENDIENTE. */
+  protected readonly pagando = signal(false);
+  protected readonly pagoError = signal<string | null>(null);
+  private pagoSub?: Subscription;
+  private pagoTimer?: ReturnType<typeof setTimeout>;
+  private pagoRevision = 0;
+
   protected readonly reseniaExpandida = signal(false);
 
   protected readonly detalleTitulo = computed(
@@ -221,6 +236,20 @@ export class TurnoDetalleModal {
   protected readonly motivoCancelar = computed(() =>
     this.detalleEstado() !== 'CONFIRMADO' ? 'El turno no está confirmado' : null,
   );
+
+  /**
+   * El backend rechaza los turnos PENDIENTE al vencer el plazo (10 o 20 minutos).
+   * El frontend replica ese límite para no ofrecer el pago cuando ya venció y sólo
+   * lo muestra mientras el turno siga PENDIENTE.
+   */
+  protected readonly pagoVencido = computed(() => {
+    if (this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return false;
+    const detalle = this.detalleCliente();
+    const minutos = detalle?.minutosVencimientoPago;
+    if (!detalle || typeof minutos !== 'number' || minutos <= 0) return false;
+    const inicio = this.timestamp(detalle.fechaReserva);
+    return inicio > 0 && Date.now() >= inicio + minutos * 60_000;
+  });
 
   protected readonly fotoSucursal = computed(() => {
     const foto = this.sucursalVisible()?.fotoPerfil?.trim();
@@ -300,6 +329,40 @@ export class TurnoDetalleModal {
   protected reintentarSucursalActual(): void {
     if (this.sucursalCargando()) return;
     this.reintentarSucursal.emit();
+  }
+
+  /**
+   * Crea la preferencia de Mercado Pago para el turno PENDIENTE y abre el link
+   * que devuelve el backend. El plazo se valida antes de llamar para respetar la
+   * regla de vencimiento del backend.
+   */
+  protected async pagarTurnoPendiente(): Promise<void> {
+    const turno = this.turnoActual();
+    if (!turno || this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return;
+    if (this.pagando()) return;
+
+    if (this.plazoPagoVencidoAhora()) {
+      this.pagoError.set('El plazo para pagar este turno venció.');
+      return;
+    }
+
+    this.pagando.set(true);
+    this.pagoError.set(null);
+
+    try {
+      const url = await firstValueFrom(this.pagosApi.crearPreferencia(turno.id));
+      if (!url?.trim()) {
+        throw new Error('No pudimos obtener el enlace de pago.');
+      }
+
+      this.guardarContextoPago(turno.id);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      this.iniciarSeguimientoPago(turno.id);
+    } catch (error) {
+      this.pagoError.set(this.mensajeErrorPago(error));
+    } finally {
+      this.pagando.set(false);
+    }
   }
 
   protected alternarResenia(): void {
@@ -455,6 +518,10 @@ export class TurnoDetalleModal {
     this.exitoAccion.set(null);
     this.accesoChat.set(null);
     this.abriendoChat.set(false);
+    this.pagando.set(false);
+    this.pagoError.set(null);
+    this.detalleCliente.set(null);
+    this.cancelarSeguimientoPago();
 
     this.cargarDetalle(turno.id, revision);
     this.cargarAccesoChat(turno.id, revision);
@@ -522,6 +589,10 @@ export class TurnoDetalleModal {
     this.exitoAccion.set(null);
     this.accesoChat.set(null);
     this.abriendoChat.set(false);
+    this.pagando.set(false);
+    this.pagoError.set(null);
+    this.detalleCliente.set(null);
+    this.cancelarSeguimientoPago();
   }
 
   private cargarDetalle(id: number, revision: number): void {
@@ -531,9 +602,10 @@ export class TurnoDetalleModal {
     // El cliente consulta su propio detalle: el endpoint de sucursal devolvería 403.
     const consulta =
       this.rol === 'CLIENTE'
-        ? this.turnosApi
-            .detallePropio(id)
-            .pipe(map((detalle) => this.deClienteAVista(detalle, id)))
+        ? this.turnosApi.detallePropio(id).pipe(
+            tap((detalle) => this.detalleCliente.set(detalle)),
+            map((detalle) => this.deClienteAVista(detalle, id)),
+          )
         : this.turnosApi.detalleDeSucursal(id);
 
     this.detalleSub = consulta
@@ -660,6 +732,127 @@ export class TurnoDetalleModal {
     }
     const fecha = valor ? Date.parse(valor) : NaN;
     return Number.isNaN(fecha) ? 0 : fecha;
+  }
+
+  private plazoPagoVencidoAhora(): boolean {
+    const detalle = this.detalleCliente();
+    const minutos = detalle?.minutosVencimientoPago;
+    if (!detalle || typeof minutos !== 'number' || minutos <= 0) return false;
+    const inicio = this.timestamp(detalle.fechaReserva);
+    return inicio > 0 && Date.now() >= inicio + minutos * 60_000;
+  }
+
+  private guardarContextoPago(turnoId: number): void {
+    try {
+      const contexto = {
+        turnoId,
+        sucursalId: this.detalle()?.sucursal?.id ?? null,
+      };
+      sessionStorage.setItem('appointmee.pago', JSON.stringify(contexto));
+    } catch {
+      // Ignorar errores de almacenamiento; no deben interrumpir el pago.
+    }
+  }
+
+  /**
+   * Consulta el detalle cada 5 segundos para reflejar la confirmación del webhook.
+   * Se detiene al cambiar el estado del turno, al cerrar el modal o a los 5 minutos.
+   */
+  private iniciarSeguimientoPago(turnoId: number): void {
+    this.cancelarSeguimientoPago();
+    const revision = ++this.pagoRevision;
+    const consultar = (intentosRestantes: number): void => {
+      if (revision !== this.pagoRevision) return;
+      if (this.turnoActual()?.id !== turnoId) return;
+      const estadoActual = this.detalleEstado();
+      if (estadoActual && estadoActual !== 'PENDIENTE') return;
+      if (intentosRestantes <= 0) return;
+
+      this.pagoTimer = setTimeout(() => {
+        if (revision !== this.pagoRevision) return;
+        if (this.turnoActual()?.id !== turnoId) return;
+        this.pagoSub?.unsubscribe();
+        this.pagoSub = this.turnosApi
+          .detallePropio(turnoId)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: (detalle) => {
+              if (revision !== this.pagoRevision) return;
+              if (this.turnoActual()?.id !== turnoId) return;
+              if (detalle.estadoTurno !== 'PENDIENTE') {
+                this.detalleCliente.set(detalle);
+                this.detalle.set(this.deClienteAVista(detalle, turnoId));
+                this.detalleCargando.set(false);
+                this.detalleError.set(null);
+                this.turnoActualizado.emit({
+                  id: turnoId,
+                  estadoTurno: detalle.estadoTurno,
+                });
+                this.cancelarSeguimientoPago();
+                return;
+              }
+              consultar(intentosRestantes - 1);
+            },
+            error: () => {
+              if (revision !== this.pagoRevision) return;
+              consultar(intentosRestantes - 1);
+            },
+          });
+      }, 5000);
+    };
+    consultar(60);
+  }
+
+  private cancelarSeguimientoPago(): void {
+    this.pagoRevision++;
+    if (this.pagoTimer) {
+      clearTimeout(this.pagoTimer);
+      this.pagoTimer = undefined;
+    }
+    this.pagoSub?.unsubscribe();
+    this.pagoSub = undefined;
+  }
+
+  private mensajeErrorPago(error: unknown): string {
+    const status =
+      error instanceof HttpErrorResponse
+        ? error.status
+        : (error as { status?: number } | null)?.status;
+    const cuerpo =
+      error instanceof HttpErrorResponse
+        ? error.error
+        : (error as { error?: unknown } | null)?.error;
+
+    if (typeof cuerpo === 'string' && cuerpo.trim() !== '') return cuerpo;
+
+    const cuerpoObjeto =
+      cuerpo && typeof cuerpo === 'object'
+        ? (cuerpo as { mensaje?: unknown; message?: unknown })
+        : null;
+    const mensajeBackend =
+      typeof cuerpoObjeto?.mensaje === 'string'
+        ? cuerpoObjeto.mensaje
+        : typeof cuerpoObjeto?.message === 'string'
+          ? cuerpoObjeto.message
+          : '';
+    if (mensajeBackend.trim() !== '') return mensajeBackend;
+
+    if (status === 0) {
+      return 'No pudimos conectarnos. Revisá tu conexión e intentá nuevamente.';
+    }
+    if (status === 401) {
+      return 'Tu sesión expiró. Iniciá sesión nuevamente.';
+    }
+    if (status === 403) {
+      return 'No tenés permisos para pagar este turno.';
+    }
+    if (status === 404) {
+      return 'No encontramos el turno para iniciar el pago.';
+    }
+    if (status === 409) {
+      return 'Este turno ya no está disponible para pagar.';
+    }
+    return 'No pudimos iniciar el pago. Probá de nuevo en unos segundos.';
   }
 
   private cancelarDetalle(): void {

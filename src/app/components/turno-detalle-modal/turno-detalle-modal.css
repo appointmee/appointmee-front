@@ -678,8 +678,20 @@
   min-width: 0;
 }
 
+.accion--pago {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
 .accion__boton {
   min-width: 150px;
+}
+
+.accion__boton--pagar {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .accion__boton--finalizar {

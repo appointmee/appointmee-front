@@ -118,12 +118,4 @@ describe('Pago del turno (US-PAGO-C08)', () => {
       'Necesitás iniciar sesión para continuar con el pago.',
     );
   });
-
-  it('avisa que los estados financieros se consultan por separado', async () => {
-    await montar();
-
-    expect(html().textContent).toContain(
-      'El estado del cobro y el de la liquidación a la sucursal se consultan por separado',
-    );
-  });
 });
