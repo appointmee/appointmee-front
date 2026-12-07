@@ -70,6 +70,9 @@ export interface AgendaSucursalDiaDTO {
   readonly turnos: readonly TurnoAgendaDTO[];
 }
 
+/** Alcance del historial de empleados en la agenda de una sucursal. */
+export type FiltroEmpleadosAgenda = 'ACTUALES' | 'PASADOS';
+
 /** Datos históricos de la sucursal del turno (SucursalTurnoResponseDTO). */
 export interface SucursalTurnoDTO {
   readonly id: number;

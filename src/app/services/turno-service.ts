@@ -6,6 +6,7 @@ import {
   AgendaSucursalDiaDTO,
   DisponibilidadDTO,
   EstadoTurno,
+  FiltroEmpleadosAgenda,
   TurnoAgendaDTO,
   TurnoClienteDetalleDTO,
   TurnoCrearDTO,
@@ -161,21 +162,32 @@ export class turnoService {
     );
   }
 
-  agendaSucursalDias(sucursalId: number, desde: string, hasta: string, estadoTurno: EstadoTurno): Observable<string[]> {
+  agendaSucursalDias(
+    sucursalId: number,
+    desde: string,
+    hasta: string,
+    estadoTurno: EstadoTurno,
+    empleados: FiltroEmpleadosAgenda = 'ACTUALES',
+  ): Observable<string[]> {
     return this.http.get<string[]>(
       `${this.api.baseUrl}/turnos/de-sucursal/${sucursalId}/agenda-dias`,
       {
-        params: { desde, hasta, estadoTurno },
+        params: { desde, hasta, estadoTurno, empleados },
         context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
       },
     );
   }
 
-  agendaSucursalDiaEmpleados(sucursalId: number, fecha: string, estadoTurno: EstadoTurno): Observable<AgendaSucursalDiaDTO> {
+  agendaSucursalDiaEmpleados(
+    sucursalId: number,
+    fecha: string,
+    estadoTurno: EstadoTurno,
+    empleados: FiltroEmpleadosAgenda = 'ACTUALES',
+  ): Observable<AgendaSucursalDiaDTO> {
     return this.http.get<AgendaSucursalDiaDTO>(
       `${this.api.baseUrl}/turnos/de-sucursal/${sucursalId}/agenda-dia-empleados`,
       {
-        params: { fecha, estadoTurno },
+        params: { fecha, estadoTurno, empleados },
         context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
       },
     );

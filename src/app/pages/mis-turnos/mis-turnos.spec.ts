@@ -204,11 +204,15 @@ describe('Mis Turnos', () => {
     fixture.detectChanges();
   });
 
-  it('consulta los días con turno en un rango de siete meses', () => {
+  it('consulta los días con turno desde doce meses atrás hasta tres meses adelante', () => {
     const req = primera('/turnos/propios/agenda-dias', 'PENDIENTE');
-    expect(req.request.params.get('desde')).toMatch(/^\d{4}-\d{2}-01$/);
-    expect(req.request.params.get('hasta')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(req.request.params.get('desde')! < req.request.params.get('hasta')!).toBe(true);
+    const base = new Date();
+    const desde = new Date(base.getFullYear(), base.getMonth() - 12, 1);
+    const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(req.request.params.get('desde')).toBe(iso(desde));
+    expect(req.request.params.get('hasta')).toBe(iso(hasta));
     req.flush([]);
     primera('/turnos/propios/agenda-dia', 'PENDIENTE', { fecha: HOY }).flush([]);
     fixture.detectChanges();

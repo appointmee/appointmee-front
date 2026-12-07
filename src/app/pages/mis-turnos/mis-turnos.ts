@@ -110,7 +110,7 @@ export class MisTurnos {
   private cargarDiasConTurno(mesRef: Date): void {
     const reqId = ++this.requestDiasId;
     const base = mesRef ? new Date(mesRef.getFullYear(), mesRef.getMonth(), 1) : new Date();
-    const desde = new Date(base.getFullYear(), base.getMonth() - 3, 1);
+    const desde = new Date(base.getFullYear(), base.getMonth() - 12, 1);
     const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
     const fmt = (d: Date) => {
       const y = d.getFullYear();

@@ -6,7 +6,7 @@
     <header class="historial__header">
       <span class="eyebrow">Panel de sucursal</span>
       <h1 id="turnos-sucursal-titulo">Turnos de la sucursal</h1>
-      <p>Agenda diaria de {{ nombreSucursal() }}. Se muestran empleados que trabajan ese día (aunque no tengan turnos). La consulta se hace por día seleccionado.</p>
+      <p>Agenda diaria de {{ nombreSucursal() }}. Se muestran empleados actuales o pasados de la sucursal según el filtro. La consulta se hace por día seleccionado.</p>
       <a class="volver-gestor" [routerLink]="['/mis-sucursales']" [queryParams]="{ sucursalId: sucursalId }">Volver al gestor</a>
     </header>
 
@@ -18,6 +18,7 @@
       <app-agenda-turnos
         [contexto]="'sucursal'"
         [estadoTurno]="estadoSeleccionado()"
+        [filtroEmpleados]="filtroEmpleados()"
         [turnos]="turnos()"
         [empleados]="empleados()"
         [cargando]="cargando()"
@@ -31,6 +32,7 @@
         [errorDiasConTurno]="errorDiasConTurno()"
         (diaSeleccionado)="onDiaSeleccionado($event)"
         (estadoTurnoChange)="onEstadoChange($event)"
+        (filtroEmpleadosChange)="onFiltroEmpleadosChange($event)"
         (abrirDetalle)="abrirDetalle($event)"
         (mesVisibleChange)="onMesVisibleChange($event)"
       />
