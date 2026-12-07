@@ -324,6 +324,34 @@
           }
 
           <div class="acciones__botones">
+            @if (rol === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
+              <div class="accion accion--pago">
+                <strong>Pago pendiente</strong>
+                <p id="detalle-pago-ayuda" class="accion__mensaje">
+                  Completá el pago de este turno para confirmar tu reserva.
+                </p>
+                @if (pagoVencido()) {
+                  <p class="accion__error" role="alert">
+                    El plazo para pagar este turno venció. La reserva será rechazada.
+                  </p>
+                }
+                @if (pagoError(); as errorPago) {
+                  <p class="accion__error" role="alert">{{ errorPago }}</p>
+                }
+                <button
+                  dsButton
+                  type="button"
+                  class="accion__boton accion__boton--pagar"
+                  [loading]="pagando()"
+                  [disabled]="pagando() || pagoVencido()"
+                  aria-describedby="detalle-pago-ayuda"
+                  (clicked)="pagarTurnoPendiente()"
+                >
+                  {{ pagando() ? 'Abriendo pago…' : 'Pagar' }}
+                </button>
+              </div>
+            }
+
             @if (rol !== 'CLIENTE') {
               <div class="accion">
                 <button
