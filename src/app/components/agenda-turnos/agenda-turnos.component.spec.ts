@@ -113,6 +113,25 @@ describe('AgendaTurnosComponent', () => {
     expect(fechasVisibles()).toEqual(actuales);
   });
 
+  it('quita el día seleccionado al cambiar de mes en la agenda de sucursal', () => {
+    fixture.componentRef.setInput('contexto', 'sucursal');
+    const fecha = isoEn(mesActual, 10);
+    configurar([fecha], false);
+    boton(fecha).click();
+    fixture.detectChanges();
+    expect(host.querySelector('.agenda__horarios-wrap')).not.toBeNull();
+    expect(boton(fecha).className).toContain('agenda__dia--activo');
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!.click();
+    fixture.detectChanges();
+    expect(host.querySelector('.agenda__horarios-wrap')).toBeNull();
+    expect(host.textContent).toContain('Seleccioná un día para ver la agenda.');
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Mes anterior"]')!.click();
+    fixture.detectChanges();
+    expect(boton(fecha).className).not.toContain('agenda__dia--activo');
+  });
+
   it('en el contexto cliente habilita días con turno aunque haya días de apertura declarados', () => {
     const martes = primerDiaConWeekday(mesActual.getFullYear(), mesActual.getMonth(), 2);
     fixture.componentRef.setInput('contexto', 'cliente');
@@ -200,5 +219,52 @@ describe('AgendaTurnosComponent', () => {
     fixture.detectChanges();
 
     expect(horas()).toEqual(['09:00', '09:30', '10:00', '10:30']);
+  });
+
+  it('permite navegar desde doce meses atrás hasta tres meses adelante', () => {
+    const permitidos = fixture.componentInstance.mesesPermitidos();
+    expect(permitidos).toHaveLength(16);
+
+    const primero = permitidos[0];
+    const ultimo = permitidos[permitidos.length - 1];
+    const esperadoPrimero = new Date(mesActual.getFullYear(), mesActual.getMonth() - 12, 1);
+    const esperadoUltimo = new Date(mesActual.getFullYear(), mesActual.getMonth() + 3, 1);
+    expect(primero.getFullYear()).toBe(esperadoPrimero.getFullYear());
+    expect(primero.getMonth()).toBe(esperadoPrimero.getMonth());
+    expect(ultimo.getFullYear()).toBe(esperadoUltimo.getFullYear());
+    expect(ultimo.getMonth()).toBe(esperadoUltimo.getMonth());
+  });
+
+  it('muestra el filtro de empleados solo en la agenda de sucursal', () => {
+    fixture.componentRef.setInput('contexto', 'cliente');
+    fixture.detectChanges();
+    expect(host.querySelector('#agenda-empleados')).toBeNull();
+
+    fixture.componentRef.setInput('contexto', 'sucursal');
+    fixture.detectChanges();
+    const select = host.querySelector<HTMLSelectElement>('#agenda-empleados');
+    expect(select).toBeTruthy();
+    expect(select!.value).toBe('ACTUALES');
+  });
+
+  it('emite el filtro de empleados y cierra la agenda del día al cambiarlo', () => {
+    fixture.componentRef.setInput('contexto', 'sucursal');
+    const fecha = isoEn(mesActual, 10);
+    configurar([fecha], false);
+    boton(fecha).click();
+    fixture.detectChanges();
+    expect(host.querySelector('.agenda__horarios-wrap')).not.toBeNull();
+
+    const filtros: string[] = [];
+    fixture.componentInstance.filtroEmpleadosChange.subscribe((filtro) => filtros.push(filtro));
+
+    const select = host.querySelector<HTMLSelectElement>('#agenda-empleados')!;
+    select.value = 'PASADOS';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(filtros).toEqual(['PASADOS']);
+    expect(host.querySelector('.agenda__horarios-wrap')).toBeNull();
+    expect(host.textContent).toContain('Seleccioná un día para ver la agenda.');
   });
 });
