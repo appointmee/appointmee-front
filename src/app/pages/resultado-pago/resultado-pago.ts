@@ -115,8 +115,11 @@ export class ResultadoPago {
     }
   });
 
-  /** El plazo lo define el backend; el frontend sólo lo muestra. */
+  /** El plazo lo define el backend; el frontend sólo lo muestra si el pago sigue pendiente. */
   protected readonly avisoVencimiento = computed(() => {
+    if (this.estado() !== 'pending') {
+      return null;
+    }
     const minutos = this.detalle()?.minutosVencimientoPago;
     if (typeof minutos !== 'number' || !Number.isFinite(minutos) || minutos <= 0) {
       return null;

@@ -31,12 +31,14 @@
           <span class="tarjeta__estado-valor">{{ estadoTurnoTexto() }}</span>
         </div>
 
-        <p class="tarjeta__pago">
-          Podés pagar el turno desde la sección 'Mis turnos' siempre y cuando siga en estado PENDIENTE.
-        </p>
+        @if (estado() === 'pending') {
+          <p class="tarjeta__pago">
+            Podés pagar el turno desde la sección 'Mis turnos' siempre y cuando siga en estado PENDIENTE.
+          </p>
 
-        @if (avisoVencimiento(); as aviso) {
-          <p class="tarjeta__aviso" role="alert">{{ aviso }}</p>
+          @if (avisoVencimiento(); as aviso) {
+            <p class="tarjeta__aviso" role="alert">{{ aviso }}</p>
+          }
         }
       }
 
