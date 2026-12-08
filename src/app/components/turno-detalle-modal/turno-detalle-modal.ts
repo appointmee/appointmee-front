@@ -388,7 +388,12 @@ export class TurnoDetalleModal {
 
       this.guardarContextoPago(turno.id);
       window.open(url, '_blank', 'noopener,noreferrer');
-      this.iniciarSeguimientoPago(turno.id);
+      // Lleva a la página de consulta de estado del pago (igual que pago en sucursal),
+      // manteniendo la pestaña de Mercado Pago abierta.
+      const sucursalId = this.detalle()?.sucursal?.id;
+      const qs = new URLSearchParams({ turnoId: String(turno.id) });
+      if (sucursalId) qs.set('sucursalId', String(sucursalId));
+      window.location.assign(`/pago/resultado?${qs.toString()}`);
     } catch (error) {
       this.pagoError.set(this.mensajeErrorPago(error));
     } finally {
