@@ -1,5 +1,6 @@
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsInputComponent } from '../../shared/ui/input/input.component';
+import { DsCheckboxComponent } from '../../shared/ui/misc/misc.component';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -74,7 +75,7 @@ interface FotoSubida {
  */
 @Component({
   selector: 'app-sucursal-form',
-  imports: [DsButtonComponent, DsInputComponent, FormField],
+  imports: [DsButtonComponent, DsInputComponent, DsCheckboxComponent, FormField],
   templateUrl: './sucursal-form.html',
   styleUrl: './sucursal-form.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,6 +111,9 @@ export class SucursalForm {
   readonly fotoVigente = input<string | null>(null);
   /** Prefijo de los ids de los controles, para que no se repitan. */
   readonly idPrefijo = input('sucursal');
+
+  protected readonly avisoPagoLocal =
+    'Al habilitar esta opción, los clientes podrán confirmar sus turnos sin realizar un pago anticipado. AppointMee no registrará ni verificará el cobro presencial, por lo que su gestión será responsabilidad de la sucursal.';
 
   /** Emite los datos validados, listos para enviar al backend. */
   readonly enviar = output<SucursalFormDatos>();
@@ -308,6 +312,7 @@ export class SucursalForm {
       latitud: valores.latitud ?? null,
       longitud: valores.longitud ?? null,
       googlePlaceId: valores.googlePlaceId ?? null,
+      permitePagoEnLocal: valores.permitePagoEnLocal ?? false,
     };
 
     const ubicacionPrevia = this.ubicacionDesdeModelo(valores);
@@ -719,6 +724,7 @@ export class SucursalForm {
     if (actual.horaApertura !== original.horaApertura) return true;
     if (actual.horaCierre !== original.horaCierre) return true;
     if (actual.diasApertura.join(',') !== original.diasApertura.join(',')) return true;
+    if (actual.permitePagoEnLocal !== original.permitePagoEnLocal) return true;
     if (this.ubicacionCambio()) return true;
     if (this.fotoArchivo() !== null) return true;
     return false;
@@ -824,7 +830,13 @@ export class SucursalForm {
       fotoUrl,
       fotoPublicId,
       ...this.datosUbicacion(),
+      permitePagoEnLocal: actual.permitePagoEnLocal,
     };
+  }
+
+  protected onPermitePagoEnLocalChange(event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.model.update((m) => ({ ...m, permitePagoEnLocal: checked }));
   }
 
   /** Sube la imagen elegida al servidor de imágenes. */

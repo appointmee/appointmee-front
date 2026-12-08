@@ -118,6 +118,17 @@ export class turnoService {
     });
   }
 
+  confirmarPagoEnLocal(turnoId: number): Observable<string> {
+    return this.http.post(
+      `${this.api.baseUrl}/turnos/${turnoId}/confirmar-pago-local`,
+      null,
+      {
+        context: new HttpContext().set(SIN_MANEJO_GLOBAL_DE_ERRORES, true),
+        responseType: 'text',
+      },
+    );
+  }
+
   agendaPropiaDia(fecha: string, estadoTurno: EstadoTurno): Observable<TurnoAgendaDTO[]> {
     return this.http.get<TurnoAgendaDTO[]>(`${this.api.baseUrl}/turnos/propios/agenda-dia`, {
       params: { fecha, estadoTurno },

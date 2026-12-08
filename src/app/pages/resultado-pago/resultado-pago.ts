@@ -36,6 +36,7 @@ export class ResultadoPago {
   protected readonly reintento = signal(0);
 
   protected readonly sucursalId = signal<number | null>(null);
+  protected readonly modoLocal = signal(false);
 
   protected readonly estado = computed<EstadoResultado>(() => {
     if (this.cargando()) {
@@ -79,7 +80,9 @@ export class ResultadoPago {
   protected readonly descripcion = computed(() => {
     switch (this.estado()) {
       case 'approved':
-        return 'Tu turno fue reservado correctamente. Ya podés consultarlo en Mis turnos.';
+        return this.modoLocal()
+          ? 'Tu turno quedó confirmado para pagar en la sucursal. AppointMee no registra ni verifica el cobro presencial.'
+          : 'Tu turno fue reservado correctamente. Ya podés consultarlo en Mis turnos.';
       case 'rejected':
         return 'El pago fue rechazado y la reserva no se confirmó. Podés intentar nuevamente.';
       case 'pending':
@@ -175,7 +178,9 @@ export class ResultadoPago {
       params.get('turnoId') ?? params.get('external_reference') ?? params.get('externalReference');
     const sucursalParam = params.get('sucursalId');
     this.turnoId.set(this.parseId(turnoIdParam));
+    const modo = params.get('modo');
     this.sucursalId.set(this.parseId(sucursalParam));
+    this.modoLocal.set(modo === 'local');
 
     if (this.turnoId() === null || this.sucursalId() === null) {
       try {

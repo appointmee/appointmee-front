@@ -324,7 +324,7 @@
           }
 
           <div class="acciones__botones">
-            @if (rol === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
+                        @if (rol === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
               <div class="accion accion--pago">
                 <strong>Pago pendiente</strong>
                 <p id="detalle-pago-ayuda" class="accion__mensaje">
@@ -338,17 +338,36 @@
                 @if (pagoError(); as errorPago) {
                   <p class="accion__error" role="alert">{{ errorPago }}</p>
                 }
-                <button
-                  dsButton
-                  type="button"
-                  class="accion__boton accion__boton--pagar"
-                  [loading]="pagando()"
-                  [disabled]="pagando() || pagoVencido()"
-                  aria-describedby="detalle-pago-ayuda"
-                  (clicked)="pagarTurnoPendiente()"
-                >
-                  {{ pagando() ? 'Abriendo pago…' : 'Pagar' }}
-                </button>
+                @if (pagoLocalError(); as errorLocal) {
+                  <p class="accion__error" role="alert">{{ errorLocal }}</p>
+                }
+                <div class="accion__botones-pago">
+                  <button
+                    dsButton
+                    type="button"
+                    class="accion__boton accion__boton--pagar"
+                    [loading]="pagando()"
+                    [disabled]="pagando() || confirmandoPagoLocal() || pagoVencido()"
+                    aria-describedby="detalle-pago-ayuda"
+                    (clicked)="pagarTurnoPendiente()"
+                  >
+                    {{ pagando() ? 'Abriendo pago...' : 'Pagar con Mercado Pago' }}
+                  </button>
+                  @if (permitePagoLocalSucursal()) {
+                    <button
+                      dsButton
+                      variant="secondary"
+                      type="button"
+                      class="accion__boton accion__boton--pagar-local"
+                      [loading]="confirmandoPagoLocal()"
+                      [disabled]="confirmandoPagoLocal() || pagando() || pagoVencido()"
+                      aria-describedby="detalle-pago-ayuda"
+                      (clicked)="confirmarPagoEnLocal()"
+                    >
+                      {{ confirmandoPagoLocal() ? 'Confirmando...' : 'Pagar en la sucursal' }}
+                    </button>
+                  }
+                </div>
               </div>
             }
 

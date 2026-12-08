@@ -40,6 +40,11 @@
             <p class="tarjeta__aviso" role="alert">{{ aviso }}</p>
           }
         }
+        @if (estado() === 'approved' && modoLocal()) {
+          <p class="tarjeta__pago">
+            Recordá abonar en la sucursal. La gestión del cobro presencial es responsabilidad de la sucursal.
+          </p>
+        }
       }
 
       @if (estado() === 'pending') {
