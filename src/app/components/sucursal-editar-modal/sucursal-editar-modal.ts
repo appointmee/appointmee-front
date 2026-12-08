@@ -87,6 +87,7 @@ export class SucursalEditarModal {
       latitud: sucursal?.latitud ?? null,
       longitud: sucursal?.longitud ?? null,
       googlePlaceId: sucursal?.googlePlaceId ?? null,
+      permitePagoEnLocal: sucursal?.permitePagoEnLocal ?? false,
     };
   });
 
@@ -162,6 +163,7 @@ export class SucursalEditarModal {
       latitud?: number | null;
       longitud?: number | null;
       googlePlaceId?: string | null;
+      permitePagoEnLocal: boolean;
     } = {
       nombre: datos.nombre,
       direccion: datos.direccion,
@@ -171,6 +173,7 @@ export class SucursalEditarModal {
       horaApertura: datos.horaApertura,
       horaCierre: datos.horaCierre,
       diasApertura: datos.diasApertura,
+      permitePagoEnLocal: datos.permitePagoEnLocal,
     };
 
     if (datos.fotoUrl) {
@@ -185,6 +188,8 @@ export class SucursalEditarModal {
       payload.longitud = datos.longitud;
       payload.googlePlaceId = datos.googlePlaceId;
     }
+
+    payload.permitePagoEnLocal = datos.permitePagoEnLocal;
 
     return payload;
   }

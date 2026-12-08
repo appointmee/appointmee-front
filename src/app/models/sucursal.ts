@@ -14,6 +14,7 @@ export interface SucursalMiniDTO {
   readonly diasApertura?: readonly string[];
   readonly latitud?: number | null;
   readonly longitud?: number | null;
+  readonly permitePagoEnLocal?: boolean;
 }
 
 /** Respuesta de GET /sucursales/recomendaciones para el Home. */
@@ -70,6 +71,7 @@ export interface SucursalDetalleDTO {
   readonly latitud?: number | null;
   readonly longitud?: number | null;
   readonly googlePlaceId?: string | null;
+  readonly permitePagoEnLocal?: boolean;
 }
 
 export interface SucursalPayload {
@@ -102,6 +104,7 @@ export interface SucursalCrearPayload {
   readonly latitud?: number | null;
   readonly longitud?: number | null;
   readonly googlePlaceId?: string | null;
+  readonly permitePagoEnLocal: boolean;
 }
 
 /**
@@ -126,6 +129,7 @@ export interface SucursalModificarPayload {
   readonly latitud?: number | null;
   readonly longitud?: number | null;
   readonly googlePlaceId?: string | null;
+  readonly permitePagoEnLocal?: boolean;
 }
 
 /**

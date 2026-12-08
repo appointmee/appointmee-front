@@ -184,26 +184,50 @@
         }
 
         <div class="acciones-pago">
-          <div class="acciones">
+          <div class="acciones acciones--opciones">
             <button
               dsButton
               variant="primary"
               type="button"
               class="boton boton--pago"
               [loading]="creandoPreferencia()"
+              [disabled]="confirmandoPagoLocal()"
               (clicked)="pagarConMercadoPago()"
             >
               @if (creandoPreferencia()) {
-                Procesando pago…
+                Procesando pago...
               } @else {
                 Pagar con Mercado Pago
               }
             </button>
+            @if (permitePagoEnLocal()) {
+              <button
+                dsButton
+                variant="secondary"
+                type="button"
+                class="boton boton--pago-local"
+                [loading]="confirmandoPagoLocal()"
+                [disabled]="creandoPreferencia()"
+                (clicked)="pagarEnSucursal()"
+              >
+                @if (confirmandoPagoLocal()) {
+                  Confirmando...
+                } @else {
+                  Pagar en la sucursal
+                }
+              </button>
+            }
           </div>
 
-          <p class="ayuda">
-            Se abrirá Mercado Pago en una pestaña nueva. Esta página conservará tu reserva.
-          </p>
+          @if (permitePagoEnLocal()) {
+            <p class="ayuda">
+              Podés pagar ahora con Mercado Pago o confirmar para abonar en la sucursal. AppointMee no registra ni verifica el cobro presencial.
+            </p>
+          } @else {
+            <p class="ayuda">
+              Se abrirá Mercado Pago en una pestaña nueva. Esta página conservará tu reserva.
+            </p>
+          }
         </div>
       }
     }

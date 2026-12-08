@@ -81,6 +81,7 @@ export interface SucursalTurnoDTO {
   readonly telefono: string | null;
   readonly categoria: string | null;
   readonly fotoPerfil: string | null;
+  readonly permitePagoEnLocal?: boolean;
 }
 
 export const MENSAJE_EMPLEADO_DESVINCULADO =

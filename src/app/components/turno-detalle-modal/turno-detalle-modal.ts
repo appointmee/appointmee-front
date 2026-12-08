@@ -184,6 +184,10 @@ export class TurnoDetalleModal {
   /** Pago con Mercado Pago: sólo aplica al cliente y a turnos PENDIENTE. */
   protected readonly pagando = signal(false);
   protected readonly pagoError = signal<string | null>(null);
+
+  /** Confirmación presencial en sucursal (sin Mercado Pago). */
+  protected readonly confirmandoPagoLocal = signal(false);
+  protected readonly pagoLocalError = signal<string | null>(null);
   private pagoSub?: Subscription;
   private pagoTimer?: ReturnType<typeof setTimeout>;
   private pagoRevision = 0;
@@ -250,6 +254,12 @@ export class TurnoDetalleModal {
     const inicio = this.timestamp(detalle.fechaReserva);
     return inicio > 0 && Date.now() >= inicio + minutos * 60_000;
   });
+
+  protected readonly permitePagoLocalSucursal = computed(() =>
+    this.rol === 'CLIENTE'
+    && this.detalleEstado() === 'PENDIENTE'
+    && this.detalle()?.sucursal?.permitePagoEnLocal === true,
+  );
 
   protected readonly fotoSucursal = computed(() => {
     const foto = this.sucursalVisible()?.fotoPerfil?.trim();
@@ -336,10 +346,31 @@ export class TurnoDetalleModal {
    * que devuelve el backend. El plazo se valida antes de llamar para respetar la
    * regla de vencimiento del backend.
    */
+  protected async confirmarPagoEnLocal(): Promise<void> {
+    const turno = this.turnoActual();
+    if (!turno || !this.permitePagoLocalSucursal() || this.confirmandoPagoLocal() || this.pagando()) return;
+    if (this.plazoPagoVencidoAhora()) {
+      this.pagoLocalError.set('El plazo para pagar este turno venció.');
+      return;
+    }
+    this.confirmandoPagoLocal.set(true);
+    this.pagoLocalError.set(null);
+    try {
+      await firstValueFrom(this.turnosApi.confirmarPagoEnLocal(turno.id));
+      // Reusar pantalla de resultado existente.
+      this.guardarContextoPago(turno.id);
+      window.location.assign(`/pago/resultado?turnoId=${turno.id}&status=approved&modo=local`);
+    } catch (error) {
+      this.pagoLocalError.set(this.mensajeErrorPago(error));
+    } finally {
+      this.confirmandoPagoLocal.set(false);
+    }
+  }
+
   protected async pagarTurnoPendiente(): Promise<void> {
     const turno = this.turnoActual();
     if (!turno || this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return;
-    if (this.pagando()) return;
+    if (this.pagando() || this.confirmandoPagoLocal()) return;
 
     if (this.plazoPagoVencidoAhora()) {
       this.pagoError.set('El plazo para pagar este turno venció.');
@@ -357,7 +388,12 @@ export class TurnoDetalleModal {
 
       this.guardarContextoPago(turno.id);
       window.open(url, '_blank', 'noopener,noreferrer');
-      this.iniciarSeguimientoPago(turno.id);
+      // Lleva a la página de consulta de estado del pago (igual que pago en sucursal),
+      // manteniendo la pestaña de Mercado Pago abierta.
+      const sucursalId = this.detalle()?.sucursal?.id;
+      const qs = new URLSearchParams({ turnoId: String(turno.id) });
+      if (sucursalId) qs.set('sucursalId', String(sucursalId));
+      window.location.assign(`/pago/resultado?${qs.toString()}`);
     } catch (error) {
       this.pagoError.set(this.mensajeErrorPago(error));
     } finally {
