@@ -91,6 +91,8 @@ export class MisTurnos {
       this.reseniaExito.set('Reserva confirmada.');
     } else if (evento.estadoTurno === 'PAGO_RECHAZADO') {
       this.reseniaExito.set('Pago rechazado.');
+    } else if (evento.estadoTurno === 'CANCELADO') {
+      this.reseniaExito.set('Turno cancelado.');
     }
 
     if (evento.estadoTurno !== this.estadoSeleccionado()) {

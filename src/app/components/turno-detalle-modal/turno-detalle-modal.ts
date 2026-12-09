@@ -37,6 +37,9 @@ import { pagoService } from '../../services/pago-service';
 import { turnoService } from '../../services/turno-service';
 
 const LIMITE_RESENIA = 220;
+const HORAS_MINIMAS_CANCELACION_CLIENTE = 6;
+const MS_POR_HORA = 60 * 60 * 1000;
+const ESTADOS_CANCELABLES_CLIENTE: readonly EstadoTurno[] = ['PENDIENTE', 'CONFIRMADO'];
 
 const ETIQUETAS_ESTADO: Readonly<Record<EstadoTurno, string>> = {
   PENDIENTE: 'Pendiente',
@@ -233,13 +236,46 @@ export class TurnoDetalleModal {
     return null;
   });
 
-  protected readonly puedeCancelar = computed(
-    () => this.detalleEstado() === 'CONFIRMADO',
-  );
+  /**
+   * El empleador conserva la regla existente (sólo CONFIRMADO). El cliente puede
+   * cancelar sus turnos PENDIENTE sin restricción temporal y sus turnos
+   * CONFIRMADO cuando faltan al menos 6 horas para el inicio. El backend valida
+   * las mismas reglas con su propio reloj.
+   */
+  protected readonly puedeCancelar = computed(() => {
+    if (this.rol !== 'CLIENTE') return this.detalleEstado() === 'CONFIRMADO';
 
-  protected readonly motivoCancelar = computed(() =>
-    this.detalleEstado() !== 'CONFIRMADO' ? 'El turno no está confirmado' : null,
-  );
+    const estado = this.detalleEstado();
+    const detalle = this.detalle();
+    if (!detalle || estado === null) return false;
+    if (!ESTADOS_CANCELABLES_CLIENTE.includes(estado)) return false;
+    if (estado === 'PENDIENTE') return true;
+    return this.horasHastaInicio(detalle.fechaTurno) >= HORAS_MINIMAS_CANCELACION_CLIENTE;
+  });
+
+  protected readonly motivoCancelar = computed(() => {
+    if (this.rol !== 'CLIENTE') {
+      return this.detalleEstado() !== 'CONFIRMADO' ? 'El turno no está confirmado' : null;
+    }
+
+    const estado = this.detalleEstado();
+    if (estado === null) return 'El turno no se puede cancelar';
+    if (!ESTADOS_CANCELABLES_CLIENTE.includes(estado)) {
+      return 'El turno no se puede cancelar en su estado actual';
+    }
+    // Los turnos PENDIENTE se pueden cancelar en cualquier momento.
+    if (estado === 'PENDIENTE') return null;
+
+    const detalle = this.detalle();
+    if (!detalle) return 'El turno no se puede cancelar';
+
+    const horas = this.horasHastaInicio(detalle.fechaTurno);
+    if (horas < 0) return 'El turno ya comenzó y no se puede cancelar';
+    if (horas < HORAS_MINIMAS_CANCELACION_CLIENTE) {
+      return 'No podés cancelar este turno porque faltan menos de 6 horas para su inicio';
+    }
+    return null;
+  });
 
   /**
    * El backend rechaza los turnos PENDIENTE al vencer el plazo (10 o 20 minutos).
@@ -462,6 +498,9 @@ export class TurnoDetalleModal {
                 ? 'Turno finalizado correctamente.'
                 : 'Turno cancelado correctamente.',
           );
+          if (accion === 'cancelar') {
+            this.turnoActualizado.emit({ id: detalle.id, estadoTurno: 'CANCELADO' });
+          }
           this.recargarDetalle();
         },
         error: (error: unknown) => {
@@ -768,6 +807,12 @@ export class TurnoDetalleModal {
     }
     const fecha = valor ? Date.parse(valor) : NaN;
     return Number.isNaN(fecha) ? 0 : fecha;
+  }
+
+  /** Horas restantes hasta el inicio del turno; negativo si ya comenzó. */
+  private horasHastaInicio(fechaTurno: string): number {
+    const inicio = this.timestamp(fechaTurno);
+    return (inicio - Date.now()) / MS_POR_HORA;
   }
 
   private plazoPagoVencidoAhora(): boolean {

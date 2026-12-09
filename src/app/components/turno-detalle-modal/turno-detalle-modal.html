@@ -371,6 +371,24 @@
               </div>
             }
 
+            @if (rol === 'CLIENTE' && (detalleEstado() === 'PENDIENTE' || detalleEstado() === 'CONFIRMADO')) {
+              <div class="accion">
+                <button
+                  dsButton
+                  class="accion__boton accion__boton--cancelar"
+                  type="button"
+                  [disabled]="!puedeCancelar() || procesandoAccion() || detalleCargando()"
+                  [loading]="procesandoAccion() && accionEnCurso() === 'cancelar'"
+                  (clicked)="solicitarCancelar()"
+                >
+                  Cancelar turno
+                </button>
+                @if (motivoCancelar(); as motivo) {
+                  <p class="accion__mensaje">{{ motivo }}</p>
+                }
+              </div>
+            }
+
             @if (rol !== 'CLIENTE') {
               <div class="accion">
                 <button
