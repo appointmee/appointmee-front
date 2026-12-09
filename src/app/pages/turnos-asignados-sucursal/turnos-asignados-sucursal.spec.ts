@@ -175,6 +175,27 @@ describe('TurnosAsignadosSucursal', () => {
     expect(html.querySelector('.agenda__mes-label')?.textContent).toBeTruthy();
   });
 
+  it('consulta los días con turno desde doce meses atrás hasta tres meses adelante', () => {
+    const req = primera('/turnos/de-sucursal/7/propios/agenda-dias', 'CONFIRMADO');
+    const base = new Date();
+    const desde = new Date(base.getFullYear(), base.getMonth() - 12, 1);
+    const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(req.request.params.get('desde')).toBe(iso(desde));
+    expect(req.request.params.get('hasta')).toBe(iso(hasta));
+
+    backend.match((request) => request.url.endsWith('/sucursales/7'))[0].flush(SUCURSAL);
+    backend
+      .match((request) => request.url.endsWith('/sucursales/7/cierres-excepcionales'))[0]
+      .flush({ fechas: [] });
+    req.flush([hoyISO()]);
+    primera('/turnos/de-sucursal/7/propios/agenda-dia', 'CONFIRMADO', { fecha: hoyISO() }).flush([
+      ...TURNOS,
+    ]);
+    fixture.detectChanges();
+  });
+
   it('consulta otro día al seleccionar una fecha distinta', () => {
     const mes = new Date();
     const ultimo = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();

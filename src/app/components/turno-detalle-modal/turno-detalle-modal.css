@@ -678,8 +678,20 @@
   min-width: 0;
 }
 
+.accion--pago {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
 .accion__boton {
   min-width: 150px;
+}
+
+.accion__boton--pagar {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .accion__boton--finalizar {
@@ -780,4 +792,15 @@
   .skeleton {
     animation: none;
   }
+}
+
+
+.accion__botones-pago {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.accion__botones-pago .accion__boton {
+  flex: 1 1 14rem;
 }

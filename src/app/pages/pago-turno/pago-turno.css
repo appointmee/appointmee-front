@@ -366,6 +366,15 @@
   justify-content: center;
 }
 
+.acciones--opciones {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.acciones--opciones .boton {
+  flex: 1 1 14rem;
+}
+
 .acciones-pago {
   display: grid;
   gap: 8px;

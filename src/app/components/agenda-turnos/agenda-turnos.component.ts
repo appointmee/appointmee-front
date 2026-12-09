@@ -11,7 +11,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO } from '../../models/turno';
+import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO, FiltroEmpleadosAgenda } from '../../models/turno';
 
 registerLocaleData(localeEs);
 
@@ -36,6 +36,7 @@ export interface AgendaDiaOpcion {
 export class AgendaTurnosComponent {
   readonly contexto = input<AgendaContexto>('cliente');
   @Input() estadoTurno: EstadoTurno = 'PENDIENTE';
+  @Input() filtroEmpleados: FiltroEmpleadosAgenda = 'ACTUALES';
   readonly turnos = input<readonly TurnoAgendaDTO[]>([]);
   readonly empleados = input<readonly EmpleadoAgendaDTO[]>([]);
   readonly horaApertura = input('00:00');
@@ -51,6 +52,7 @@ export class AgendaTurnosComponent {
 
   @Output() readonly diaSeleccionado = new EventEmitter<string>();
   @Output() readonly estadoTurnoChange = new EventEmitter<EstadoTurno>();
+  @Output() readonly filtroEmpleadosChange = new EventEmitter<FiltroEmpleadosAgenda>();
   @Output() readonly abrirDetalle = new EventEmitter<number>();
   @Output() readonly mesVisibleChange = new EventEmitter<Date>();
 
@@ -60,7 +62,7 @@ export class AgendaTurnosComponent {
   readonly mesesPermitidos = computed(() => {
     const base = new Date();
     const out: Date[] = [];
-    for (let i = -3; i <= 3; i++) {
+    for (let i = -12; i <= 3; i++) {
       const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
       out.push(d);
     }
@@ -219,6 +221,7 @@ export class AgendaTurnosComponent {
     if (!allowed) return;
     const nuevo = new Date(d.getFullYear(), d.getMonth(), 1);
     this.mesActual.set(nuevo);
+    if (this.contexto() === 'sucursal') this.diaSeleccionadoSignal.set(null);
     this.mesVisibleChange.emit(nuevo);
   }
 
@@ -239,6 +242,7 @@ export class AgendaTurnosComponent {
     const cur = this.mesActual();
     const nuevo = new Date(cur.getFullYear(), cur.getMonth() - 1, 1);
     this.mesActual.set(nuevo);
+    if (this.contexto() === 'sucursal') this.diaSeleccionadoSignal.set(null);
     this.mesVisibleChange.emit(nuevo);
   }
 
@@ -247,6 +251,7 @@ export class AgendaTurnosComponent {
     const cur = this.mesActual();
     const nuevo = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
     this.mesActual.set(nuevo);
+    if (this.contexto() === 'sucursal') this.diaSeleccionadoSignal.set(null);
     this.mesVisibleChange.emit(nuevo);
   }
 
@@ -269,6 +274,12 @@ export class AgendaTurnosComponent {
   cambiarEstado(estado: EstadoTurno): void {
     this.diaSeleccionadoSignal.set(null);
     this.estadoTurnoChange.emit(estado);
+  }
+
+  cambiarFiltroEmpleados(filtro: FiltroEmpleadosAgenda): void {
+    if (filtro !== 'ACTUALES' && filtro !== 'PASADOS') return;
+    this.diaSeleccionadoSignal.set(null);
+    this.filtroEmpleadosChange.emit(filtro);
   }
 
   nombreEmpleado(t: TurnoAgendaDTO): string {

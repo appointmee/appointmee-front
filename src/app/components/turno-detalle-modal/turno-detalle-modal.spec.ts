@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
+import type { EstadoTurno } from '../../models/turno';
 import { TurnoDetalleModal } from './turno-detalle-modal';
 
 const TURNO = {
@@ -261,5 +262,215 @@ describe('TurnoDetalleModal', () => {
     expect(host.textContent).toContain('Corte de pelo');
     expect(host.querySelector('.accion__boton--chat')).not.toBeNull();
     expect(host.querySelector('.accion__boton--finalizar')).toBeNull();
+  });
+
+  function abrirDetalleCliente(estadoTurno: EstadoTurno, fechaReserva: string, minutos: number): void {
+    fixture.componentRef.setInput('rol', 'CLIENTE');
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno });
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        fechaReserva,
+        fechaHora: DETALLE.fechaTurno,
+        estadoTurno,
+        cliente: DETALLE.cliente,
+        empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
+        servicio: DETALLE.servicio,
+        resenia: null,
+        sucursal: DETALLE.sucursal,
+        empleadoActivo: true,
+        empleadoPerteneceASucursal: true,
+        sucursalActiva: true,
+        minutosVencimientoPago: minutos,
+      });
+    fixture.detectChanges();
+  }
+
+  it('muestra el botón Pagar al cliente cuando el turno está PENDIENTE', () => {
+    abrirDetalleCliente('PENDIENTE', '2026-12-31T10:00:00', 20);
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--pagar');
+    expect(boton).not.toBeNull();
+    expect(boton?.textContent).toContain('Pagar');
+    expect(host.textContent).toContain('Pago pendiente');
+  });
+
+  it('no muestra el botón Pagar a un usuario que no es el cliente', () => {
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({ ...DETALLE, estadoTurno: 'PENDIENTE' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.accion__boton--pagar')).toBeNull();
+  });
+
+  it('pide la preferencia al backend y abre el link de Mercado Pago', async () => {
+    abrirDetalleCliente('PENDIENTE', '2026-12-31T10:00:00', 20);
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--pagar')?.click();
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/pagos/9') && request.method === 'POST')
+      .flush('https://www.mercadopago.com.ar/checkout/123');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(abrir).toHaveBeenCalledWith(
+      'https://www.mercadopago.com.ar/checkout/123',
+      '_blank',
+      'noopener,noreferrer',
+    );
+  });
+
+  it('no permite pagar cuando el plazo de pago ya venció', () => {
+    abrirDetalleCliente('PENDIENTE', '2026-01-01T10:00:00', 10);
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--pagar');
+    expect(boton?.disabled).toBe(true);
+    expect(host.textContent).toContain('El plazo para pagar este turno venció');
+  });
+
+  function fechaLocalEnHoras(horas: number): string {
+    const fecha = new Date(Date.now() + horas * 60 * 60 * 1000);
+    const dos = (valor: number) => String(valor).padStart(2, '0');
+    return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T${dos(fecha.getHours())}:${dos(fecha.getMinutes())}:${dos(fecha.getSeconds())}`;
+  }
+
+  function abrirDetalleClienteConFecha(
+    estadoTurno: EstadoTurno,
+    fechaHora: string,
+    minutos = 20,
+  ): void {
+    fixture.componentRef.setInput('rol', 'CLIENTE');
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno, fechaTurno: fechaHora });
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        fechaReserva: '2026-12-01T10:00:00',
+        fechaHora,
+        estadoTurno,
+        cliente: DETALLE.cliente,
+        empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
+        servicio: DETALLE.servicio,
+        resenia: null,
+        sucursal: DETALLE.sucursal,
+        empleadoActivo: true,
+        empleadoPerteneceASucursal: true,
+        sucursalActiva: true,
+        minutosVencimientoPago: minutos,
+      });
+    fixture.detectChanges();
+  }
+
+  it('habilita al cliente a cancelar un turno confirmado con más de 6 horas de anticipación', () => {
+    abrirDetalleClienteConFecha('CONFIRMADO', fechaLocalEnHoras(8));
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
+    expect(boton).not.toBeNull();
+    expect(boton?.textContent).toContain('Cancelar turno');
+    expect(boton?.disabled).toBe(false);
+  });
+
+  it('habilita al cliente a cancelar un turno pendiente sin importar la anticipación', () => {
+    abrirDetalleClienteConFecha('PENDIENTE', fechaLocalEnHoras(0.5));
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
+    expect(boton).not.toBeNull();
+    expect(boton?.disabled).toBe(false);
+    expect(host.textContent).not.toContain('faltan menos de 6 horas');
+  });
+
+  it('habilita al cliente a cancelar un turno pendiente aunque ya haya comenzado', () => {
+    abrirDetalleClienteConFecha('PENDIENTE', fechaLocalEnHoras(-1));
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
+    expect(boton).not.toBeNull();
+    expect(boton?.disabled).toBe(false);
+    expect(host.textContent).not.toContain('El turno ya comenzó');
+  });
+
+  it('bloquea la cancelación del cliente con el motivo cuando faltan menos de 6 horas', () => {
+    abrirDetalleClienteConFecha('CONFIRMADO', fechaLocalEnHoras(3));
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
+    expect(boton?.disabled).toBe(true);
+    expect(host.textContent).toContain(
+      'No podés cancelar este turno porque faltan menos de 6 horas para su inicio',
+    );
+  });
+
+  it('bloquea la cancelación del cliente cuando el turno ya comenzó', () => {
+    abrirDetalleClienteConFecha('CONFIRMADO', fechaLocalEnHoras(-1));
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
+    expect(boton?.disabled).toBe(true);
+    expect(host.textContent).toContain('El turno ya comenzó y no se puede cancelar');
+  });
+
+  it('oculta la cancelación del cliente para turnos cerrados', () => {
+    abrirDetalleClienteConFecha('CANCELADO', fechaLocalEnHoras(48));
+
+    expect(host.querySelector('.accion__boton--cancelar')).toBeNull();
+  });
+
+  it('confirma la cancelación del cliente, refresca el detalle y avisa el nuevo estado', () => {
+    abrirDetalleClienteConFecha('CONFIRMADO', fechaLocalEnHoras(8));
+    const actualizado = vi.fn();
+    fixture.componentInstance.turnoActualizado.subscribe(actualizado);
+
+    host.querySelector<HTMLButtonElement>('.accion__boton--cancelar')?.click();
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('.accion__boton--confirmar')?.click();
+    fixture.detectChanges();
+
+    backend
+      .expectOne(
+        (request) =>
+          request.url.endsWith('/turnos/cancelar/9') && request.method === 'DELETE',
+      )
+      .flush('Se canceló el turno correctamente');
+    fixture.detectChanges();
+
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        fechaReserva: '2026-12-01T10:00:00',
+        fechaHora: fechaLocalEnHoras(8),
+        estadoTurno: 'CANCELADO',
+        cliente: DETALLE.cliente,
+        empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
+        servicio: DETALLE.servicio,
+        resenia: null,
+        sucursal: DETALLE.sucursal,
+        empleadoActivo: true,
+        empleadoPerteneceASucursal: true,
+        sucursalActiva: true,
+        minutosVencimientoPago: 20,
+      });
+    fixture.detectChanges();
+
+    expect(actualizado).toHaveBeenCalledWith({ id: 9, estadoTurno: 'CANCELADO' });
+    expect(host.textContent).toContain('Se canceló el turno correctamente');
+  });
+
+  it('mantiene la cancelación del empleador sólo para turnos confirmados', () => {
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    backend
+      .expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush(DETALLE);
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLButtonElement>('.accion__boton--cancelar')?.disabled).toBe(
+      false,
+    );
   });
 });

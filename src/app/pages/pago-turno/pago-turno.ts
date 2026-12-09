@@ -85,7 +85,10 @@ export class PagoTurno {
   protected readonly errorContexto = signal<string | null>(null);
 
   protected readonly creandoPreferencia = signal(false);
+  protected readonly confirmandoPagoLocal = signal(false);
   protected readonly errorPago = signal<string | null>(null);
+
+  protected readonly permitePagoEnLocal = computed(() => this.sucursal()?.permitePagoEnLocal === true);
 
   protected readonly sinContexto = computed(
     () =>
@@ -155,7 +158,7 @@ export class PagoTurno {
   }
 
   protected async pagarConMercadoPago(): Promise<void> {
-    if (this.creandoPreferencia() || this.sinContexto()) {
+    if (this.creandoPreferencia() || this.confirmandoPagoLocal() || this.sinContexto()) {
       return;
     }
 
@@ -195,6 +198,38 @@ export class PagoTurno {
       this.errorPago.set(this.mensajeError(error));
     } finally {
       this.creandoPreferencia.set(false);
+    }
+  }
+
+  protected async pagarEnSucursal(): Promise<void> {
+    if (this.creandoPreferencia() || this.confirmandoPagoLocal() || this.sinContexto()) {
+      return;
+    }
+    if (!this.permitePagoEnLocal()) {
+      this.errorPago.set('Esta sucursal no permite confirmar turnos con pago en el local.');
+      return;
+    }
+    if (!this.auth.autenticado()) {
+      this.errorPago.set('Necesitás iniciar sesión para confirmar el turno.');
+      return;
+    }
+    this.confirmandoPagoLocal.set(true);
+    this.errorPago.set(null);
+    try {
+      let turnoId = this.turnoId();
+      if (turnoId === null) {
+        turnoId = await this.registrarYObtenerTurnoId();
+        this.turnoId.set(turnoId);
+      }
+      await firstValueFrom(this.turnosApi.confirmarPagoEnLocal(turnoId));
+      this.guardarContextoPago(turnoId);
+      void this.router.navigate(['/pago/resultado'], {
+        queryParams: { turnoId, status: 'approved', modo: 'local' },
+      });
+    } catch (error) {
+      this.errorPago.set(this.mensajeError(error));
+    } finally {
+      this.confirmandoPagoLocal.set(false);
     }
   }
 

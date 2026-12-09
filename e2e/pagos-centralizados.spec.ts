@@ -1,7 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 /**
- * E2E de la opción C (SCRUM-352 / US-PAGO-C10, extendido en US-PAGO-C08) con backend mockeado.
+ * E2E del pago con Mercado Pago (SCRUM-389) con backend mockeado.
+ * Cubre el checkout desde el enlace de pago y el rechazo inline.
  * No se inicia el backend: todas las respuestas se sirven con `page.route`,
  * igual que en `critical-flows.spec.ts`.
  */
@@ -49,10 +50,6 @@ async function sesionCliente(page: Page): Promise<void> {
   await sesion(page, ['CLIENTE'], 'ana@example.com');
 }
 
-async function sesionEmpleador(page: Page): Promise<void> {
-  await sesion(page, ['EMPLEADOR'], 'empleador@example.com');
-}
-
 const turnoConfirmado = {
   fechaReserva: '2030-11-20T09:00:00',
   fechaHora: '2030-12-20T09:00:00',
@@ -84,41 +81,6 @@ async function mockearApi(
       if (estadoCrearPreferencia) return texto(route, estadoCrearPreferencia, 'Conflicto');
       return texto(route, 200, initPoint);
     }
-    if (path === '/pagos/55' && request.method() === 'GET') {
-      return json(route, 200, {
-        id: 55,
-        turnoId: 55,
-        fechaTurno: turnoConfirmado.fechaHora,
-        nombreServicio: 'Corte de cabello',
-        sucursalId: 1,
-        nombreSucursal: 'Sucursal Demo',
-        monto: '12000.00',
-        moneda: 'ARS',
-        paymentState: 'CAPTURED',
-        settlementState: 'HELD_POLICY',
-        externalReference: 'EXT-55',
-        createdAt: '2030-11-20T09:00:00',
-        capturedAt: '2030-11-20T09:05:00',
-      });
-    }
-    if (path === '/pagos/mios') {
-      return json(route, 200, [{
-        id: 55,
-        turnoId: 55,
-        fechaTurno: turnoConfirmado.fechaHora,
-        nombreServicio: 'Corte de cabello',
-        sucursalId: 1,
-        nombreSucursal: 'Sucursal Demo',
-        monto: '12000.00',
-        moneda: 'ARS',
-        paymentState: 'CAPTURED',
-        settlementState: 'HELD_POLICY',
-        providerPaymentId: 'MP-55',
-        externalReference: 'EXT-55',
-        createdAt: '2030-11-20T09:00:00',
-        capturedAt: '2030-11-20T09:05:00',
-      }]);
-    }
     if (path === '/turnos/propios/detalles/55') return json(route, 200, turnoConfirmado);
     if (path === '/notificaciones/no-leidas') return json(route, 200, { noLeidas: 0 });
     if (path === '/notificaciones') {
@@ -138,7 +100,7 @@ async function mockearApi(
   });
 }
 
-test('checkout centralizado abre el init_point y muestra el resultado del turno', async ({ page }) => {
+test('el checkout abre el link de Mercado Pago y muestra el resultado del turno', async ({ page }) => {
   await sesionCliente(page);
   await mockearApi(page);
 
@@ -158,12 +120,8 @@ test('checkout centralizado abre el init_point y muestra el resultado del turno'
   expect(urls[0]).toBe(initPoint);
   expect(await page.evaluate(() => sessionStorage.getItem('appointmee.pago'))).toContain('55');
   await expect(page).toHaveURL(/\/pago\/resultado\?turnoId=55&sucursalId=1/);
-  await expect(page.getByRole('heading', { name: /Reserva confirmada/ })).toBeVisible();
-
-  // El resultado separa la reserva confirmada del estado financiero real.
-  await expect(page.locator('[data-case="payment-state"]')).toHaveText('Cobrado');
-  await expect(page.locator('[data-case="settlement-state"]')).toHaveText('Retenido');
-  await expect(page.locator('.financiero')).toContainText('el dinero todavía no fue transferido');
+  await expect(page.getByRole('heading', { name: /Pago aprobado/ })).toBeVisible();
+  await expect(page.getByText('Confirmado', { exact: true })).toBeVisible();
 });
 
 test('checkout rechazado por el backend muestra el error inline y no abre el init_point', async ({ page }) => {
@@ -180,18 +138,4 @@ test('checkout rechazado por el backend muestra el error inline y no abre el ini
     () => (window as unknown as { __checkoutUrls?: string[] }).__checkoutUrls ?? [],
   );
   expect(urls).toEqual([]);
-});
-
-test('consulta de liquidación: cobro aprobado no implica dinero liquidado', async ({ page }) => {
-  await sesionEmpleador(page);
-  await mockearApi(page, null, ['EMPLEADOR']);
-
-  await page.goto('/liquidaciones');
-  await expect(page.getByRole('heading', { name: 'Liquidaciones' })).toBeVisible();
-  await expect(page.locator('.liquidaciones__lista .pago')).toHaveCount(1);
-
-  // Estados separados: cobrado en el proveedor, pero retenido para la sucursal.
-  await expect(page.locator('[data-case="payment-state"]')).toHaveText('Cobrado');
-  await expect(page.locator('[data-case="settlement-state"]')).toHaveText('Retenido');
-  await expect(page.getByText(/no significa que el dinero ya esté liquidado/i)).toBeVisible();
 });

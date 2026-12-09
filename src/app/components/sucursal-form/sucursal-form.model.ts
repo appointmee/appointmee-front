@@ -21,6 +21,8 @@ export interface SucursalFormModel {
   latitud?: number | null;
   longitud?: number | null;
   googlePlaceId?: string | null;
+  /** Permite confirmar turnos presencialmente en la sucursal. */
+  permitePagoEnLocal: boolean;
 }
 
 /** Categoría disponible para el formulario, con el id que espera el backend. */
@@ -64,6 +66,7 @@ export const SUCURSAL_FORM_VACIO: SucursalFormModel = {
   latitud: null,
   longitud: null,
   googlePlaceId: null,
+  permitePagoEnLocal: false,
 };
 
 /**
@@ -92,4 +95,6 @@ export interface SucursalFormDatos {
   latitud?: number | null;
   longitud?: number | null;
   googlePlaceId?: string | null;
+  /** Permite confirmar turnos presencialmente en la sucursal. */
+  permitePagoEnLocal: boolean;
 }

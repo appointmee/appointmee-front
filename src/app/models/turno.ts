@@ -70,6 +70,9 @@ export interface AgendaSucursalDiaDTO {
   readonly turnos: readonly TurnoAgendaDTO[];
 }
 
+/** Alcance del historial de empleados en la agenda de una sucursal. */
+export type FiltroEmpleadosAgenda = 'ACTUALES' | 'PASADOS';
+
 /** Datos históricos de la sucursal del turno (SucursalTurnoResponseDTO). */
 export interface SucursalTurnoDTO {
   readonly id: number;
@@ -78,6 +81,7 @@ export interface SucursalTurnoDTO {
   readonly telefono: string | null;
   readonly categoria: string | null;
   readonly fotoPerfil: string | null;
+  readonly permitePagoEnLocal?: boolean;
 }
 
 export const MENSAJE_EMPLEADO_DESVINCULADO =

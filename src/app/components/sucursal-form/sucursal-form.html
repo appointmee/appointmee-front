@@ -275,6 +275,24 @@
       </div>
     </section>
 
+    <section class="seccion" [attr.aria-labelledby]="id('pago-local-titulo')">
+      <header class="seccion__encabezado">
+        <h2 [id]="id('pago-local-titulo')">Pago en la sucursal</h2>
+        <p>Configurá si tus clientes pueden confirmar turnos presencialmente.</p>
+      </header>
+      <div class="campo campo--ancho">
+        <ds-checkbox
+          [id]="id('permitePagoEnLocal')"
+          [checked]="model().permitePagoEnLocal"
+          [disabled]="enviando()"
+          (change)="onPermitePagoEnLocalChange($event)"
+        >
+          Permitir pago en la sucursal.
+        </ds-checkbox>
+        <p class="campo__ayuda campo__ayuda--aviso" role="note">{{ avisoPagoLocal }}</p>
+      </div>
+    </section>
+
     <div class="acciones">
       <ng-content select="[accionCancelar]"></ng-content>
       <button dsButton type="submit" [disabled]="!puedeEnviar()" [loading]="enviando()">

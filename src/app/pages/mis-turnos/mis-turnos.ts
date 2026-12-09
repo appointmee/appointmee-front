@@ -85,10 +85,34 @@ export class MisTurnos {
     this.turnoSeleccionado.set(null);
   }
 
+  /** El modal avisa cuando el pago se acredita y el turno deja de estar PENDIENTE. */
+  protected onTurnoActualizado(evento: { id: number; estadoTurno: EstadoTurno }): void {
+    if (evento.estadoTurno === 'CONFIRMADO') {
+      this.reseniaExito.set('Reserva confirmada.');
+    } else if (evento.estadoTurno === 'PAGO_RECHAZADO') {
+      this.reseniaExito.set('Pago rechazado.');
+    } else if (evento.estadoTurno === 'CANCELADO') {
+      this.reseniaExito.set('Turno cancelado.');
+    }
+
+    if (evento.estadoTurno !== this.estadoSeleccionado()) {
+      this.turnos.update((turnos) => turnos.filter((turno) => turno.id !== evento.id));
+    } else {
+      this.turnos.update((turnos) =>
+        turnos.map((turno) =>
+          turno.id === evento.id
+            ? { ...turno, estadoTurno: evento.estadoTurno }
+            : turno,
+        ),
+      );
+    }
+    this.cargarDiasConTurno(new Date());
+  }
+
   private cargarDiasConTurno(mesRef: Date): void {
     const reqId = ++this.requestDiasId;
     const base = mesRef ? new Date(mesRef.getFullYear(), mesRef.getMonth(), 1) : new Date();
-    const desde = new Date(base.getFullYear(), base.getMonth() - 3, 1);
+    const desde = new Date(base.getFullYear(), base.getMonth() - 12, 1);
     const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
     const fmt = (d: Date) => {
       const y = d.getFullYear();

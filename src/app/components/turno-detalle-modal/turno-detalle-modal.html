@@ -324,6 +324,71 @@
           }
 
           <div class="acciones__botones">
+                        @if (rol === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
+              <div class="accion accion--pago">
+                <strong>Pago pendiente</strong>
+                <p id="detalle-pago-ayuda" class="accion__mensaje">
+                  Completá el pago de este turno para confirmar tu reserva.
+                </p>
+                @if (pagoVencido()) {
+                  <p class="accion__error" role="alert">
+                    El plazo para pagar este turno venció. La reserva será rechazada.
+                  </p>
+                }
+                @if (pagoError(); as errorPago) {
+                  <p class="accion__error" role="alert">{{ errorPago }}</p>
+                }
+                @if (pagoLocalError(); as errorLocal) {
+                  <p class="accion__error" role="alert">{{ errorLocal }}</p>
+                }
+                <div class="accion__botones-pago">
+                  <button
+                    dsButton
+                    type="button"
+                    class="accion__boton accion__boton--pagar"
+                    [loading]="pagando()"
+                    [disabled]="pagando() || confirmandoPagoLocal() || pagoVencido()"
+                    aria-describedby="detalle-pago-ayuda"
+                    (clicked)="pagarTurnoPendiente()"
+                  >
+                    {{ pagando() ? 'Abriendo pago...' : 'Pagar con Mercado Pago' }}
+                  </button>
+                  @if (permitePagoLocalSucursal()) {
+                    <button
+                      dsButton
+                      variant="secondary"
+                      type="button"
+                      class="accion__boton accion__boton--pagar-local"
+                      [loading]="confirmandoPagoLocal()"
+                      [disabled]="confirmandoPagoLocal() || pagando() || pagoVencido()"
+                      aria-describedby="detalle-pago-ayuda"
+                      (clicked)="confirmarPagoEnLocal()"
+                    >
+                      {{ confirmandoPagoLocal() ? 'Confirmando...' : 'Pagar en la sucursal' }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (rol === 'CLIENTE' && (detalleEstado() === 'PENDIENTE' || detalleEstado() === 'CONFIRMADO')) {
+              <div class="accion">
+                <button
+                  dsButton
+                  class="accion__boton accion__boton--cancelar"
+                  type="button"
+                  [disabled]="!puedeCancelar() || procesandoAccion() || detalleCargando()"
+                  [loading]="procesandoAccion() && accionEnCurso() === 'cancelar'"
+                  (clicked)="solicitarCancelar()"
+                >
+                  Cancelar turno
+                </button>
+                @if (motivoCancelar(); as motivo) {
+                  <p class="accion__mensaje">{{ motivo }}</p>
+                }
+              </div>
+            }
+
             @if (rol !== 'CLIENTE') {
               <div class="accion">
                 <button

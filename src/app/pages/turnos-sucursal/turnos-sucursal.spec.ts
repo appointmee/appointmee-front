@@ -211,6 +211,20 @@ describe('TurnosSucursal', () => {
     fixture.detectChanges();
   }
 
+  function cambiarFiltroEmpleados(
+    filtro: 'ACTUALES' | 'PASADOS',
+    fechas: readonly string[],
+    estado: EstadoTurno = 'CONFIRMADO',
+  ): void {
+    const select = html.querySelector<HTMLSelectElement>('#agenda-empleados')!;
+    expect(select).toBeTruthy();
+    select.value = filtro;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    primera('/turnos/de-sucursal/7/agenda-dias', estado, { empleados: filtro }).flush([...fechas]);
+    fixture.detectChanges();
+  }
+
   function abrirDetalle(id: number, detalle: object = DETALLE): void {
     const boton = turnosVisibles()[0];
     expect(boton).toBeTruthy();
@@ -254,10 +268,15 @@ describe('TurnosSucursal', () => {
     fixture.detectChanges();
   });
 
-  it('consulta los días con turno en un rango amplio', () => {
+  it('consulta los días con turno desde doce meses atrás hasta tres meses adelante', () => {
     const req = primera('/turnos/de-sucursal/7/agenda-dias', 'CONFIRMADO');
-    expect(req.request.params.get('desde')).toMatch(/^\d{4}-\d{2}-01$/);
-    expect(req.request.params.get('hasta')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const base = new Date();
+    const desde = new Date(base.getFullYear(), base.getMonth() - 12, 1);
+    const hasta = new Date(base.getFullYear(), base.getMonth() + 4, 0);
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(req.request.params.get('desde')).toBe(iso(desde));
+    expect(req.request.params.get('hasta')).toBe(iso(hasta));
     req.flush([HOY]);
     primeraSinFiltro('/sucursales/7').flush(SUCURSAL);
     primeraSinFiltro('/sucursales/7/cierres-excepcionales').flush({ fechas: [] });
@@ -351,7 +370,68 @@ describe('TurnosSucursal', () => {
     expect(turnosVisibles()).toHaveLength(0);
   });
 
-  it('vuelve a consultar los días al navegar al mes siguiente', () => {
+  it('consulta por defecto a los empleados actuales', () => {
+    const dias = primera('/turnos/de-sucursal/7/agenda-dias', 'CONFIRMADO');
+    expect(dias.request.params.get('empleados')).toBe('ACTUALES');
+    const agenda = primera('/turnos/de-sucursal/7/agenda-dia-empleados', 'CONFIRMADO', {
+      fecha: HOY,
+    });
+    expect(agenda.request.params.get('empleados')).toBe('ACTUALES');
+
+    primeraSinFiltro('/sucursales/7').flush(SUCURSAL);
+    primeraSinFiltro('/sucursales/7/cierres-excepcionales').flush({ fechas: [] });
+    dias.flush([HOY]);
+    agenda.flush({ empleados: [...EMPLEADOS], turnos: [...TURNOS] });
+    fixture.detectChanges();
+
+    expect(html.querySelector<HTMLSelectElement>('#agenda-empleados')?.value).toBe('ACTUALES');
+  });
+
+  it('limpia la agenda y consulta a los empleados pasados al cambiar el filtro', () => {
+    inicializar();
+    seleccionarDia(HOY, TURNOS);
+    expect(turnosVisibles()).toHaveLength(2);
+
+    cambiarFiltroEmpleados('PASADOS', [HOY]);
+
+    expect(turnosVisibles()).toHaveLength(0);
+    expect(html.querySelector<HTMLSelectElement>('#agenda-empleados')?.value).toBe('PASADOS');
+    expect(html.textContent).toContain('Seleccioná un día para ver la agenda.');
+
+    dia(HOY).click();
+    fixture.detectChanges();
+    const agenda = primera('/turnos/de-sucursal/7/agenda-dia-empleados', 'CONFIRMADO', {
+      fecha: HOY,
+      empleados: 'PASADOS',
+    });
+    agenda.flush({
+      empleados: [{ id: 12, nombre: 'Ex', apellido: 'Empleado', urlFotoPerfil: null }],
+      turnos: [turnoAgenda(7, 12, '09:00', 'Corte histórico')],
+    });
+    fixture.detectChanges();
+
+    expect(html.querySelectorAll('.agenda__empleado-head')).toHaveLength(1);
+    expect(turnosVisibles()).toHaveLength(1);
+    expect(turnosVisibles()[0].textContent).toContain('Corte histórico');
+  });
+
+  it('ignora una respuesta tardía al cambiar el filtro de empleados', () => {
+    inicializar();
+    dia(HOY).click();
+    fixture.detectChanges();
+
+    cambiarFiltroEmpleados('PASADOS', [HOY]);
+    primera('/turnos/de-sucursal/7/agenda-dia-empleados', 'CONFIRMADO', {
+      fecha: HOY,
+      empleados: 'ACTUALES',
+    }).flush({ empleados: [...EMPLEADOS], turnos: [...TURNOS] });
+    fixture.detectChanges();
+
+    expect(turnosVisibles()).toHaveLength(0);
+    expect(html.textContent).toContain('Seleccioná un día para ver la agenda.');
+  });
+
+  it('vuelve a consultar los días al navegar al mes siguiente y limpia la agenda', () => {
     const req = primera('/turnos/de-sucursal/7/agenda-dias', 'CONFIRMADO');
     const desde = req.request.params.get('desde')!;
     req.flush([HOY]);
@@ -362,12 +442,16 @@ describe('TurnosSucursal', () => {
       turnos: [...TURNOS],
     });
     fixture.detectChanges();
+    seleccionarDia(HOY, TURNOS);
+    expect(turnosVisibles()).toHaveLength(2);
 
     html.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!.click();
     fixture.detectChanges();
 
     const nueva = primera('/turnos/de-sucursal/7/agenda-dias', 'CONFIRMADO');
     expect(nueva.request.params.get('desde')! > desde).toBe(true);
+    expect(turnosVisibles()).toHaveLength(0);
+    expect(html.textContent).toContain('Seleccioná un día para ver la agenda.');
     nueva.flush([]);
     fixture.detectChanges();
   });
