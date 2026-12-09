@@ -379,12 +379,22 @@ describe('TurnoDetalleModal', () => {
     expect(boton?.disabled).toBe(false);
   });
 
-  it('habilita al cliente a cancelar un turno pendiente con más de 6 horas de anticipación', () => {
-    abrirDetalleClienteConFecha('PENDIENTE', fechaLocalEnHoras(10));
+  it('habilita al cliente a cancelar un turno pendiente sin importar la anticipación', () => {
+    abrirDetalleClienteConFecha('PENDIENTE', fechaLocalEnHoras(0.5));
 
     const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
     expect(boton).not.toBeNull();
     expect(boton?.disabled).toBe(false);
+    expect(host.textContent).not.toContain('faltan menos de 6 horas');
+  });
+
+  it('habilita al cliente a cancelar un turno pendiente aunque ya haya comenzado', () => {
+    abrirDetalleClienteConFecha('PENDIENTE', fechaLocalEnHoras(-1));
+
+    const boton = host.querySelector<HTMLButtonElement>('.accion__boton--cancelar');
+    expect(boton).not.toBeNull();
+    expect(boton?.disabled).toBe(false);
+    expect(host.textContent).not.toContain('El turno ya comenzó');
   });
 
   it('bloquea la cancelación del cliente con el motivo cuando faltan menos de 6 horas', () => {
