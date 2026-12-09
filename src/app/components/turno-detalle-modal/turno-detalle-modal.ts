@@ -238,8 +238,9 @@ export class TurnoDetalleModal {
 
   /**
    * El empleador conserva la regla existente (sólo CONFIRMADO). El cliente puede
-   * cancelar sus turnos PENDIENTE o CONFIRMADO cuando faltan al menos 6 horas
-   * para el inicio; el backend valida el mismo límite con su propio reloj.
+   * cancelar sus turnos PENDIENTE sin restricción temporal y sus turnos
+   * CONFIRMADO cuando faltan al menos 6 horas para el inicio. El backend valida
+   * las mismas reglas con su propio reloj.
    */
   protected readonly puedeCancelar = computed(() => {
     if (this.rol !== 'CLIENTE') return this.detalleEstado() === 'CONFIRMADO';
@@ -248,6 +249,7 @@ export class TurnoDetalleModal {
     const detalle = this.detalle();
     if (!detalle || estado === null) return false;
     if (!ESTADOS_CANCELABLES_CLIENTE.includes(estado)) return false;
+    if (estado === 'PENDIENTE') return true;
     return this.horasHastaInicio(detalle.fechaTurno) >= HORAS_MINIMAS_CANCELACION_CLIENTE;
   });
 
@@ -261,6 +263,9 @@ export class TurnoDetalleModal {
     if (!ESTADOS_CANCELABLES_CLIENTE.includes(estado)) {
       return 'El turno no se puede cancelar en su estado actual';
     }
+    // Los turnos PENDIENTE se pueden cancelar en cualquier momento.
+    if (estado === 'PENDIENTE') return null;
+
     const detalle = this.detalle();
     if (!detalle) return 'El turno no se puede cancelar';
 
