@@ -22,6 +22,9 @@ import type { SucursalMiniDTO } from '../../models/sucursal';
 import { estadisticasService } from '../../services/estadisticas-service';
 import { sucursalService } from '../../services/sucursal-service';
 
+/**
+ * Tipo `RolPanel` utilizado para tipar datos del frontend.
+ */
 type RolPanel = 'administrador' | 'empleador';
 
 const tokenDiseno = (nombre: string, alternativa: string): string => {
@@ -42,6 +45,11 @@ echarts.use([BarChart, LineChart, GridComponent, TooltipComponent, LegendCompone
   styleUrl: './graficos.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Graficos: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Graficos {
   /** Modo incrustado dentro del panel de administración. */
   readonly incrustado = input(false);

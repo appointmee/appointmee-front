@@ -21,6 +21,11 @@ import { usuarioService } from '../../services/usuario-service';
   styleUrl: './eliminar-cuenta.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * EliminarCuenta: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class EliminarCuenta {
   private readonly auth = inject(authService);
   private readonly usuarios = inject(usuarioService);

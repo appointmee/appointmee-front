@@ -26,6 +26,11 @@ const codigoValido = /^[0-9]{6}$/;
   styleUrl: './editar-perfil.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * EditarPerfil: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class EditarPerfil {
   private readonly usuarios = inject(usuarioService);
   private readonly auth = inject(authService);

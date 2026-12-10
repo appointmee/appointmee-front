@@ -24,6 +24,11 @@ import { SucursalDetalleModal } from '../../components/sucursal-detalle-modal/su
   styleUrl: './mis-sucursales.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * MisSucursales: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class MisSucursales {
   /** Paginación local: el backend devuelve el listado completo. */
   private static readonly SUCURSALES_POR_GRUPO = 8;

@@ -73,6 +73,11 @@ type ResultadoDetalle =
   styleUrl: './sucursal-detalle-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalDetalleModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalDetalleModal {
   private readonly api = inject(sucursalService);
   private readonly auth = inject(authService);

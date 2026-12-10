@@ -4,10 +4,16 @@ import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, filter, map, merge, tap } from 'rxjs';
 
+/**
+ * normalizeTerm: funci?n de soporte del frontend.
+ */
 function normalizeTerm(value: string): string {
   return value.trim();
 }
 
+/**
+ * isValidTerm: funci?n de soporte del frontend.
+ */
 function isValidTerm(value: string): boolean {
   return value.length === 0 || value.length >= 2;
 }

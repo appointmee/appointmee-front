@@ -1,3 +1,6 @@
+/**
+ * Tipo `EstadoTurnoGrafico` utilizado para tipar datos del frontend.
+ */
 export type EstadoTurnoGrafico =
   | 'PENDIENTE'
   | 'CONFIRMADO'
@@ -5,14 +8,26 @@ export type EstadoTurnoGrafico =
   | 'CANCELADO'
   | 'PAGO_RECHAZADO';
 
+/**
+ * Tipo `RolGrafico` utilizado para tipar datos del frontend.
+ */
 export type RolGrafico = 'CLIENTE' | 'EMPLEADOR' | 'EMPLEADO';
+/**
+ * Tipo `AgrupacionGrafico` utilizado para tipar datos del frontend.
+ */
 export type AgrupacionGrafico = 'DIA' | 'SEMANA' | 'MES';
 
+/**
+ * Contrato de datos `TurnosPeriodoGrafico` utilizado por el frontend.
+ */
 export interface TurnosPeriodoGrafico {
   periodo: string;
   estados: Record<EstadoTurnoGrafico, number>;
 }
 
+/**
+ * Contrato de datos `EmpleadorEstadisticas` utilizado por el frontend.
+ */
 export interface EmpleadorEstadisticas {
   desde: string;
   hasta: string;
@@ -35,6 +50,9 @@ export interface EmpleadorEstadisticas {
   ausencias: { disponible: boolean; motivo: string };
 }
 
+/**
+ * Contrato de datos `AdminEstadisticas` utilizado por el frontend.
+ */
 export interface AdminEstadisticas {
   desde: string;
   hasta: string;

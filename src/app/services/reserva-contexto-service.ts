@@ -15,6 +15,9 @@ import { filter } from 'rxjs/operators';
  */
 export const VERSION_CONTEXTO_RESERVA = 1;
 
+/**
+ * Contrato de datos `ContextoReserva` utilizado por el frontend.
+ */
 export interface ContextoReserva {
   readonly version: number;
   readonly sucursalId: number;
@@ -22,6 +25,11 @@ export interface ContextoReserva {
 }
 
 @Injectable({ providedIn: 'root' })
+/**
+ * reservaContextoService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class reservaContextoService {
   private static readonly CLAVE = 'appointmee.reserva-contexto.v1';
 

@@ -7,6 +7,9 @@ import { ReporteError } from './reporte-error';
 
 const SAFE_REFERENCE = /^[A-Za-z0-9_-]{1,40}$/;
 
+/**
+ * Tipo `ErrorPageVariant` utilizado para tipar datos del frontend.
+ */
 export type ErrorPageVariant = 'default' | 'sucursal-no-encontrada';
 
 @Component({
@@ -16,6 +19,11 @@ export type ErrorPageVariant = 'default' | 'sucursal-no-encontrada';
   styleUrl: './error.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ErrorPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ErrorPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

@@ -9,6 +9,9 @@ import { SucursalDetalleDTO } from '../../models/sucursal';
 import { sucursalService } from '../../services/sucursal-service';
 import { turnoService } from '../../services/turno-service';
 
+/**
+ * hoyISO: funci?n de soporte del frontend.
+ */
 function hoyISO(): string {
   const d = new Date();
   const y = d.getFullYear();
@@ -24,6 +27,11 @@ function hoyISO(): string {
   styleUrl: './turnos-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * TurnosSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class TurnosSucursal {
   private readonly turnosApi = inject(turnoService);
   private readonly sucursalesApi = inject(sucursalService);

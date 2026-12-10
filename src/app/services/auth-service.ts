@@ -23,6 +23,11 @@ import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
 import { reservaContextoService } from './reserva-contexto-service';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * authService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class authService {
   private static readonly CLAVE_INICIO_SESION = 'appointmee.sesion-iniciada-en';
   private static readonly VIGENCIA_MAXIMA_SESION_MS = 24 * 60 * 60 * 1000;

@@ -142,6 +142,11 @@ import {
     `.demo{padding:var(--space-8);display:grid;gap:var(--space-6);max-width:900px;margin:0 auto}.fila{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;margin-bottom:var(--space-3)}h2{font-size:var(--font-size-lg)}`,
   ],
 })
+/**
+ * DesignSystemPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DesignSystemPage {
   readonly abrirModal = signal(false);
   readonly modalAbierto = this.abrirModal;

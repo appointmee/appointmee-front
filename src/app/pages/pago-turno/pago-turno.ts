@@ -46,6 +46,11 @@ const FORMATO_PRECIO = new Intl.NumberFormat('es-AR', {
   styleUrl: './pago-turno.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * PagoTurno: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class PagoTurno {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

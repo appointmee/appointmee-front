@@ -2,6 +2,9 @@
 
 // Modelos para la autenticacion
 
+/**
+ * Contrato de datos `Tokens` utilizado por el frontend.
+ */
 export interface Tokens {
   accessToken?: string;
   token: string;
@@ -9,6 +12,9 @@ export interface Tokens {
   expiresIn: number;
 }
 
+/**
+ * Contrato de datos `UsuarioSesion` utilizado por el frontend.
+ */
 export interface UsuarioSesion {
   id: number;
   roles: readonly string[];
@@ -16,26 +22,41 @@ export interface UsuarioSesion {
   email: string | null;
 }
 
+/**
+ * Contrato de datos `PerfilResponse` utilizado por el frontend.
+ */
 export interface PerfilResponse {
   id: number;
   roles: readonly string[];
   fotoPerfil: string | null;
 }
 
+/**
+ * Contrato de datos `LoginModel` utilizado por el frontend.
+ */
 export interface LoginModel {
   email: string;
   password: string;
 }
 
+/**
+ * Contrato de datos `VerificacionEmailModel` utilizado por el frontend.
+ */
 export interface VerificacionEmailModel {
   email: string;
   codigo: string;
 }
 
+/**
+ * Contrato de datos `MensajeResponse` utilizado por el frontend.
+ */
 export interface MensajeResponse {
   message: string;
 }
 
+/**
+ * Contrato de datos `VerificacionPendiente` utilizado por el frontend.
+ */
 export interface VerificacionPendiente {
   email: string;
   intentos: number;
@@ -46,6 +67,9 @@ export interface VerificacionPendiente {
   enviado: boolean;
 }
 
+/**
+ * Contrato de datos `VerificacionEmailResponse` utilizado por el frontend.
+ */
 export interface VerificacionEmailResponse {
   message: string;
   token: string;
@@ -55,6 +79,9 @@ export interface VerificacionEmailResponse {
   usuario: PerfilResponse;
 }
 
+/**
+ * Contrato de datos `EstadoVerificacion` utilizado por el frontend.
+ */
 export interface EstadoVerificacion {
   verificada: boolean;
   enviado: boolean;

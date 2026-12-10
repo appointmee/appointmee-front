@@ -23,6 +23,9 @@ import { reservaContextoService } from '../../services/reserva-contexto-service'
 import { servicioService } from '../../services/servicio-service';
 import { sucursalService } from '../../services/sucursal-service';
 
+/**
+ * Tipo `ResultadoServicios` utilizado para tipar datos del frontend.
+ */
 type ResultadoServicios =
   | { readonly ok: true; readonly servicios: readonly ServicioDTO[] }
   | { readonly ok: false; readonly error: HttpErrorResponse };
@@ -51,6 +54,11 @@ const MAXIMO_ABEJAS = 5;
   styleUrl: './servicios.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Servicios: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Servicios {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

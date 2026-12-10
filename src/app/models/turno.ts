@@ -1,11 +1,17 @@
 import type { PaginaDTO } from './paginacion';
 import { UsuarioResponseDTO } from './usuario';
 
+/**
+ * Contrato de datos `DisponibilidadDTO` utilizado por el frontend.
+ */
 export interface DisponibilidadDTO {
   fecha: string;
   horarios: readonly string[];
 }
 
+/**
+ * Contrato de datos `HorarioSeleccionado` utilizado por el frontend.
+ */
 export interface HorarioSeleccionado {
   empleadoId: number;
   fecha: string;
@@ -39,6 +45,9 @@ export interface TurnoMiniDTO {
 /** Respuesta de los listados paginados de turnos. */
 export type PaginaTurnosDTO = PaginaDTO<TurnoMiniDTO>;
 
+/**
+ * Contrato de datos `UsuarioMiniDTO` utilizado por el frontend.
+ */
 export interface UsuarioMiniDTO {
   readonly nombre: string;
   readonly apellido: string;
@@ -58,6 +67,9 @@ export interface TurnoAgendaDTO {
   readonly clienteApellido: string | null;
 }
 
+/**
+ * Contrato de datos `EmpleadoAgendaDTO` utilizado por el frontend.
+ */
 export interface EmpleadoAgendaDTO {
   readonly id: number;
   readonly nombre: string;
@@ -65,6 +77,9 @@ export interface EmpleadoAgendaDTO {
   readonly urlFotoPerfil: string | null;
 }
 
+/**
+ * Contrato de datos `AgendaSucursalDiaDTO` utilizado por el frontend.
+ */
 export interface AgendaSucursalDiaDTO {
   readonly empleados: readonly EmpleadoAgendaDTO[];
   readonly turnos: readonly TurnoAgendaDTO[];
@@ -105,6 +120,9 @@ export interface TurnoEmpleadorDetalleDTO {
   readonly sucursalActiva?: boolean;
 }
 
+/**
+ * Contrato de datos `ServicioTurnoDTO` utilizado por el frontend.
+ */
 export interface ServicioTurnoDTO {
   readonly id: number;
   readonly nombre: string;
@@ -113,6 +131,9 @@ export interface ServicioTurnoDTO {
   readonly duracion: number;
 }
 
+/**
+ * Contrato de datos `ReseniaTurnoDTO` utilizado por el frontend.
+ */
 export interface ReseniaTurnoDTO {
   readonly puntuacion: number | null;
   readonly comentario: string | null;

@@ -1,5 +1,8 @@
 import { mensajeErrorSolicitud } from './solicitud-empleador-errors';
 
+/**
+ * Tipo `ContextoSolicitudEmpleado` utilizado para tipar datos del frontend.
+ */
 export type ContextoSolicitudEmpleado =
   | 'carga'
   | 'detalle'

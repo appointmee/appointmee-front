@@ -22,6 +22,9 @@ import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsPaginationComponent } from '../../shared/ui/misc/misc.component';
 import { solicitudEmpleadorService } from '../../services/solicitud-empleador-service';
 
+/**
+ * Tipo `ResultadoLista` utilizado para tipar datos del frontend.
+ */
 type ResultadoLista =
   | { readonly ok: true; readonly pagina: PaginaDTO<SolicitudEmpleadorMiniDTO> }
   | { readonly ok: false; readonly error: HttpErrorResponse };
@@ -33,6 +36,11 @@ type ResultadoLista =
   styleUrl: './solicitudes-historial.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudesHistorial: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudesHistorial {
   private readonly api = inject(solicitudEmpleadorService);
   private readonly destroyRef = inject(DestroyRef);

@@ -21,14 +21,23 @@ import { fotoPerfilDe } from '../../shared/foto-perfil';
 import { servicioService } from '../../services/servicio-service';
 import { sucursalService } from '../../services/sucursal-service';
 
+/**
+ * Tipo `ResultadoEmpleados` utilizado para tipar datos del frontend.
+ */
 type ResultadoEmpleados =
   | { readonly ok: true; readonly empleados: readonly EmpleadoDTO[] }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
+/**
+ * Tipo `ResultadoServicios` utilizado para tipar datos del frontend.
+ */
 type ResultadoServicios =
   | { readonly ok: true; readonly servicios: readonly ServicioDTO[] }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
+/**
+ * Contrato de datos `ResumenPuntuacion` utilizado por el frontend.
+ */
 interface ResumenPuntuacion {
   readonly tienePuntuacion: boolean;
   readonly numero: string;
@@ -53,6 +62,11 @@ const MAXIMO_ABEJAS = 5;
   styleUrl: './elegir-empleado.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ElegirEmpleado: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ElegirEmpleado {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

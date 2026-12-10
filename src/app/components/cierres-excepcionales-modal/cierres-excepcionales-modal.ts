@@ -18,12 +18,18 @@ import { sucursalService } from '../../services/sucursal-service';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
 
+/**
+ * Contrato de datos `DiaCalendario` utilizado por el frontend.
+ */
 interface DiaCalendario {
   readonly numero: number;
   readonly clave: string;
   readonly etiqueta: string;
 }
 
+/**
+ * Tipo `ResultadoCarga` utilizado para tipar datos del frontend.
+ */
 type ResultadoCarga =
   | { readonly ok: true; readonly fechas: readonly string[] }
   | { readonly ok: false; readonly error: HttpErrorResponse };
@@ -33,6 +39,9 @@ function sonIguales(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((fecha) => b.has(fecha));
 }
 
+/**
+ * claveValida: funci?n de soporte del frontend.
+ */
 function claveValida(fecha: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(fecha);
 }
@@ -65,6 +74,11 @@ function sumarMeses(fecha: Date, meses: number): Date {
   styleUrl: './cierres-excepcionales-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * CierresExcepcionalesModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class CierresExcepcionalesModal {
   private readonly api = inject(sucursalService);
   private readonly destroyRef = inject(DestroyRef);
@@ -280,6 +294,9 @@ export class CierresExcepcionalesModal {
   }
 }
 
+/**
+ * nuevoConjunto: funci?n de soporte del frontend.
+ */
 function nuevoConjunto(fechas: readonly string[]): ReadonlySet<string> {
   return new Set(fechas.filter((fecha) => claveValida(fecha)));
 }

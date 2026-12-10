@@ -1,8 +1,14 @@
+/**
+ * Tipo `EstadoEntregaChat` utilizado para tipar datos del frontend.
+ */
 export type EstadoEntregaChat = 'ENVIADO' | 'ENTREGADO' | 'LEIDO';
 
 /** El rol se deriva del turno: quien lo solicitó es cliente, quien lo atiende es empleado. */
 export type RolEnConversacion = 'CLIENTE' | 'EMPLEADO';
 
+/**
+ * Contrato de datos `ParticipanteChat` utilizado por el frontend.
+ */
 export interface ParticipanteChat {
   usuarioId: number;
   nombre: string;
@@ -29,6 +35,9 @@ export interface ConversacionResumenChat {
   profesionalNombre?: string | null;
 }
 
+/**
+ * Contrato de datos `ConversacionDetalleChat` utilizado por el frontend.
+ */
 export interface ConversacionDetalleChat {
   id: number;
   sucursalId: number;
@@ -54,6 +63,9 @@ export interface AccesoChatTurno {
   rol: RolEnConversacion | null;
 }
 
+/**
+ * Contrato de datos `MensajeChat` utilizado por el frontend.
+ */
 export interface MensajeChat {
   id: number;
   conversacionId: number;

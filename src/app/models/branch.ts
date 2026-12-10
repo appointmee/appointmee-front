@@ -15,8 +15,14 @@ export const BRANCH_CATEGORIES = [
   'DEPILACION',
 ] as const;
 
+/**
+ * Tipo `BranchCategory` utilizado para tipar datos del frontend.
+ */
 export type BranchCategory = string;
 
+/**
+ * Contrato de datos `BranchSummary` utilizado por el frontend.
+ */
 export interface BranchSummary {
   readonly id: number;
   readonly nombre: string;
@@ -26,6 +32,9 @@ export interface BranchSummary {
   readonly cantidadPuntuaciones: number;
 }
 
+/**
+ * Contrato de datos `BranchFilters` utilizado por el frontend.
+ */
 export interface BranchFilters {
   readonly categoria?: BranchCategory;
   readonly nombre?: string;

@@ -10,10 +10,16 @@ export interface EmpleadoAsignacionServicioDTO {
   readonly asignado: boolean;
 }
 
+/**
+ * Contrato de datos `ServicioAsignacionesActualizarDTO` utilizado por el frontend.
+ */
 export interface ServicioAsignacionesActualizarDTO {
   readonly empleadosIds: readonly number[];
 }
 
+/**
+ * Contrato de datos `ServicioDTO` utilizado por el frontend.
+ */
 export interface ServicioDTO {
   readonly id: number;
   readonly nombre: string;
@@ -28,6 +34,9 @@ export interface ServicioDTO {
   readonly categoriaSucursal?: string | null;
 }
 
+/**
+ * Contrato de datos `ServicioPayload` utilizado por el frontend.
+ */
 export interface ServicioPayload {
   readonly sucursalId: number;
   readonly nombre: string;

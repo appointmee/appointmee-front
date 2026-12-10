@@ -27,6 +27,9 @@ const ESCALA_TEXTO: Readonly<Record<number, string>> = {
   5: 'Excelente',
 };
 
+/**
+ * Contrato de datos `DatosResenias` utilizado por el frontend.
+ */
 interface DatosResenias {
   readonly resenias: readonly ReseniaDTO[];
   /** Total informado por backend; null cuando no viene en la respuesta. */
@@ -42,6 +45,11 @@ interface DatosResenias {
   styleUrl: './resenias-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ReseniasSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ReseniasSucursal {
   private readonly service = inject(reseniaService);
   private readonly apiErrors = inject(apiErrorsService);

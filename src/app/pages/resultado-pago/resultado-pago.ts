@@ -14,6 +14,9 @@ import { turnoService } from '../../services/turno-service';
 import { TurnoClienteDetalleDTO } from '../../models/turno';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 
+/**
+ * Tipo `EstadoResultado` utilizado para tipar datos del frontend.
+ */
 type EstadoResultado = 'loading' | 'approved' | 'rejected' | 'pending' | 'error';
 
 @Component({
@@ -23,6 +26,11 @@ type EstadoResultado = 'loading' | 'approved' | 'rejected' | 'pending' | 'error'
   styleUrl: './resultado-pago.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ResultadoPago: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ResultadoPago {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

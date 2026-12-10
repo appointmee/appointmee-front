@@ -41,6 +41,11 @@ let nextId = 0;
     `:host{display:contents}.ds-field{display:flex;flex-direction:column;gap:var(--space-1)}.ds-label{font-size:var(--font-size-sm);color:var(--muted)}.ds-input{padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--surface);color:var(--text)}.ds-error{color:var(--danger);font-size:var(--font-size-xs)}`,
   ],
 })
+/**
+ * DsInputComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsInputComponent implements AfterContentInit, AfterContentChecked {
   @Input() label = '';
   @Input() error = '';

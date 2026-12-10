@@ -10,6 +10,9 @@ import {
   urlGoogleMapsUbicacion,
 } from '../../models/solicitud-empleador';
 
+/**
+ * Contrato de datos `SolicitanteSolicitudEmpleador` utilizado por el frontend.
+ */
 export interface SolicitanteSolicitudEmpleador {
   readonly nombre: string;
   readonly apellido: string;
@@ -23,6 +26,11 @@ export interface SolicitanteSolicitudEmpleador {
   styleUrl: './solicitud-empleador-detalle.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudEmpleadorDetalle: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudEmpleadorDetalle {
   readonly detalle = input.required<SolicitudEmpleadorDetalleDTO>();
   /** En la vista del usuario el título es genérico; el admin conserva el número. */

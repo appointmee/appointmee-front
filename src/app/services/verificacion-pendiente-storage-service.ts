@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 import type { VerificacionPendiente } from '../models/auth';
 
+/**
+ * esVerificacionPendiente: funci?n de soporte del frontend.
+ */
 function esVerificacionPendiente(datos: unknown): datos is VerificacionPendiente {
   if (typeof datos !== 'object' || datos === null) return false;
 
@@ -28,6 +31,11 @@ function esVerificacionPendiente(datos: unknown): datos is VerificacionPendiente
 }
 
 @Injectable({ providedIn: 'root' })
+/**
+ * verificacionPendienteStorageService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class verificacionPendienteStorageService {
 
   private clave = 'verificacionPendiente';

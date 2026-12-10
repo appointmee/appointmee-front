@@ -1,5 +1,8 @@
 import { Router, UrlTree } from '@angular/router';
 
+/**
+ * destinoDespuesDelLogin: funci?n de soporte del frontend.
+ */
 export function destinoDespuesDelLogin(router: Router, returnTo: string | null): UrlTree {
   if (esReturnToInternoValido(returnTo, router)) {
     // parseUrl conserva query string y hash del destino.
@@ -13,6 +16,9 @@ export function destinoDespuesDelLogin(router: Router, returnTo: string | null):
   return router.parseUrl('/sucursales');
 }
 
+/**
+ * esReturnToInternoValido: funci?n de soporte del frontend.
+ */
 function esReturnToInternoValido(returnTo: string | null, router: Router): boolean {
   if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) return false;
   if (/[\\\x00-\x1f]/.test(returnTo) || /^[a-z][a-z0-9+.-]*:/i.test(returnTo)) return false;

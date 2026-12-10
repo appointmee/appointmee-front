@@ -18,6 +18,9 @@ import {
 } from '../models/empleado';
 import { UsuarioResponseDTO } from '../models/usuario';
 
+/**
+ * Contrato de datos `SucursalGaleriaImagenDTO` utilizado por el frontend.
+ */
 export interface SucursalGaleriaImagenDTO {
   readonly id: number;
   readonly url: string;

@@ -26,6 +26,11 @@ import { solicitudEmpleadoService } from '../../services/solicitud-empleado-serv
   styleUrl: './solicitudes-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudesSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudesSucursal {
   private readonly sucursalesApi = inject(sucursalService);
   private readonly solicitudesApi = inject(solicitudEmpleadoService);

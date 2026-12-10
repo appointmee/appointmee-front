@@ -28,6 +28,11 @@ import { Reporte404 } from './reporte-404';
   styleUrl: './no-encontrada.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * NotFoundPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class NotFoundPage {
   private readonly meta = inject(Meta);
   private readonly title = inject(Title);

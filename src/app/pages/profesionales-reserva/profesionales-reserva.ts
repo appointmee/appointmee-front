@@ -20,6 +20,11 @@ import { fotoPerfilDe } from '../../shared/foto-perfil';
   styleUrl: './profesionales-reserva.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ProfesionalesReserva: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ProfesionalesReserva {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

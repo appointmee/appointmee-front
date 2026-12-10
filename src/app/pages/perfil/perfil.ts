@@ -22,12 +22,18 @@ import { sucursalService } from '../../services/sucursal-service';
 import { usuarioService } from '../../services/usuario-service';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 
+/**
+ * Tipo `ResultadoPerfil` utilizado para tipar datos del frontend.
+ */
 type ResultadoPerfil =
   | { readonly estado: 'ok'; readonly perfil: UsuarioPerfilDTO }
   | { readonly estado: 'sin-usuario' }
   | { readonly estado: 'sin-conexion' }
   | { readonly estado: 'error'; readonly mensaje: string };
 
+/**
+ * Tipo `ResultadoSucursales` utilizado para tipar datos del frontend.
+ */
 type ResultadoSucursales =
   | { readonly estado: 'ok'; readonly sucursales: readonly SucursalMiniDTO[] }
   | { readonly estado: 'sin-conexion' }
@@ -44,6 +50,11 @@ const PLACEHOLDER_SUCURSAL = `data:image/svg+xml;utf8,${encodeURIComponent(
   styleUrl: './perfil.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Perfil: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Perfil {
   private readonly usuariosApi = inject(usuarioService);
   private readonly sucursalesApi = inject(sucursalService);

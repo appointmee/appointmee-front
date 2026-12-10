@@ -17,6 +17,11 @@ import {
 import { backendService } from './backend-service';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * turnoService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class turnoService {
   private http = inject(HttpClient);
   private api = inject(backendService);

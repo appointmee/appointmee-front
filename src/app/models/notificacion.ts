@@ -12,6 +12,9 @@ export type TipoNotificacion =
 /** Entidad concreta a la que lleva una notificación cuando el backend la informa. */
 export type TipoDestinoNotificacion = 'TURNO' | 'PAGO' | 'SOLICITUD' | 'CONVERSACION';
 
+/**
+ * Contrato de datos `NotificacionDTO` utilizado por el frontend.
+ */
 export interface NotificacionDTO {
   readonly id: number;
   readonly tipo: TipoNotificacion;
@@ -25,6 +28,9 @@ export interface NotificacionDTO {
   readonly sucursalId?: number | null;
 }
 
+/**
+ * Contrato de datos `PaginaNotificacionesDTO` utilizado por el frontend.
+ */
 export interface PaginaNotificacionesDTO {
   readonly contenido: readonly NotificacionDTO[];
   readonly pagina: number;
@@ -34,6 +40,9 @@ export interface PaginaNotificacionesDTO {
   readonly noLeidas: number;
 }
 
+/**
+ * Contrato de datos `ContadorNoLeidasDTO` utilizado por el frontend.
+ */
 export interface ContadorNoLeidasDTO {
   readonly noLeidas: number;
 }

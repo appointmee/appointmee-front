@@ -14,6 +14,13 @@ import { reservaContextoService } from './services/reserva-contexto-service';
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
+/** 
+ * Componente ra?z de la aplicaci?n AppointMee.
+ *
+ * Monta la estructura principal (navbar, contenido enrutado y footer) y centraliza
+ * comportamientos transversales: manejo visual de errores de navegaci?n, reintento
+ * de la ruta fallida y limpieza del contexto de reserva al salir del flujo de reserva.
+ */
 export class App {
   protected readonly apiErrors = inject(ApiErrors);
   private readonly navigationHistory = inject(NavigationHistory);

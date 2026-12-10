@@ -18,6 +18,11 @@ import {
   styleUrl: './solicitud-empleado-detalle.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudEmpleadoDetalle: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudEmpleadoDetalle {
   readonly detalle = input.required<SolicitudEmpleadoDetalleDTO>();
   readonly tipo = input<TipoSolicitudEmpleado>('recibida');

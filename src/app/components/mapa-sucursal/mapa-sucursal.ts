@@ -39,6 +39,11 @@ const ZOOM = 16;
   styleUrl: './mapa-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * MapaSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class MapaSucursal implements AfterViewInit {
   readonly sucursal = input.required<SucursalDetalleDTO>();
 

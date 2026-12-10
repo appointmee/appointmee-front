@@ -28,6 +28,11 @@ import { destinoDespuesDelLogin } from '../../guards/login-destination';
   styleUrl: './login.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * LoginPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class LoginPage {
 
   private auth = inject(authService);
