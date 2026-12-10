@@ -19,6 +19,11 @@ import { SolicitudEmpleadoDetalle } from '../solicitud-empleado-detalle/solicitu
   styleUrl: './solicitud-empleado-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudEmpleadoCard: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudEmpleadoCard {
   readonly solicitud = input.required<SolicitudEmpleadoVista>();
   readonly tipo = input.required<TipoSolicitudEmpleado>();

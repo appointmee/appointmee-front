@@ -55,6 +55,11 @@ type ResultadoDetalle =
   styleUrl: './servicio-detalle-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ServicioDetalleModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ServicioDetalleModal {
   private readonly api = inject(servicioService);
   private readonly auth = inject(authService);

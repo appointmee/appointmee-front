@@ -93,6 +93,11 @@ const IMAGEN_SIN_FOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
   styleUrl: './mapa-sucursales.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * MapaSucursales: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class MapaSucursales implements AfterViewInit {
   private readonly service = inject(sucursalService);
   private readonly googleMaps = inject(googleMapsService);

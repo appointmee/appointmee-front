@@ -32,16 +32,25 @@ import { turnoService } from '../../services/turno-service';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 
+/**
+ * Tipo `Resultado` utilizado para tipar datos del frontend.
+ */
 type Resultado<T> =
   | { readonly ok: true; readonly datos: T }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
+/**
+ * Contrato de datos `ResumenPuntuacion` utilizado por el frontend.
+ */
 interface ResumenPuntuacion {
   readonly tienePuntuacion: boolean;
   readonly numero: string;
   readonly abejas: readonly number[];
 }
 
+/**
+ * Contrato de datos `DiaDisponible` utilizado por el frontend.
+ */
 interface DiaDisponible {
   readonly fecha: string;
   readonly numero: string;
@@ -90,6 +99,11 @@ const MENSAJE_SIN_CONEXION = 'Revisá tu conexión a internet y volvé a intenta
   styleUrl: './elegir-turno.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ElegirTurno: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ElegirTurno {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

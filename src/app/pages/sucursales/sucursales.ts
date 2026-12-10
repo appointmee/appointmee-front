@@ -31,6 +31,9 @@ import {
   terminoDeBusqueda,
 } from '../../shared/busqueda-sucursales';
 
+/**
+ * Contrato de datos `SolicitudBusqueda` utilizado por el frontend.
+ */
 interface SolicitudBusqueda {
   readonly termino: string;
   readonly categoria: string | null;
@@ -45,6 +48,11 @@ interface SolicitudBusqueda {
   styleUrl: './sucursales.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Sucursales: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Sucursales {
   private readonly service = inject(sucursalService);
   private readonly apiErrors = inject(ApiErrors);

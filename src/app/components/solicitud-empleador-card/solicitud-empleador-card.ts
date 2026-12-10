@@ -15,7 +15,13 @@ import {
   SolicitudEmpleadorDetalle,
 } from '../solicitud-empleador-detalle/solicitud-empleador-detalle';
 
+/**
+ * Tipo `ModoSolicitudEmpleadorCard` utilizado para tipar datos del frontend.
+ */
 export type ModoSolicitudEmpleadorCard = 'usuario' | 'admin';
+/**
+ * Tipo `AccionSolicitudEmpleador` utilizado para tipar datos del frontend.
+ */
 export type AccionSolicitudEmpleador = 'aprobar' | 'rechazar';
 
 @Component({
@@ -25,6 +31,11 @@ export type AccionSolicitudEmpleador = 'aprobar' | 'rechazar';
   styleUrl: './solicitud-empleador-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudEmpleadorCard: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudEmpleadorCard {
   readonly solicitud = input.required<SolicitudEmpleadorMiniDTO>();
   readonly detalle = input<SolicitudEmpleadorDetalleDTO | null>(null);

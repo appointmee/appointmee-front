@@ -18,6 +18,11 @@ import { consumeResetPasswordToken } from '../../security/reset-password-token';
   styleUrls: ['../login/login.css', './reset-password.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ResetPasswordPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ResetPasswordPage {
   private auth = inject(authService);
   private router = inject(Router);

@@ -3,6 +3,11 @@ import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * NavigationHistory: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class NavigationHistory {
   private static readonly STORAGE_KEY = 'appointmee.navigation-history';
   private readonly router = inject(Router);

@@ -19,6 +19,9 @@ import { SucursalDetalleDTO } from '../../models/sucursal';
 import { sucursalService } from '../../services/sucursal-service';
 import { ErrorPage } from '../error/error';
 
+/**
+ * Tipo `CargaResultado` utilizado para tipar datos del frontend.
+ */
 type CargaResultado =
   | { readonly estado: 'ok'; readonly sucursal: SucursalDetalleDTO }
   | { readonly estado: 'no-encontrada' }
@@ -39,6 +42,11 @@ const ESCALA_TEXTO: Readonly<Record<number, string>> = {
   styleUrl: './sucursal-resenias.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalResenias: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalResenias {
   private readonly service = inject(sucursalService);
   private readonly route = inject(ActivatedRoute);

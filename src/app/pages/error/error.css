@@ -1,3 +1,4 @@
+/* Estilos del componente/p?gina `error`. Define la presentaci?n visual de su plantilla. */
 :host { display: block; }
 .error-page { display: grid; min-height: calc(100dvh - var(--nav-h)); place-items: center; padding: clamp(24px, 6vw, 72px); }
 .error-card { width: min(100%, 620px); padding: clamp(28px, 6vw, 56px); border: 1px solid var(--line); border-radius: 24px; background: radial-gradient(460px circle at 10% 0%, rgba(247,198,90,.08), transparent 70%), var(--surface); box-shadow: 0 24px 80px rgba(0,0,0,.22); }

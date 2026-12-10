@@ -36,6 +36,11 @@ import { SolicitudEmpleadoCard } from '../solicitud-empleado-card/solicitud-empl
   styleUrl: './solicitud-empleado-lista.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudEmpleadoLista: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudEmpleadoLista {
   private readonly api = inject(solicitudEmpleadoService);
   private readonly destroyRef = inject(DestroyRef);

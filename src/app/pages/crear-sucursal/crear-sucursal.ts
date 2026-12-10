@@ -21,6 +21,11 @@ import { sucursalService } from '../../services/sucursal-service';
   styleUrl: './crear-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * CrearSucursalPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class CrearSucursalPage {
   private readonly api = inject(sucursalService);
   private readonly router = inject(Router);

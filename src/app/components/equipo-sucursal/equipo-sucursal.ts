@@ -34,6 +34,11 @@ const ESCALA_TEXTO: Readonly<Record<number, string>> = {
   styleUrl: './equipo-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * EquipoSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class EquipoSucursal {
   private readonly service = inject(empleadoService);
   private readonly apiErrors = inject(apiErrorsService);

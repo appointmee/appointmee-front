@@ -55,6 +55,11 @@ const ETIQUETAS_ESTADO: Readonly<Record<EstadoEntregaChat, string>> = {
   styleUrl: './chat.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Chat: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Chat implements OnDestroy {
   private readonly chatApi = inject(chatService);
   private readonly widget = inject(chatWidgetService);

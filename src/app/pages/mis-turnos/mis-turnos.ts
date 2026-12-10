@@ -7,6 +7,9 @@ import { TurnoDetalleModal } from '../../components/turno-detalle-modal/turno-de
 import { EstadoTurno, TurnoAgendaDTO, TurnoMiniDTO } from '../../models/turno';
 import { turnoService } from '../../services/turno-service';
 
+/**
+ * hoyISO: funci?n de soporte del frontend.
+ */
 function hoyISO(): string {
   const d = new Date();
   const y = d.getFullYear();
@@ -22,6 +25,11 @@ function hoyISO(): string {
   styleUrl: './mis-turnos.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * MisTurnos: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class MisTurnos {
   private readonly turnosApi = inject(turnoService);
   private readonly route = inject(ActivatedRoute);

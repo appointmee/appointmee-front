@@ -17,6 +17,11 @@ import { DsInputComponent } from '../../shared/ui/input/input.component';
   styleUrls: ['../../pages/login/login.css', '../../pages/reset-password/reset-password.css', './cambiar-password.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * CambiarPassword: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class CambiarPassword {
   private auth = inject(authService);
   private router = inject(Router);

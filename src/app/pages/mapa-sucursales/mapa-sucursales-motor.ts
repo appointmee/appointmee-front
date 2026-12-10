@@ -6,29 +6,47 @@ import {
 
 /** Superficie mínima de la Maps JavaScript API que usa esta pantalla. */
 export type PuntoGoogle = unknown;
+/**
+ * Contrato de datos `MapaGoogle` utilizado por el frontend.
+ */
 export interface MapaGoogle {
   setCenter(centro: PuntoGoogle): void;
   fitBounds(bounds: LimitesGoogle, padding?: number): void;
   addListener(evento: string, manejador: () => void): ListenerGoogle;
 }
+/**
+ * Contrato de datos `LimitesGoogle` utilizado por el frontend.
+ */
 export interface LimitesGoogle {
   extend(punto: PuntoGoogle): LimitesGoogle;
   isEmpty(): boolean;
 }
+/**
+ * Contrato de datos `ListenerGoogle` utilizado por el frontend.
+ */
 export interface ListenerGoogle {
   remove(): void;
 }
+/**
+ * Contrato de datos `MarcadorGoogle` utilizado por el frontend.
+ */
 export interface MarcadorGoogle {
   setPosition(posicion: PuntoGoogle): void;
   setIcon(url: string): void;
   setMap(mapa: MapaGoogle | null): void;
   addListener(evento: string, manejador: () => void): ListenerGoogle;
 }
+/**
+ * Contrato de datos `VentanaGoogle` utilizado por el frontend.
+ */
 export interface VentanaGoogle {
   setContent(contenido: Node | string): void;
   open(mapa?: MapaGoogle | null, marcador?: MarcadorGoogle | null): void;
   close(): void;
 }
+/**
+ * Contrato de datos `GoogleMapsApi` utilizado por el frontend.
+ */
 export interface GoogleMapsApi {
   maps: {
     Map: new (elemento: HTMLElement, opciones: Record<string, unknown>) => MapaGoogle;
@@ -42,9 +60,18 @@ export interface GoogleMapsApi {
   };
 }
 
+/**
+ * Tipo `ContenidoVentana` utilizado para tipar datos del frontend.
+ */
 type ContenidoVentana = (sucursal: SucursalMapaDTO) => Node | string;
+/**
+ * Tipo `IconoMarcador` utilizado para tipar datos del frontend.
+ */
 type IconoMarcador = (sucursal: SucursalMapaDTO) => string;
 
+/**
+ * Contrato de datos `EntradaMarcador` utilizado por el frontend.
+ */
 interface EntradaMarcador {
   readonly marcador: MarcadorGoogle;
   readonly sucursal: SucursalMapaDTO;

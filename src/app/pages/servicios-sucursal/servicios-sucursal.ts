@@ -29,6 +29,9 @@ import { ServicioDetalleModal } from '../../components/servicio-detalle-modal/se
 import { formatearDuracionCompacta } from '../../shared/duracion';
 import { mapearErroresFormulario } from '../../shared/errores-formulario';
 
+/**
+ * Contrato de datos `CrearServicioModel` utilizado por el frontend.
+ */
 interface CrearServicioModel {
   nombre: string;
   descripcion: string;
@@ -60,6 +63,11 @@ const LARGO_DESCRIPCION_ESTIMADO = 160;
   styleUrl: './servicios-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ServiciosSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ServiciosSucursal {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

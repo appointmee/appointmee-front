@@ -33,6 +33,9 @@ import { RecomendacionesSucursalesDTO, SucursalMiniDTO } from '../../models/sucu
 import { authService } from '../../services/auth-service';
 import { sucursalService } from '../../services/sucursal-service';
 
+/**
+ * Contrato de datos `SeccionDescubrimiento` utilizado por el frontend.
+ */
 interface SeccionDescubrimiento {
   readonly id: string;
   readonly titulo: string;
@@ -41,6 +44,9 @@ interface SeccionDescubrimiento {
   readonly personal?: boolean;
 }
 
+/**
+ * Contrato de datos `SugerenciasBusqueda` utilizado por el frontend.
+ */
 interface SugerenciasBusqueda {
   readonly termino: string;
   readonly sucursales: readonly SucursalMiniDTO[];
@@ -55,6 +61,11 @@ interface SugerenciasBusqueda {
   styleUrl: './sucursales-descubrimiento.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalesDescubrimiento: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalesDescubrimiento {
   private readonly router = inject(Router);
   private readonly sucursalesService = inject(sucursalService);

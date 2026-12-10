@@ -46,6 +46,9 @@ type EstadoCampo = {
   errors(): readonly { message?: string }[];
 };
 
+/**
+ * Tipo `CampoHorario` utilizado para tipar datos del frontend.
+ */
 type CampoHorario = 'horaApertura' | 'horaCierre';
 
 /** No se consulta Places hasta que haya texto suficiente para sugerir. */
@@ -80,6 +83,11 @@ interface FotoSubida {
   styleUrl: './sucursal-form.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalForm: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalForm {
   private readonly api = inject(sucursalService);
   private readonly http = inject(HttpClient, { optional: true });

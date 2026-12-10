@@ -10,4 +10,9 @@ import { Creditos } from '../../components/creditos/creditos';
   styleUrl: './creditos-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * CreditosPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class CreditosPage {}

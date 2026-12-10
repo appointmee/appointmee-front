@@ -24,6 +24,9 @@ import { SucursalDetalleDTO } from '../../models/sucursal';
 import { sucursalService } from '../../services/sucursal-service';
 import { formatearDireccionResumida } from '../../shared/direccion';
 
+/**
+ * Tipo `CargaResultado` utilizado para tipar datos del frontend.
+ */
 type CargaResultado =
   | { readonly estado: 'ok'; readonly sucursal: SucursalDetalleDTO }
   | { readonly estado: 'no-encontrada' }
@@ -50,6 +53,11 @@ const LARGO_DESCRIPCION_COLGADA = 280;
   styleUrl: './sucursal-detalle.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalDetalle: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalDetalle {
   private readonly service = inject(sucursalService);
   private readonly route = inject(ActivatedRoute);

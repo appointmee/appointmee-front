@@ -29,6 +29,11 @@ import { SucursalMiniDTO } from '../../models/sucursal';
   styleUrl: './carrusel-sucursales.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * CarruselSucursales: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class CarruselSucursales implements AfterViewInit, OnDestroy {
   private readonly trackRef = viewChild<ElementRef<HTMLElement>>('track');
   private readonly bloqueoRuedaMs = 450;

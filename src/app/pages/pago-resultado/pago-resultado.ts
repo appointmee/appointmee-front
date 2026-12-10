@@ -10,4 +10,9 @@ import { ResultadoPago } from '../resultado-pago/resultado-pago';
   styleUrl: '../resultado-pago/resultado-pago.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * PagoResultado: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class PagoResultado extends ResultadoPago {}
