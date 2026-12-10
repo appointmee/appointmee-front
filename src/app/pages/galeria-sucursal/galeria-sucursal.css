@@ -1,3 +1,4 @@
+/* Estilos del componente/p?gina `galeria-sucursal`. Define la presentaci?n visual de su plantilla. */
 :host { display: block; }
 
 .galeria { position: relative; isolation: isolate; overflow: hidden; min-height: calc(100dvh - var(--nav-h)); padding: calc(var(--nav-h) + 40px) 24px 80px; }

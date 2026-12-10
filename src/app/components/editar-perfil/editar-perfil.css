@@ -1,3 +1,4 @@
+/* Estilos del componente/p?gina `editar-perfil`. Define la presentaci?n visual de su plantilla. */
 :host {
   display: block;
   --perfil-borde: color-mix(in srgb, var(--accent) 24%, var(--line));

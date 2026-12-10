@@ -1,3 +1,4 @@
+/* Estilos del componente/p?gina `agenda-turnos.component`. Define la presentaci?n visual de su plantilla. */
 .agenda { display: grid; gap: 14px; }
 .agenda__toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(247, 198, 90, 0.35); border-radius: 12px; background: rgba(247, 198, 90, 0.08); }
 .agenda__mes { display: inline-flex; align-items: center; gap: 10px; }

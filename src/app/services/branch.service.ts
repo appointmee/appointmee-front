@@ -5,6 +5,11 @@ import { BranchCategory, BranchFilters, BranchSummary } from '../models/branch';
 import { backendService } from './backend-service';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * BranchService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class BranchService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${inject(backendService).baseUrl}/sucursales`;

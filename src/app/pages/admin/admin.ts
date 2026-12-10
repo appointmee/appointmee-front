@@ -44,6 +44,9 @@ import {
 } from '../../shared/ui/misc/misc.component';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 
+/**
+ * Tipo `ResultadoLista` utilizado para tipar datos del frontend.
+ */
 type ResultadoLista =
   | { readonly ok: true; readonly pagina: PaginaSolicitudesEmpleadorDTO }
   | { readonly ok: false; readonly error: HttpErrorResponse };
@@ -60,14 +63,23 @@ const SINGULAR_ESTADO: Readonly<Record<EstadoSolicitudEmpleador, string>> = {
   RECHAZADA: 'rechazada',
 };
 
+/**
+ * esEstadoSolicitud: funci?n de soporte del frontend.
+ */
 function esEstadoSolicitud(valor: string): valor is EstadoSolicitudEmpleador {
   return ESTADOS_SOLICITUD.some((estado) => estado === valor);
 }
 
+/**
+ * Tipo `ResultadoSucursales` utilizado para tipar datos del frontend.
+ */
 type ResultadoSucursales =
   | { readonly ok: true; readonly pagina: PaginaSucursalesDTO }
   | { readonly ok: false };
 
+/**
+ * Tipo `ResultadoUsuarios` utilizado para tipar datos del frontend.
+ */
 type ResultadoUsuarios =
   | { readonly ok: true; readonly pagina: PaginaUsuariosAdminDTO }
   | { readonly ok: false };
@@ -91,6 +103,11 @@ function paginaValida(pagina: number, totalPaginas: number): number {
   styleUrl: './admin.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Administracion: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Administracion {
   private readonly api = inject(solicitudEmpleadorService);
   private readonly sucursalesApi = inject(sucursalService);

@@ -43,10 +43,16 @@ const TAMANO_PAGINA = 20;
 
 const LECTURAS: readonly FiltroLecturaNotificacion[] = ['TODAS', 'NO_LEIDAS', 'LEIDAS'];
 
+/**
+ * Contrato de datos `NotificacionVista` utilizado por el frontend.
+ */
 interface NotificacionVista extends NotificacionDTO {
   readonly destino: DestinoNotificacion;
 }
 
+/**
+ * Tipo `ResultadoLista` utilizado para tipar datos del frontend.
+ */
 type ResultadoLista =
   | { readonly ok: true; readonly pagina: PaginaNotificacionesDTO }
   | { readonly ok: false; readonly error: HttpErrorResponse };
@@ -64,6 +70,11 @@ type ResultadoLista =
   styleUrl: './notificaciones.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Notificaciones: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Notificaciones {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

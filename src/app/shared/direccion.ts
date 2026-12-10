@@ -19,10 +19,16 @@ const CODIGO_POSTAL = /^(?:CP\.?\s*)?[A-Za-z]?\d{4}(?:[A-Za-z]{3})?(?:\s+|$)/i;
 const NO_ES_LOCALIDAD =
   /^(?:provincia(?:\s+de)?|prov\.?|pcia\.?|argentina|piso|depto|departamento|dpto|torre|local|entre|esquina)\b/i;
 
+/**
+ * limpiar: funci?n de soporte del frontend.
+ */
 function limpiar(valor: string): string {
   return valor.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * sinCodigoPostal: funci?n de soporte del frontend.
+ */
 function sinCodigoPostal(valor: string): string {
   return limpiar(valor.replace(CODIGO_POSTAL, ''));
 }

@@ -32,6 +32,11 @@ import { EditarPerfil } from '../../components/editar-perfil/editar-perfil';
   styleUrl: './configuracion.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Configuracion: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Configuracion implements OnInit {
   seccion = signal<'cuenta' | 'creditos'>('cuenta');
   seccionCuenta = signal<'verificacion' | 'perfil' | 'password' | 'eliminar'>('verificacion');

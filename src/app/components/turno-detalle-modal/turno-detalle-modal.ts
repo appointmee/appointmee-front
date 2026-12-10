@@ -49,6 +49,9 @@ const ETIQUETAS_ESTADO: Readonly<Record<EstadoTurno, string>> = {
   PAGO_RECHAZADO: 'Pago rechazado',
 };
 
+/**
+ * Contrato de datos `PartesFecha` utilizado por el frontend.
+ */
 interface PartesFecha {
   readonly anio: number;
   readonly mes: number;
@@ -74,6 +77,11 @@ interface PartesFecha {
   styleUrl: './turno-detalle-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * TurnoDetalleModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class TurnoDetalleModal {
   private readonly turnosApi = inject(turnoService);
   private readonly chatApi = inject(chatService);

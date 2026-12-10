@@ -13,6 +13,11 @@ const INTEGRANTES = [
   styleUrl: './creditos.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Creditos: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Creditos {
   readonly titulo = input('Créditos del sistema');
   /** Nivel del encabezado para encajar en la jerarquía de cada pantalla. */

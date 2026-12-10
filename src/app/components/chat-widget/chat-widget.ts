@@ -30,6 +30,11 @@ const CLAVE_ABEJA_VISTA = 'appointmee.chat-abeja-vista';
   styleUrl: './chat-widget.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ChatWidget: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ChatWidget implements OnDestroy {
   private readonly auth = inject(authService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

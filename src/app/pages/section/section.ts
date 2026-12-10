@@ -9,6 +9,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
   styleUrl: './section.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Section: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Section {
   private readonly route = inject(ActivatedRoute);
   private readonly data = toSignal(this.route.data, { requireSync: true });

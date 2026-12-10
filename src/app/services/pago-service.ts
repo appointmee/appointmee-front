@@ -5,6 +5,11 @@ import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
 import { backendService } from './backend-service';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * pagoService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class pagoService {
   private http = inject(HttpClient);
   private api = inject(backendService);

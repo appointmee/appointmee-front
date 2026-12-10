@@ -30,6 +30,9 @@ const MAXIMO_UBICACIONES = 10;
 const LONGITUD_MINIMA_DIRECCION = 3;
 const RETARDO_DEBOUNCE_MS = 350;
 
+/**
+ * Contrato de datos `ErrorFormulario` utilizado por el frontend.
+ */
 interface ErrorFormulario {
   readonly id: string;
   readonly mensaje: string;
@@ -52,6 +55,11 @@ type UbicacionFormulario = UbicacionSolicitudEmpleadorDTO & {
   imports: [DsButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SolicitudEmpleadorModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SolicitudEmpleadorModal {
   readonly enviando = input(false);
   readonly error = input<string | null>(null);

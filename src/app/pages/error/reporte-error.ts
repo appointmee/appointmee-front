@@ -4,6 +4,9 @@ import { catchError, of, timeout } from 'rxjs';
 import { backendService } from '../../services/backend-service';
 import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../../http/error-handling-context';
 
+/**
+ * Contrato de datos `ErrorObservation` utilizado por el frontend.
+ */
 export interface ErrorObservation {
   readonly screen: 'error';
   readonly reference: string | null;
@@ -12,6 +15,11 @@ export interface ErrorObservation {
 }
 
 @Injectable({ providedIn: 'root' })
+/**
+ * ReporteError: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ReporteError {
   private readonly http = inject(HttpClient);
   private readonly backend = inject(backendService);

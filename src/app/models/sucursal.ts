@@ -47,11 +47,17 @@ export interface SucursalPayload {
   readonly fotoPerfil: string | null;
 }
 
+/**
+ * Contrato de datos `SucursalImagenDTO` utilizado por el frontend.
+ */
 export interface SucursalImagenDTO {
   readonly url: string;
   readonly descripcion?: string | null;
 }
 
+/**
+ * Contrato de datos `SucursalDetalleDTO` utilizado por el frontend.
+ */
 export interface SucursalDetalleDTO {
   readonly id: number;
   readonly nombre: string;
@@ -74,6 +80,9 @@ export interface SucursalDetalleDTO {
   readonly permitePagoEnLocal?: boolean;
 }
 
+/**
+ * Contrato de datos `SucursalPayload` utilizado por el frontend.
+ */
 export interface SucursalPayload {
   readonly nombre: string;
   readonly direccion: string | null;

@@ -28,6 +28,11 @@ import { Router, RouterLink } from '@angular/router';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ReservaConfirmada: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ReservaConfirmada {
   private readonly router = inject(Router);
   protected readonly confirmada = this.router.getCurrentNavigation()?.extras.state?.['reservaConfirmada'] === true

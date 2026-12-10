@@ -13,6 +13,11 @@ import { SucursalGaleriaImagenDTO, sucursalService } from '../../services/sucurs
   styleUrl: './galeria-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * GaleriaSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class GaleriaSucursal {
   private readonly api = inject(sucursalService);
   private readonly route = inject(ActivatedRoute);

@@ -19,6 +19,9 @@ export interface SucursalMapaDTO extends SucursalMiniDTO {
   readonly longitud?: number | null;
 }
 
+/**
+ * Contrato de datos `CoordenadasMapa` utilizado por el frontend.
+ */
 export interface CoordenadasMapa {
   readonly lat: number;
   readonly lng: number;
@@ -154,6 +157,9 @@ const ALIAS_DIAS: Readonly<Record<string, string>> = {
   DOMINGO: 'SUNDAY',
 };
 
+/**
+ * Contrato de datos `DiaMapa` utilizado por el frontend.
+ */
 export interface DiaMapa {
   readonly dia: string;
   readonly abreviatura: string;
@@ -176,6 +182,9 @@ export function diasMapa(sucursal: SucursalMapaDTO): readonly DiaMapa[] {
   }));
 }
 
+/**
+ * escaparXml: funci?n de soporte del frontend.
+ */
 function escaparXml(valor: string): string {
   return valor
     .replace(/&/g, '&amp;')
@@ -185,6 +194,9 @@ function escaparXml(valor: string): string {
     .replace(/'/g, '&apos;');
 }
 
+/**
+ * colorToken: funci?n de soporte del frontend.
+ */
 function colorToken(valor: string, respaldo: string): string {
   return /^#[0-9a-f]{3,8}$/i.test(valor) ? valor : respaldo;
 }

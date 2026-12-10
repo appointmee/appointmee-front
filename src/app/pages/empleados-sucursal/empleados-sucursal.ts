@@ -54,6 +54,9 @@ type Resultado<T> =
   | { readonly ok: true; readonly datos: readonly T[] }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
+/**
+ * Tipo `DiasPorEmpleado` utilizado para tipar datos del frontend.
+ */
 type DiasPorEmpleado = ReadonlyMap<number, ReadonlySet<string>>;
 
 /** Conserva el orden de la aplicación y descarta días que no pertenezcan al contrato. */
@@ -62,12 +65,18 @@ function normalizarDias(dias: readonly string[] | null | undefined): readonly st
   return DIAS_SUCURSAL.filter((dia) => dias.includes(dia));
 }
 
+/**
+ * copiarDias: funci?n de soporte del frontend.
+ */
 function copiarDias(dias: DiasPorEmpleado): DiasPorEmpleado {
   return new Map(
     Array.from(dias, ([empleadoId, valores]) => [empleadoId, new Set(valores)] as const),
   );
 }
 
+/**
+ * mismosDias: funci?n de soporte del frontend.
+ */
 function mismosDias(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | undefined): boolean {
   return normalizarDias(Array.from(a ?? [])).join(',') === normalizarDias(Array.from(b ?? [])).join(',');
 }
@@ -87,6 +96,11 @@ function mismosDias(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> |
   styleUrl: './empleados-sucursal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * EmpleadosSucursal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class EmpleadosSucursal {
   private readonly sucursalesApi = inject(sucursalService);
   private readonly empleadosApi = inject(empleadoService);

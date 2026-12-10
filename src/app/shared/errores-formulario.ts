@@ -23,6 +23,9 @@ export const CAMPOS_SUCURSAL = [
   'foto',
 ] as const;
 
+/**
+ * Contrato de datos `ErroresFormulario` utilizado por el frontend.
+ */
 export interface ErroresFormulario {
   /** Mensaje por campo, listo para pintarse debajo del control. */
   readonly campos: Record<string, string>;

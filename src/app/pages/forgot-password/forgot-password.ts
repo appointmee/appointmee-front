@@ -11,6 +11,11 @@ import { authService } from '../../services/auth-service';
   templateUrl: './forgot-password.html',
   styleUrl: '../login/login.css',
 })
+/**
+ * ForgotPasswordPage: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ForgotPasswordPage {
 
   private auth = inject(authService);

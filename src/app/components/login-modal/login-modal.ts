@@ -9,6 +9,11 @@ import { LoginPage } from '../../pages/login/login';
   styleUrl: './login-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * LoginModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class LoginModal {
   destinoRetorno = input.required<string>();
   cerrar = output<void>();

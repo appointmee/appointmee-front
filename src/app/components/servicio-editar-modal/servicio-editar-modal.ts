@@ -68,6 +68,11 @@ interface FotoSubida {
   styleUrl: './servicio-editar-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ServicioEditarModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ServicioEditarModal {
   private readonly api = inject(servicioService);
   private readonly http = inject(HttpClient, { optional: true });

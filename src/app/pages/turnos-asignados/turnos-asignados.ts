@@ -25,6 +25,9 @@ const NOMBRES_DIAS: Readonly<Record<string, string>> = {
   SUNDAY: 'Domingo',
 };
 
+/**
+ * Tipo `ResultadoSucursales` utilizado para tipar datos del frontend.
+ */
 type ResultadoSucursales =
   | {
       readonly ok: true;
@@ -46,6 +49,11 @@ type ResultadoSucursales =
   styleUrl: './turnos-asignados.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * TurnosAsignados: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class TurnosAsignados {
   private readonly sucursalesApi = inject(sucursalService);
   private readonly destroyRef = inject(DestroyRef);

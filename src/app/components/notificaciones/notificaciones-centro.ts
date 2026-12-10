@@ -42,6 +42,9 @@ import {
 /** El panel muestra sólo la primera página; la vista completa se abre con "Ver todas". */
 const LIMITE_NOTIFICACIONES = 20;
 
+/**
+ * Contrato de datos `NotificacionVista` utilizado por el frontend.
+ */
 interface NotificacionVista extends NotificacionDTO {
   readonly destino: DestinoNotificacion;
 }
@@ -65,6 +68,11 @@ const ICONOS = {
   styleUrl: './notificaciones-centro.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * NotificacionesCentro: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class NotificacionesCentro {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

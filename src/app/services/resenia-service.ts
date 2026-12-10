@@ -14,6 +14,11 @@ import { SIN_MANEJO_GLOBAL_DE_ERRORES } from '../http/error-handling-context';
 // CRUD RESENIA
 
 @Injectable({ providedIn: 'root' })
+/**
+ * reseniaService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class reseniaService {
   private readonly api = inject(backendService);
   private readonly http = inject(HttpClient);

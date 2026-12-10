@@ -1,3 +1,6 @@
+/**
+ * Contrato de datos `ApiError` utilizado por el frontend.
+ */
 export interface ApiError {
   readonly status: number;
   readonly message: string;

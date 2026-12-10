@@ -1,3 +1,4 @@
+<!-- Plantilla del componente/p?gina `turnos-sucursal`. Estructura la vista y enlaza bindings de Angular. -->
 <section class="historial" aria-label="Turnos de la sucursal">
   @if (sucursal()?.fotoPerfil && !fotoSucursalFallida()) {
     <img class="historial__fondo-sucursal" [src]="sucursal()?.fotoPerfil" alt="" aria-hidden="true" (error)="marcarFotoSucursalFallida()" />

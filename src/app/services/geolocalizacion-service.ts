@@ -9,17 +9,28 @@ export const GEOLOCALIZACION_NAVEGADOR = new InjectionToken<Geolocation | null>(
   },
 );
 
+/**
+ * Contrato de datos `PosicionCliente` utilizado por el frontend.
+ */
 export interface PosicionCliente {
   readonly lat: number;
   readonly lng: number;
 }
 
+/**
+ * Tipo `FalloGeolocalizacion` utilizado para tipar datos del frontend.
+ */
 export type FalloGeolocalizacion =
   | 'sin-soporte'
   | 'denegado'
   | 'timeout'
   | 'error';
 
+/**
+ * ErrorGeolocalizacion: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ErrorGeolocalizacion extends Error {
   constructor(readonly tipo: FalloGeolocalizacion) {
     super(`geolocalizacion:${tipo}`);

@@ -37,6 +37,11 @@ type PasoEliminacion = 'confirmar' | 'definitivo';
   styleUrl: './servicio-eliminar-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * ServicioEliminarModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ServicioEliminarModal {
   private readonly api = inject(servicioService);
   private readonly destroyRef = inject(DestroyRef);

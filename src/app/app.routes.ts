@@ -11,6 +11,12 @@ import { guestGuard } from './guards/guest-guard';
 
 */
 
+/**
+ * Definici?n de rutas de la aplicaci?n.
+ *
+ * Usa carga diferida (`loadComponent`) para cargar pantallas bajo demanda y asocia
+ * guards, t?tulos y metadatos de acceso/visualizaci?n seg?n corresponda.
+ */
 export const routes: Routes = [
   {
     path: '',

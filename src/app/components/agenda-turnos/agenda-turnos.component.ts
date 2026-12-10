@@ -15,8 +15,14 @@ import { EstadoTurno, TurnoAgendaDTO, EmpleadoAgendaDTO, FiltroEmpleadosAgenda }
 
 registerLocaleData(localeEs);
 
+/**
+ * Tipo `AgendaContexto` utilizado para tipar datos del frontend.
+ */
 export type AgendaContexto = 'cliente' | 'empleado' | 'sucursal';
 
+/**
+ * Contrato de datos `AgendaDiaOpcion` utilizado por el frontend.
+ */
 export interface AgendaDiaOpcion {
   fecha: string; // YYYY-MM-DD
   dia: number;
@@ -33,6 +39,11 @@ export interface AgendaDiaOpcion {
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: LOCALE_ID, useValue: 'es-AR' }],
 })
+/**
+ * AgendaTurnosComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class AgendaTurnosComponent {
   readonly contexto = input<AgendaContexto>('cliente');
   @Input() estadoTurno: EstadoTurno = 'PENDIENTE';

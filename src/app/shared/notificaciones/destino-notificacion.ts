@@ -45,14 +45,23 @@ export const TIPOS_NOTIFICACION: readonly TipoNotificacion[] = [
   'MENSAJE',
 ];
 
+/**
+ * etiquetaTipoNotificacion: funci?n de soporte del frontend.
+ */
 export function etiquetaTipoNotificacion(tipo: TipoNotificacion): string {
   return ETIQUETAS_TIPO[tipo] ?? 'Notificación';
 }
 
+/**
+ * iconoTipoNotificacion: funci?n de soporte del frontend.
+ */
 export function iconoTipoNotificacion(tipo: TipoNotificacion): string {
   return ICONOS_TIPO[tipo] ?? ICONO_SISTEMA;
 }
 
+/**
+ * formatearFechaNotificacion: funci?n de soporte del frontend.
+ */
 export function formatearFechaNotificacion(fecha: string | null): string {
   if (!fecha) return 'Fecha no disponible';
   const fechaParseada = new Date(fecha);
@@ -63,6 +72,9 @@ export function formatearFechaNotificacion(fecha: string | null): string {
   }).format(fechaParseada);
 }
 
+/**
+ * ariaNotificacion: funci?n de soporte del frontend.
+ */
 export function ariaNotificacion(notificacion: NotificacionDTO): string {
   const estado = notificacion.leida ? 'leída' : 'sin leer';
   return `${notificacion.titulo}. ${notificacion.mensaje}. ${estado}. ${formatearFechaNotificacion(notificacion.fecha)}. Abrir notificación.`;

@@ -34,10 +34,16 @@ import { authService } from '../../services/auth-service';
 import { solicitudEmpleadoService } from '../../services/solicitud-empleado-service';
 import { solicitudEmpleadorService } from '../../services/solicitud-empleador-service';
 
+/**
+ * Tipo `ResultadoLista` utilizado para tipar datos del frontend.
+ */
 type ResultadoLista =
   | { readonly ok: true; readonly vista: VistaPreviaSolicitudesEmpleadorDTO }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
+/**
+ * Tipo `ResultadoListaEmpleo` utilizado para tipar datos del frontend.
+ */
 type ResultadoListaEmpleo =
   | { readonly ok: true; readonly vista: VistaPreviaSolicitudesEmpleadoDTO }
   | { readonly ok: false; readonly error: HttpErrorResponse };
@@ -55,6 +61,11 @@ type ResultadoListaEmpleo =
   styleUrl: './solicitudes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Solicitudes: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Solicitudes {
   private readonly api = inject(solicitudEmpleadorService);
   private readonly apiEmpleo = inject(solicitudEmpleadoService);

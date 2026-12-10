@@ -39,6 +39,11 @@ import { SucursalFormDatos, SucursalFormModel } from '../sucursal-form/sucursal-
   styleUrl: './sucursal-editar-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalEditarModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalEditarModal {
   private readonly api = inject(sucursalService);
   private readonly destroyRef = inject(DestroyRef);

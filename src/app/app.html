@@ -1,3 +1,5 @@
+<!-- Plantilla del componente/p?gina `app`. Estructura la vista y enlaza bindings de Angular. -->
+﻿<!-- Shell principal de la aplicación: barra de navegación, contenido enrutado y pie de página. -->
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
 <app-navbar />
@@ -15,9 +17,9 @@
 
 @if (rutaFallida()) {
   <aside class="api-notice" role="alert" aria-live="assertive">
-    <p>No pudimos abrir la página. Revisá tu conexión e intentá de nuevo.</p>
+    <p>No pudimos abrir la pÃ¡gina. RevisÃ¡ tu conexiÃ³n e intentÃ¡ de nuevo.</p>
     <button type="button" [disabled]="reintentando()" (click)="reintentarNavegacion()">
-      {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+      {{ reintentando() ? 'Reintentandoâ€¦' : 'Reintentar' }}
     </button>
   </aside>
 }
@@ -26,3 +28,4 @@
   <router-outlet />
 </main>
 <app-footer />
+

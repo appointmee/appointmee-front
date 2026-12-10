@@ -6,6 +6,11 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, input,
   styleUrl: './cuenta-sin-verificar-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * CuentaSinVerificarModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class CuentaSinVerificarModal {
 
   email = input.required<string>();

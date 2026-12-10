@@ -18,6 +18,9 @@ import { usuarioService } from '../../services/usuario-service';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 import { NotificacionesCentro } from '../notificaciones/notificaciones-centro';
 
+/**
+ * Contrato de datos `NavItem` utilizado por el frontend.
+ */
 interface NavItem {
   readonly label: string;
   readonly path: string;
@@ -54,6 +57,11 @@ const ICONS = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'app-navbar' },
 })
+/**
+ * Navbar: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Navbar {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

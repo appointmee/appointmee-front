@@ -1,3 +1,4 @@
+/* Estilos del componente/p?gina `chat-widget`. Define la presentaci?n visual de su plantilla. */
 .chat-widget {
   position: fixed;
   right: var(--space-6);

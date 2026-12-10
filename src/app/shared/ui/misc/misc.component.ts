@@ -29,6 +29,11 @@ let nextSelectId = 0;
     `.ds-badge{display:inline-block;padding:2px 8px;border-radius:var(--radius-full);font-size:var(--font-size-xs);background:var(--accent-soft);color:var(--accent)}.ds-badge--success{background:var(--success-soft);color:var(--success)}.ds-badge--danger{background:rgba(255,122,122,.15);color:var(--danger)}.ds-badge--info{background:var(--info-soft);color:var(--info)}`,
   ],
 })
+/**
+ * DsBadgeComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsBadgeComponent {
   @Input() variant: 'info' | 'success' | 'danger' | 'default' = 'default';
 }
@@ -42,6 +47,11 @@ export class DsBadgeComponent {
     `.ds-alert{padding:var(--space-3);border-radius:var(--radius-md);border:1px solid var(--danger);background:rgba(255,122,122,.1);color:var(--text)}`,
   ],
 })
+/**
+ * DsAlertComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsAlertComponent {}
 
 @Component({
@@ -58,6 +68,11 @@ export class DsAlertComponent {}
     `.ds-skeleton{background:linear-gradient(90deg,var(--surface),var(--line),var(--surface));background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:var(--radius-md)}@keyframes shimmer{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.ds-skeleton{animation:none}}`,
   ],
 })
+/**
+ * DsSkeletonComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsSkeletonComponent {
   @Input() width = '100%';
   @Input() height = '1rem';
@@ -73,6 +88,11 @@ export class DsSkeletonComponent {
   </div>`,
   styles: [`.ds-empty{text-align:center;padding:var(--space-8);color:var(--muted)}`],
 })
+/**
+ * DsEmptyStateComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsEmptyStateComponent {
   @Input() message = 'Sin resultados';
 }
@@ -103,6 +123,11 @@ export class DsEmptyStateComponent {
     `.ds-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:var(--space-4)}.ds-modal{transform:translateY(var(--ds-modal-offset-y,0px));background:var(--ds-modal-background,var(--surface));border:1px solid var(--ds-modal-border-color,var(--line));border-radius:var(--ds-modal-radius,var(--radius-lg));box-shadow:var(--ds-modal-shadow,var(--shadow-md));padding:var(--ds-modal-padding,var(--space-4));max-width:500px;width:100%;max-height:var(--ds-modal-max-height,90dvh);overflow:auto;overscroll-behavior:contain}.ds-modal:focus-visible{outline:var(--ds-modal-focus-outline,2px solid var(--accent));outline-offset:2px}`,
   ],
 })
+/**
+ * DsModalComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsModalComponent implements AfterViewChecked, OnDestroy {
   private readonly background: HTMLElement[] = [];
   constructor(private readonly host: ElementRef<HTMLElement>) {}
@@ -238,6 +263,11 @@ export class DsModalComponent implements AfterViewChecked, OnDestroy {
     `.ds-pagination__directo input{width:4.5rem;padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface);color:var(--text)}`,
   ],
 })
+/**
+ * DsPaginationComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsPaginationComponent {
   @Input() page = 1;
   @Input() totalPages = 1;
@@ -289,6 +319,11 @@ let nextPaginationId = 0;
     `.ds-toast{position:fixed;bottom:var(--space-4);right:var(--space-4);background:var(--surface);border:1px solid var(--line);padding:var(--space-3);border-radius:var(--radius-md);box-shadow:var(--shadow-md)}`,
   ],
 })
+/**
+ * DsToastComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsToastComponent {}
 
 @Component({
@@ -306,6 +341,11 @@ export class DsToastComponent {}
     `.ds-field{display:flex;flex-direction:column;gap:var(--space-1)}.ds-label{font-size:var(--font-size-sm);color:var(--muted)}.ds-select{padding:var(--space-2);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--surface);color:var(--text)}.ds-select:hover:not(:disabled){border-color:var(--muted)}.ds-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-select:active:not(:disabled){border-color:var(--accent)}.ds-select:disabled{opacity:.6;cursor:not-allowed}.ds-select[aria-invalid=true]{border-color:var(--danger)}.ds-error{color:var(--danger);font-size:var(--font-size-xs)}`,
   ],
 })
+/**
+ * DsSelectComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsSelectComponent implements AfterViewInit {
   @Input() id = `ds-select-${++nextSelectId}`;
   @Input() label = '';
@@ -331,6 +371,11 @@ export class DsSelectComponent implements AfterViewInit {
   template: `<label class="ds-checkbox" [attr.for]="id"><input [id]="id" type="checkbox" [disabled]="disabled" [checked]="checked" [value]="value" (change)="onChange($event)" [attr.aria-invalid]="error ? 'true' : null" [attr.aria-describedby]="error ? id + '-error' : null" /><span><ng-content></ng-content></span></label>@if(error){<span class="ds-error" [id]="id + '-error'" role="alert">{{error}}</span>}`,
   styles: [`.ds-checkbox{display:inline-flex;gap:var(--space-2);align-items:center;cursor:pointer}.ds-checkbox:has(input:disabled){opacity:.6;cursor:not-allowed}.ds-checkbox input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`],
 })
+/**
+ * DsCheckboxComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsCheckboxComponent {
   readonly id = `ds-checkbox-${++nextSelectId}`;
   @Input() disabled = false;
@@ -353,6 +398,11 @@ export class DsCheckboxComponent {
   ></label>@if(error){<span class="ds-error" [id]="id + '-error'" role="alert">{{error}}</span>}`,
   styles: [`.ds-radio{display:inline-flex;gap:var(--space-2);align-items:center;cursor:pointer}.ds-radio:hover input:not(:disabled){accent-color:var(--accent-strong)}.ds-radio:has(input:disabled){opacity:.6;cursor:not-allowed}.ds-radio input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-radio input:active:not(:disabled){transform:scale(.96)}.ds-error{color:var(--danger);font-size:var(--font-size-xs)}`],
 })
+/**
+ * DsRadioComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsRadioComponent {
   readonly id = `ds-radio-${++nextSelectId}`;
   @Input() disabled = false;

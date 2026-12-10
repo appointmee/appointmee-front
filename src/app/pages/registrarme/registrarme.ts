@@ -16,6 +16,11 @@ import { authService } from '../../services/auth-service';
   styleUrls: ['../login/login.css', './registrarme.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Registrarme: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class Registrarme {
   private auth = inject(authService);
   private router = inject(Router);

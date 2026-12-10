@@ -2,6 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 
+/**
+ * Contrato de datos `GoogleMapsConfig` utilizado por el frontend.
+ */
 export interface GoogleMapsConfig {
   readonly apiKey: string;
 }
@@ -20,8 +23,14 @@ export interface GoogleMapsNamespace {
   };
 }
 
+/**
+ * Tipo `GoogleMapsEstado` utilizado para tipar datos del frontend.
+ */
 export type GoogleMapsEstado = 'sin-configurar' | 'cargando' | 'listo' | 'error';
 
+/**
+ * Tipo `GoogleMapsFallo` utilizado para tipar datos del frontend.
+ */
 export type GoogleMapsFallo =
   | 'sin-api-key'
   | 'api-key-invalida'

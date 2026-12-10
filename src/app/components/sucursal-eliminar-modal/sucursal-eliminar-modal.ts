@@ -40,6 +40,11 @@ type PasoEliminacion = 'confirmar' | 'definitivo';
   styleUrl: './sucursal-eliminar-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * SucursalEliminarModal: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class SucursalEliminarModal {
   private readonly api = inject(sucursalService);
   private readonly auth = inject(authService);

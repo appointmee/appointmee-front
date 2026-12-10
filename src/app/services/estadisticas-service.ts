@@ -7,6 +7,11 @@ import type { AdminEstadisticas, EmpleadorEstadisticas } from '../models/estadis
 import { backendService } from './backend-service';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * estadisticasService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class estadisticasService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(backendService);
