@@ -6,11 +6,17 @@ import { authService } from '../services/auth-service';
 import { SIN_MANEJO_GLOBAL_DE_ERRORES } from './error-handling-context';
 import type { FrontendError } from '../models/frontend-error';
 
+/**
+ * Contrato de datos `ApiError` utilizado por el frontend.
+ */
 export interface ApiError extends FrontendError {
   readonly fields: Readonly<Record<string, string>>;
   readonly reference: string;
 }
 
+/**
+ * codeForStatus: funci?n de soporte del frontend.
+ */
 function codeForStatus(status: number): string {
   return status === 0 ? 'NETWORK_ERROR' : `HTTP_${status}`;
 }
@@ -27,6 +33,11 @@ const SAFE_MESSAGES: Readonly<Record<number, string>> = {
 };
 
 @Injectable({ providedIn: 'root' })
+/**
+ * ApiErrors: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class ApiErrors {
   readonly notice = signal<{ error: ApiError } | null>(null);
 

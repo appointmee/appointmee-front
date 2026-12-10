@@ -36,6 +36,9 @@ export interface SolicitudEmpleadorMiniDTO {
   readonly estado?: EstadoSolicitudEmpleador;
 }
 
+/**
+ * Contrato de datos `UsuarioSolicitudEmpleadorDTO` utilizado por el frontend.
+ */
 export interface UsuarioSolicitudEmpleadorDTO {
   readonly id: number;
   readonly nombre: string;
@@ -80,10 +83,16 @@ export const ETIQUETAS_ESTADO_SOLICITUD: Readonly<Record<EstadoSolicitudEmpleado
   RECHAZADA: 'Rechazada',
 };
 
+/**
+ * etiquetaEstadoSolicitud: funci?n de soporte del frontend.
+ */
 export function etiquetaEstadoSolicitud(estado: EstadoSolicitudEmpleador | null | undefined): string {
   return estado ? ETIQUETAS_ESTADO_SOLICITUD[estado] : 'Estado a consultar';
 }
 
+/**
+ * claseEstadoSolicitud: funci?n de soporte del frontend.
+ */
 export function claseEstadoSolicitud(estado: EstadoSolicitudEmpleador | null | undefined): string {
   return estado ? `estado--${estado.toLowerCase()}` : 'estado--desconocido';
 }
@@ -140,6 +149,9 @@ const PAISES_COMUNES =
 const PREFIJO_CALLE =
   /^(?:av|avenida|calle|ruta|rp|rn|autopista|boulevard|blvd|paseo|pasaje|camino|plaza|parque|circunvalaci[oó]n)\b\.?/i;
 
+/**
+ * normalizarSegmento: funci?n de soporte del frontend.
+ */
 function normalizarSegmento(valor: string): string {
   return valor.replace(/\s+/g, ' ').trim();
 }
@@ -157,6 +169,9 @@ export function sinCodigoPostal(valor: string, soloAlfanumerico = false): string
   );
 }
 
+/**
+ * esSegmentoAdministrativo: funci?n de soporte del frontend.
+ */
 function esSegmentoAdministrativo(segmento: string): boolean {
   return (
     SEGMENTO_ADMINISTRATIVO.test(segmento) ||
@@ -246,6 +261,9 @@ export function formatearFechaSolicitud(fecha: string | null | undefined): strin
   }).format(fechaLocal);
 }
 
+/**
+ * inicialesSolicitante: funci?n de soporte del frontend.
+ */
 export function inicialesSolicitante(nombre: string, apellido: string): string {
   return `${nombre.trim().charAt(0)}${apellido.trim().charAt(0)}`.toUpperCase() || 'AM';
 }

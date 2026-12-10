@@ -2,6 +2,11 @@ import { Injectable } from '@angular/core';
 
 
 @Injectable({ providedIn: 'root' })
+/**
+ * backendService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class backendService {
 
   // El frontend estático usa backend local en desarrollo y HTTPS en producción.

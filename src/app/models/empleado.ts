@@ -25,6 +25,9 @@ export interface EmpleadoSucursalDTO extends UsuarioResponseDTO {
   readonly cantidadPuntuaciones: number | null;
 }
 
+/**
+ * Contrato de datos `EmpleadoPayload` utilizado por el frontend.
+ */
 export interface EmpleadoPayload {
   readonly nombre: string;
   readonly apellido: string;

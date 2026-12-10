@@ -34,20 +34,32 @@ export interface ComponenteDireccionGoogle {
   readonly short_name?: string;
 }
 
+/**
+ * Contrato de datos `FormatoTextoGoogle` utilizado por el frontend.
+ */
 interface FormatoTextoGoogle {
   readonly text?: string;
 }
 
+/**
+ * Contrato de datos `PrediccionGoogle` utilizado por el frontend.
+ */
 interface PrediccionGoogle {
   readonly placeId?: string;
   readonly text?: string | FormatoTextoGoogle;
   toPlace(): LugarGoogle;
 }
 
+/**
+ * Contrato de datos `SugerenciaGoogle` utilizado por el frontend.
+ */
 interface SugerenciaGoogle {
   readonly placePrediction?: PrediccionGoogle;
 }
 
+/**
+ * Contrato de datos `ServicioAutocompletadoGoogle` utilizado por el frontend.
+ */
 interface ServicioAutocompletadoGoogle {
   fetchAutocompleteSuggestions(solicitud: {
     input: string;
@@ -56,11 +68,17 @@ interface ServicioAutocompletadoGoogle {
   }): Promise<{ suggestions: readonly SugerenciaGoogle[] }>;
 }
 
+/**
+ * Contrato de datos `UbicacionGoogle` utilizado por el frontend.
+ */
 interface UbicacionGoogle {
   lat(): number;
   lng(): number;
 }
 
+/**
+ * Contrato de datos `LugarGoogle` utilizado por el frontend.
+ */
 interface LugarGoogle {
   readonly id?: string;
   readonly formattedAddress?: string;
@@ -90,6 +108,9 @@ interface NamespacePlaces extends GoogleMapsNamespace {
 const CAMPOS_DETALLE = ['formattedAddress', 'location', 'addressComponents'] as const;
 const TIPOS_DIRECCION = ['street_address'] as const;
 
+/**
+ * textoComponente: funci?n de soporte del frontend.
+ */
 function textoComponente(componente: ComponenteDireccionGoogle | undefined): string {
   return (componente?.text ?? componente?.long_name ?? componente?.short_name ?? '').trim();
 }

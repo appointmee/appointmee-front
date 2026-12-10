@@ -1,3 +1,6 @@
+/**
+ * Contrato de datos `RegistroRequest` utilizado por el frontend.
+ */
 export interface RegistroRequest {
   nombre: string;
   apellido: string;
@@ -5,6 +8,9 @@ export interface RegistroRequest {
   password: string;
 }
 
+/**
+ * Contrato de datos `RegistroModel` utilizado por el frontend.
+ */
 export interface RegistroModel extends RegistroRequest {
   confirmarEmail: string;
   confirmarPassword: string;

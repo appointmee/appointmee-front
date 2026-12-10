@@ -3,6 +3,11 @@ import type { EstadoVerificacion, VerificacionPendiente } from '../models/auth';
 import { verificacionPendienteStorageService } from './verificacion-pendiente-storage-service';
 
 @Injectable({ providedIn: 'root' })
+/**
+ * verificacionPendienteService: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class verificacionPendienteService {
 
   private readonly storage = inject(verificacionPendienteStorageService);

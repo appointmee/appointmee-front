@@ -26,6 +26,11 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, EventEmitter, Hos
     @media (prefers-reduced-motion:reduce) { .ds-spinner { animation:none } }
   `],
 })
+/**
+ * DsButtonComponent: clase del frontend de AppointMee.
+ * 
+ * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
+ */
 export class DsButtonComponent {
   @Input() variant: 'primary' | 'secondary' | 'success' | 'danger' = 'secondary';
   @Input() size: 'sm' | 'md' | 'lg' = 'md';

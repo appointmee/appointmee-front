@@ -9,7 +9,13 @@ import {
 
 /** El backend comparte `EstadoSolicitud` para ambos flujos de solicitudes. */
 export type EstadoSolicitudEmpleado = EstadoSolicitudEmpleador;
+/**
+ * Tipo `TipoSolicitudEmpleado` utilizado para tipar datos del frontend.
+ */
 export type TipoSolicitudEmpleado = 'recibida' | 'enviada';
+/**
+ * Tipo `AccionSolicitudEmpleado` utilizado para tipar datos del frontend.
+ */
 export type AccionSolicitudEmpleado = 'aprobar' | 'rechazar';
 
 export {
@@ -52,6 +58,9 @@ export type VistaPreviaSolicitudesEmpleadoSucursalDTO =
 /** Historial de invitaciones enviadas desde una sucursal: 10 por página. */
 export type PaginaSolicitudesEmpleadoSucursalDTO = PaginaDTO<SolicitudEmpleadoMiniSucursalDTO>;
 
+/**
+ * Contrato de datos `UsuarioSolicitudEmpleadoDTO` utilizado por el frontend.
+ */
 export interface UsuarioSolicitudEmpleadoDTO {
   readonly id: number;
   readonly nombre: string;
@@ -60,6 +69,9 @@ export interface UsuarioSolicitudEmpleadoDTO {
   readonly urlFotoPerfil: string | null;
 }
 
+/**
+ * Contrato de datos `SucursalSolicitudEmpleadoDTO` utilizado por el frontend.
+ */
 export interface SucursalSolicitudEmpleadoDTO {
   readonly id: number;
   readonly nombre: string;
@@ -91,12 +103,18 @@ export interface SolicitudEmpleadoVista {
   readonly fechaSolicitud: string;
 }
 
+/**
+ * Contrato de datos `ResultadoResolucionSolicitudEmpleado` utilizado por el frontend.
+ */
 export interface ResultadoResolucionSolicitudEmpleado {
   readonly id: number;
   readonly estado: EstadoSolicitudEmpleado;
   readonly accion: AccionSolicitudEmpleado;
 }
 
+/**
+ * inicialesDeTexto: funci?n de soporte del frontend.
+ */
 export function inicialesDeTexto(texto: string): string {
   const palabras = texto.trim().split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return 'AM';
@@ -109,6 +127,9 @@ export function inicialesDeTexto(texto: string): string {
   return iniciales.toUpperCase();
 }
 
+/**
+ * vistaSolicitudRecibida: funci?n de soporte del frontend.
+ */
 export function vistaSolicitudRecibida(
   solicitud: SolicitudEmpleadoMiniPropiaDTO,
 ): SolicitudEmpleadoVista {
@@ -123,6 +144,9 @@ export function vistaSolicitudRecibida(
   };
 }
 
+/**
+ * vistaSolicitudEnviada: funci?n de soporte del frontend.
+ */
 export function vistaSolicitudEnviada(
   solicitud: SolicitudEmpleadoMiniSucursalDTO,
 ): SolicitudEmpleadoVista {

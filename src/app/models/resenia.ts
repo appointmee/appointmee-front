@@ -13,6 +13,9 @@ export interface ReseniaDTO {
   readonly empleadoPerteneceASucursal?: boolean;
 }
 
+/**
+ * Contrato de datos `ReseniaPayload` utilizado por el frontend.
+ */
 export interface ReseniaPayload {
   readonly puntuacion: number;
   readonly comentario: string | null;

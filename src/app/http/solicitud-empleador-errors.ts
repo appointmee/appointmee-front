@@ -1,5 +1,11 @@
+/**
+ * Tipo `ContextoSolicitud` utilizado para tipar datos del frontend.
+ */
 type ContextoSolicitud = 'carga' | 'detalle' | 'envio' | 'resolucion';
 
+/**
+ * Contrato de datos `ErrorConRespuesta` utilizado por el frontend.
+ */
 interface ErrorConRespuesta {
   readonly status?: number;
   readonly error?: unknown;
@@ -25,6 +31,9 @@ function textoDelBackend(cuerpo: unknown): string | null {
   return null;
 }
 
+/**
+ * mensajeErrorSolicitud: funci?n de soporte del frontend.
+ */
 export function mensajeErrorSolicitud(error: unknown, contexto: ContextoSolicitud): string {
   const respuesta = (error ?? {}) as ErrorConRespuesta;
   // Solo un HttpErrorResponse tiene `status`. Un TypeError dentro de un pipe
