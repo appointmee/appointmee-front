@@ -11,6 +11,12 @@ import { apiErrorInterceptor } from './http/api-errors-service';
 import { authInterceptor } from './interceptors/auth-interceptor';
 import { authService } from './services/auth-service';
 
+/** 
+ * Configuraci?n global de la aplicaci?n Angular.
+ *
+ * Registra listeners globales de errores, el cliente HTTP con interceptores,
+ * el router con opciones de scroll y la inicializaci?n de sesi?n al arranque.
+ */
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
