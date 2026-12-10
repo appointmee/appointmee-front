@@ -194,7 +194,7 @@ La URL de la API se define en [backend-service.ts](src/app/services/backend-serv
 | Entorno | Dirección |
 | --- | --- |
 | Desarrollo (`localhost` o `127.0.0.1`) | `http://localhost:8080` |
-| Despliegue (otros hostnames) | `https://appointmee-back-production.up.railway.app` |
+| Despliegue (otros hostnames) | `https://appointmee-back-yvem.vercel.app` |
 
 El chat y las notificaciones se conectan a `/ws` mediante WebSocket/STOMP. Si cambia el dominio, revisá la URL del servicio, las políticas CSP y los orígenes permitidos en el backend.
 
@@ -210,6 +210,7 @@ Las credenciales privadas de PostgreSQL, Mercado Pago, Cloudinary y Resend perte
 | `npm run start:maps` | Desarrollo con Google Maps. |
 | `npm run build` | Build de producción. |
 | `npm run build:maps` | Build con Google Maps configurado. |
+| `npm run build:vercel` | Build para Vercel: genera `environment.local.ts` desde `GOOGLE_MAPS_API_KEY`. |
 | `npm test -- --watch=false` | Pruebas unitarias con Vitest. |
 | `npm run e2e:install` | Instalación de Chromium. |
 | `npm run e2e` | Pruebas E2E con Playwright. |
@@ -233,6 +234,16 @@ npm run build
 ```
 
 El resultado se genera en `dist/appointmee/browser/`. Para incluir Google Maps, prepará `environment.local.ts` y ejecutá `npm run build:maps` en el pipeline.
+
+### Vercel
+
+El repositorio está preparado para Vercel (`vercel.json`): instalación con `npm ci`, build con `npm run build:vercel` y salida estática en `dist/appointmee/browser`, con rewrite a `index.html` para las rutas de Angular.
+
+1. Importá el repositorio en Vercel.
+2. En **Project Settings → Environment Variables**, agregá `GOOGLE_MAPS_API_KEY` para Production y Preview.
+3. Desplegá. El build genera `src/environments/environment.local.ts` desde esa variable y compila con `production-local`.
+
+La API se resuelve en `src/app/services/backend-service.ts`; fuera de localhost apunta a `https://appointmee-back-yvem.vercel.app`, por lo que el backend debe permitir CORS desde el dominio de Vercel y sus previews. Revisá la [documentación de infraestructura](docs/infraestructura.md) y la [integración de Google Maps](docs/google-maps.md).
 
 ### Docker
 

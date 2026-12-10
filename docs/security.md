@@ -26,7 +26,7 @@
 
 - Login, registro, recuperación, reset y verificación validan en cliente antes de enviar.
 - La validación del servidor no se puede certificar desde este checkout: el backend no está incluido. Los E2E de este repositorio simulan respuestas HTTP y no sustituyen pruebas o revisión del servidor.
-- La API local es `http://localhost:8080`; fuera de localhost se usa `https://appointmee-vcs2.onrender.com`. Ambos orígenes de despliegue deben mantener validación, rate limits y CORS correctos.
+- La API local es `http://localhost:8080`; fuera de localhost se usa `https://appointmee-back-yvem.vercel.app`. Ambos orígenes de despliegue deben mantener validación, rate limits y CORS correctos.
 
 ## Imágenes
 
