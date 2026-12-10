@@ -21,7 +21,7 @@ Para trabajar con Google Maps en local:
 
 Los comandos habituales `npm start` y `npm run build` siguen usando los archivos sin clave, por lo que la aplicación funciona igual y no descarga Google Maps.
 
-En un despliegue, el pipeline debe generar `src/environments/environment.local.ts` desde un secreto antes de compilar con `npm run build:maps`. Nunca versionar ese archivo ni pegar la clave en `vercel.json`, `index.html`, tests, docs ni ejemplos. Verificar que sigue excluido con:
+En un despliegue, el pipeline debe generar `src/environments/environment.local.ts` desde un secreto antes de compilar con `npm run build:maps`. En Vercel eso lo hace `npm run build:vercel`: `scripts/generar-environment-local.mjs` lee la variable `GOOGLE_MAPS_API_KEY` y escribe el archivo local antes del build. Nunca versionar ese archivo ni pegar la clave en `vercel.json`, `index.html`, tests, docs ni ejemplos. Verificar que sigue excluido con:
 
 ```bash
 git check-ignore -v src/environments/environment.local.ts
