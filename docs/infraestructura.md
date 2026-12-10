@@ -6,16 +6,24 @@
 |---|---|---|
 | Build | Angular CLI 22, builder `@angular/build:application` | Salida estática SPA |
 | Runtime local | `npm start` ejecuta `ng serve --host localhost --port 4200` | Desarrollo local en `http://localhost:4200` |
-| API | `http://localhost:8080` en local; `https://appointmee-vcs2.onrender.com` en otros hosts | Requiere CORS habilitado para el host del frontend |
+| API | `http://localhost:8080` en local; `https://appointmee-back-yvem.vercel.app` en otros hosts | Requiere CORS habilitado para el host del frontend |
 | Hosting | `vercel.json` reescribe cualquier ruta a `/index.html` | Habilita deep links de Angular Router |
 | Assets | `public/` se copia al build; fuentes Geist y logo | Assets estáticos del cliente |
 | CI/CD, backend, datos | No hay workflows, Dockerfile, compose, Terraform, Helm, manifiestos de cloud ni migraciones en este checkout | Topología, escalado, secretos y persistencia no pueden documentarse aquí |
 
 ## Despliegue frontend
 
-La configuración visible sugiere hosting estático en Vercel con rewrite SPA. No define proyecto, comandos de instalación/build/output en Vercel, variables de entorno, dominios, previews ni promoción entre ambientes. El `vercel.json` no crea un proxy a API.
+El hosting es estático en Vercel (`vercel.json`):
 
-Para despliegues reales, separar configuración por entorno (desarrollo, staging, producción), exponer una base URL HTTPS mediante configuración de build/runtime y rechazar explícitamente valores no seguros en producción. La URL del API no debe depender de una constante local. Alinear CORS del backend con los dominios y previews permitidos.
+- `installCommand`: `npm ci`.
+- `buildCommand`: `npm run build:vercel`, que genera `src/environments/environment.local.ts` desde la variable `GOOGLE_MAPS_API_KEY` y compila con la configuración `production-local`.
+- `outputDirectory`: `dist/appointmee/browser` (builder `@angular/build:application`).
+- `rewrites`: cualquier ruta a `/index.html` para los deep links de Angular Router.
+- `headers`: CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy` y `Permissions-Policy`.
+
+La variable `GOOGLE_MAPS_API_KEY` se define en Vercel (Project Settings → Environment Variables) para Production y Preview. Es una clave pública por naturaleza (viaja al navegador), así que debe restringirse en Google Cloud por referrers HTTP y por APIs.
+
+La URL del API está centralizada en `src/app/services/backend-service.ts` (`https://appointmee-back-yvem.vercel.app` fuera de localhost). El backend debe permitir CORS desde el dominio de Vercel y sus previews, y `wss://` para el canal en tiempo real. `vercel.json` no hace proxy a la API.
 
 ## Topología lógica esperada
 

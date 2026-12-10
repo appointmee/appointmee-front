@@ -1,94 +1,281 @@
-<p align="center">
-  <img src="public/appointmee-logo.png" alt="AppointMee" width="140" />
-</p>
+# 🐝 AppointMee — Frontend
 
-<h1 align="center">AppointMee · Frontend</h1>
+![Angular](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white) ![RxJS](https://img.shields.io/badge/RxJS-7.8-B7178C?logo=reactivex&logoColor=white) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
 
-<p align="center">
-  Explorá sucursales, conocé sus servicios y gestioná tu experiencia de turnos desde una aplicación web.
-</p>
+**Encontrá servicios, reservá turnos y administrá tu negocio desde una sola plataforma.**
 
-<p align="center">
-  <img alt="Angular 22" src="https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white" />
-  <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" />
-  <img alt="Vitest" src="https://img.shields.io/badge/tests-Vitest-6E9F18?logo=vitest&logoColor=white" />
-</p>
+[Aplicación web](https://appointmee-front-production.up.railway.app) · [Repositorio backend](https://github.com/appointmee/appointmee-back)
 
-AppointMee es una aplicación web de gestión de turnos y el frontend de un proyecto académico para **Programación IV** de la **Universidad Tecnológica Nacional (UTN)**. Este repositorio contiene la interfaz Angular; la API se desarrolla por separado.
+---
 
-## Qué ofrece
+## 📌 Sobre el proyecto
 
-- Explorar y buscar sucursales, y consultar su información, equipo y reseñas.
-- Ver los servicios disponibles y comenzar el flujo de selección de turno.
-- Crear una cuenta, iniciar sesión, verificar el email y recuperar la contraseña.
-- Acceder a secciones protegidas según la sesión y el rol de la cuenta.
-- Usar vistas adaptables con estados de carga y error para las operaciones principales.
+AppointMee es una aplicación web de gestión de turnos que conecta clientes con establecimientos de distintos rubros. Facilita la búsqueda de servicios y profesionales, la reserva de horarios y la administración de sucursales.
 
-Algunas secciones autenticadas todavía son pantallas de sección y no flujos completos de gestión. El estado de cada flujo se puede comprobar en la implementación y en la [documentación del frontend](docs/README.md).
+Este repositorio contiene la interfaz desarrollada con Angular para el Trabajo Final Integrador de la Tecnicatura Universitaria en Programación de la UTN, Facultad Regional Mar del Plata.
 
-## Requisitos
+---
 
-- Node.js 22.22.3 o superior
-- npm 11 (el proyecto declara `npm@11.17.0`)
-- Backend de AppointMee para probar las operaciones que usan la API
+## 🚀 Funcionalidades principales
 
-## Inicio rápido
+### Clientes y visitantes
+
+- Búsqueda de sucursales por nombre y categoría, con filtros y paginación.
+- Descubrimiento de establecimientos populares, nuevos y recomendados.
+- Detalle de servicios, profesionales, galerías y reseñas.
+- Mapa de sucursales, geolocalización voluntaria e indicaciones para llegar.
+- Reserva de turnos, pago online o presencial y consulta de agenda personal.
+- Cancelación de turnos y reseñas de servicios realizados.
+
+### Empleados
+
+- Consulta de sucursales y turnos asignados.
+- Agenda diaria, filtros por estado y finalización de turnos.
+- Comunicación con clientes a través del chat asociado a la reserva.
+
+### Empleadores
+
+- Creación, edición y baja de sucursales, servicios e imágenes.
+- Gestión de empleados e invitaciones, asignación de servicios y días laborables.
+- Configuración de horarios, cierres excepcionales y pago presencial.
+- Agenda de la sucursal con historial de empleados actuales y desvinculados.
+- Gráficos de demanda, turnos y cancelaciones.
+
+### Administradores
+
+- Gestión de usuarios y sucursales mediante listados paginados.
+- Aprobación y rechazo de solicitudes de empleador.
+- Estadísticas globales del sistema.
+
+### Funciones compartidas
+
+Registro, verificación de email, inicio de sesión, recuperación de contraseña, edición del perfil, notificaciones en tiempo real y chat flotante. La interfaz protege sus rutas según la sesión y los roles del usuario.
+
+---
+
+## 📅 Flujo de reserva
+
+1. Explorar sucursales y seleccionar un servicio.
+2. Elegir un profesional habilitado.
+3. Seleccionar una fecha y un horario disponible.
+4. Iniciar sesión o verificar la cuenta cuando corresponda.
+5. Registrar el turno y elegir Mercado Pago o pago presencial (si está habilitado).
+6. Consultar el resultado y acceder a **Mis turnos**.
+
+La disponibilidad y el estado del turno provienen del backend. El frontend no calcula horarios libres ni confirma pagos por su cuenta.
+
+---
+
+## 🛠️ Tecnologías
+
+| Tecnología | Uso |
+| --- | --- |
+| Angular 22.1 | SPA y componentes standalone. |
+| TypeScript 6 | Tipado y lógica de la aplicación. |
+| Angular Signals y RxJS 7.8 | Estado reactivo y operaciones asíncronas. |
+| Angular Router, Forms y HttpClient | Navegación, formularios y API REST. |
+| CSS y GSAP | Estilos y animaciones. |
+| Apache ECharts / ngx-echarts | Gráficos de estadísticas. |
+| Google Maps y Places | Mapas y búsqueda de direcciones. |
+| STOMP.js | Comunicación mediante WebSocket. |
+| Vitest, jsdom y Playwright | Pruebas unitarias y E2E. |
+| npm, Docker y Nginx | Construcción y despliegue. |
+
+---
+
+## 🏗️ Estructura del proyecto
+
+```text
+appointmee-front/
+├── docs/                 # Documentación técnica
+├── e2e/                  # Pruebas de navegador
+├── public/               # Recursos estáticos
+├── src/
+│   ├── app/
+│   │   ├── components/   # Componentes y modales
+│   │   ├── guards/       # Protección de rutas
+│   │   ├── http/         # Manejo de errores HTTP
+│   │   ├── interceptors/ # Autenticación y tokens
+│   │   ├── models/       # Contratos TypeScript
+│   │   ├── pages/        # Pantallas y flujos
+│   │   ├── security/     # Utilidades de seguridad
+│   │   ├── services/     # API y estado de sesión
+│   │   ├── shared/       # Utilidades y UI compartida
+│   │   ├── app.config.ts
+│   │   └── app.routes.ts
+│   ├── environments/     # Configuración por entorno
+│   └── styles.css
+├── angular.json
+├── package.json
+└── Dockerfile
+```
+
+Se utilizan rutas con carga diferida, componentes standalone, interceptores HTTP, renovación de tokens y guards de autenticación. Las reglas de negocio y los permisos definitivos se validan en el backend.
+
+---
+
+## ⚙️ Instalación local
+
+### 1. Requisitos
+
+- Git.
+- Node.js **22.23.4** (versión indicada en `.nvmrc`).
+- npm 11 (el proyecto declara `npm@11.17.0`).
+- Backend de AppointMee en ejecución.
+
+### 2. Clonar e instalar dependencias
 
 ```bash
 git clone https://github.com/appointmee/appointmee-front.git
 cd appointmee-front
-npm install
+npm ci
+```
+
+Si utilizás nvm, ejecutá `nvm use` antes de instalar las dependencias.
+
+### 3. Iniciar el backend
+
+Seguí las instrucciones del [repositorio backend](https://github.com/appointmee/appointmee-back) para configurar Java, PostgreSQL y los servicios externos. La API local debe estar disponible en `http://localhost:8080`.
+
+### 4. Iniciar Angular
+
+```bash
 npm start
 ```
 
-Abrí [http://localhost:4200](http://localhost:4200). El servidor de desarrollo recarga la aplicación cuando cambiás el código.
+Abrí [http://localhost:4200](http://localhost:4200). La aplicación se recarga automáticamente al modificar el código.
 
-Por defecto, el frontend consume el backend en `http://localhost:8080`. Para usar las funciones conectadas, iniciá el [backend de AppointMee](https://github.com/appointmee/AppointMee). La URL está centralizada en `src/app/services/backend-service.ts`.
+### 5. Habilitar Google Maps (opcional)
 
-## Comandos
+Para utilizar mapas y autocompletado de direcciones, generá una API key de navegador en Google Cloud y habilitá:
+
+- Maps JavaScript API.
+- Places API (New).
+- Maps Embed API.
+
+Copiá la configuración de ejemplo:
+
+**Linux / macOS:**
+
+```bash
+cp src/environments/environment.local.example.ts src/environments/environment.local.ts
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item src/environments/environment.local.example.ts src/environments/environment.local.ts
+```
+
+Editá `src/environments/environment.local.ts` y reemplazá el marcador por tu clave:
+
+```typescript
+export const environment = {
+  googleMaps: {
+    apiKey: 'TU_API_KEY_DE_GOOGLE',
+  },
+};
+```
+
+Iniciá el servidor con:
+
+```bash
+npm run start:maps
+```
+
+> **Importante:** el archivo local está ignorado por Git. La clave de Google Maps queda visible en el navegador, por lo que debe restringirse por API y referrer HTTP en Google Cloud. Sin una clave válida, los mapas y los flujos de selección de direcciones estarán limitados.
+
+---
+
+## 🔗 Configuración de la API
+
+La URL de la API se define en [backend-service.ts](src/app/services/backend-service.ts).
+
+| Entorno | Dirección |
+| --- | --- |
+| Desarrollo (`localhost` o `127.0.0.1`) | `http://localhost:8080` |
+| Despliegue (otros hostnames) | `https://appointmee-back-yvem.vercel.app` |
+
+El chat y las notificaciones se conectan a `/ws` mediante WebSocket/STOMP. Si cambia el dominio, revisá la URL del servicio, las políticas CSP y los orígenes permitidos en el backend.
+
+Las credenciales privadas de PostgreSQL, Mercado Pago, Cloudinary y Resend pertenecen al backend, nunca al frontend.
+
+---
+
+## 🧪 Comandos y pruebas
 
 | Comando | Descripción |
 | --- | --- |
-| `npm start` | Inicia Angular en `http://localhost:4200`. |
-| `npm run start:maps` | Inicia Angular con la API key local de Google Maps (ver [docs/google-maps.md](docs/google-maps.md)). |
-| `npm run build` | Genera el build de producción en `dist/`. |
-| `npm run build:maps` | Genera el build de producción usando la API key local de Google Maps. |
-| `npm test -- --watch=false` | Ejecuta las pruebas unitarias con Vitest y jsdom una vez. |
-| `npm run watch` | Compila en desarrollo y observa cambios. |
+| `npm start` | Servidor local en el puerto 4200. |
+| `npm run start:maps` | Desarrollo con Google Maps. |
+| `npm run build` | Build de producción. |
+| `npm run build:maps` | Build con Google Maps configurado. |
+| `npm run build:vercel` | Build para Vercel: genera `environment.local.ts` desde `GOOGLE_MAPS_API_KEY`. |
+| `npm test -- --watch=false` | Pruebas unitarias con Vitest. |
+| `npm run e2e:install` | Instalación de Chromium. |
+| `npm run e2e` | Pruebas E2E con Playwright. |
 
-Para correr una prueba puntual:
+Para ejecutar las pruebas:
 
 ```bash
-npx ng test --watch=false --include='src/app/pages/servicios/servicios.spec.ts'
+npm test -- --watch=false
+npm run e2e:install
+npm run e2e
 ```
 
-## Estructura del proyecto
+Las pruebas cubren componentes, servicios, autenticación, navegación, búsqueda y pago. Los escenarios E2E críticos simulan respuestas de la API, por lo que no requieren servicios externos reales ni los validan de punta a punta.
 
-```text
-src/app/
-├── components/    # Componentes reutilizables, como la navegación
-├── guards/        # Protección de rutas y control de sesión
-├── http/          # Contexto y presentación de errores HTTP
-├── interceptors/  # Autenticación y tratamiento de solicitudes
-├── models/        # Tipos de datos de la aplicación
-├── pages/         # Pantallas y flujos de usuario
-└── services/      # Comunicación con la API y estado de autenticación
+---
+
+## 📦 Despliegue
+
+```bash
+npm run build
 ```
 
-La aplicación usa componentes standalone y rutas con carga diferida. Los tests están junto a las páginas, servicios y demás unidades que cubren.
+El resultado se genera en `dist/appointmee/browser/`. Para incluir Google Maps, prepará `environment.local.ts` y ejecutá `npm run build:maps` en el pipeline.
 
-## Documentación
+### Vercel
+
+El repositorio está preparado para Vercel (`vercel.json`): instalación con `npm ci`, build con `npm run build:vercel` y salida estática en `dist/appointmee/browser`, con rewrite a `index.html` para las rutas de Angular.
+
+1. Importá el repositorio en Vercel.
+2. En **Project Settings → Environment Variables**, agregá `GOOGLE_MAPS_API_KEY` para Production y Preview.
+3. Desplegá. El build genera `src/environments/environment.local.ts` desde esa variable y compila con `production-local`.
+
+La API se resuelve en `src/app/services/backend-service.ts`; fuera de localhost apunta a `https://appointmee-back-yvem.vercel.app`, por lo que el backend debe permitir CORS desde el dominio de Vercel y sus previews. Revisá la [documentación de infraestructura](docs/infraestructura.md) y la [integración de Google Maps](docs/google-maps.md).
+
+### Docker
+
+```bash
+docker build -t appointmee-front .
+docker run --rm -p 8081:80 appointmee-front
+```
+
+El Dockerfile compila con Node.js y sirve la aplicación con Nginx. Para usar la API local desde `http://localhost:8081`, agregá ese origen a la configuración CORS y WebSocket del backend. El Dockerfile estándar compila sin la clave local de Maps.
+
+El repositorio también incluye `vercel.json` con reescrituras SPA y cabeceras de seguridad. Si utilizás ese despliegue, revisá la política `geolocation=()` antes de habilitar la función de compartir ubicación, además de CSP y HTTPS/WSS.
+
+---
+
+## 📚 Documentación
 
 - [Índice de documentación](docs/README.md)
 - [Arquitectura y rutas](docs/arquitectura.md)
-- [Contratos de API consumidos](docs/contratos-api.md)
-- [Infraestructura y despliegue](docs/infraestructura.md)
-- [Pendientes y decisiones](docs/pendientes.md)
+- [Contratos de API](docs/contratos-api.md)
+- [Google Maps](docs/google-maps.md)
+- [Sistema de diseño](docs/design-system.md)
+- [Seguridad](docs/security.md)
 
-## Despliegue
+Estos documentos incluyen etapas anteriores; ante diferencias, prevalece el código vigente.
 
-El repositorio incluye `vercel.json` con una regla de rewrite para que las rutas de la aplicación Angular funcionen al abrirlas directamente. La configuración actual del cliente apunta a `http://localhost:8080`; revisá la [documentación de infraestructura](docs/infraestructura.md) antes de publicar para confirmar la configuración de API adecuada al entorno.
+---
 
-## Licencia
+## 👨‍💻 Equipo de desarrollo
 
-Proyecto académico. No se encontró un archivo de licencia en este repositorio.
+- [Giovanni Morro Bai](https://github.com/giovannimb1)
+- [Gonzalo Leonel López](https://github.com/gonnnza)
+
+**Universidad Tecnológica Nacional — Facultad Regional Mar del Plata**
+
+Tecnicatura Universitaria en Programación · Trabajo Final Integrador · 2026
