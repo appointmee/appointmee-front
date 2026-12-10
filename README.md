@@ -4,7 +4,7 @@
 
 **Encontrá servicios, reservá turnos y administrá tu negocio desde una sola plataforma.**
 
-[Aplicación web](https://appointmee-front-production.up.railway.app) · [Repositorio backend](https://github.com/appointmee/appointmee-back)
+[Aplicación web](https://appointmee.duckdns.org) · [Repositorio backend](https://github.com/appointmee/appointmee-back)
 
 ---
 
