@@ -113,7 +113,7 @@ export class Chat implements OnDestroy {
   });
 
   protected readonly puedeEnviar = computed(
-    () => !this.enviando() && !this.detalleCargando() && !this.errorHistorial(),
+    () => this.conectado() && !this.enviando() && !this.detalleCargando() && !this.errorHistorial(),
   );
 
   private readonly idPropio = computed(() => this.auth.perfil()?.id ?? null);
@@ -309,6 +309,13 @@ export class Chat implements OnDestroy {
     this.errorEnvio.set(null);
 
     if (id !== undefined) this.focoPendiente.set(id);
+  }
+
+  protected alPulsarTecla(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    if (event.repeat || this.detalleCargando() || this.errorHistorial()) return;
+    this.enviarMensaje();
   }
 
   enviarMensaje(event?: Event): void {

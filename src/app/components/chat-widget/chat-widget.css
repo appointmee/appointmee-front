@@ -231,6 +231,25 @@
   }
 }
 
+@media (max-height: 480px) {
+  .chat-widget {
+    --chat-margen: var(--space-3);
+  }
+
+  .chat-widget__header {
+    padding-block: var(--space-1);
+  }
+
+  .chat-widget__header h2 {
+    font-size: var(--font-size-md);
+  }
+
+  .chat-widget__cerrar {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat-widget * {
     transition: none;

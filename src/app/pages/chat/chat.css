@@ -377,19 +377,43 @@ textarea:focus-visible {
 
 .hilo__form {
   display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-1) var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
 
-textarea {
+.hilo__form textarea {
+  box-sizing: border-box;
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+  min-height: 2.5rem;
+  max-height: min(5rem, 18dvh);
+  field-sizing: content;
+  padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  resize: vertical;
+  overflow-y: auto;
+  resize: none;
   background: var(--page-bg);
   color: var(--text);
+  line-height: 1.35;
+}
+
+.hilo__enviar {
+  min-height: 2.5rem;
+  padding-inline: var(--space-3);
+}
+
+.hilo__form > .aviso,
+.hilo__form > .campo__ayuda,
+.hilo__form > .campo__error {
+  grid-column: 1 / -1;
+}
+
+.hilo__form > .aviso {
+  padding: var(--space-1) var(--space-2);
 }
 
 textarea[aria-invalid='true'] {
@@ -428,7 +452,16 @@ textarea[aria-invalid='true'] {
 }
 
 .campo__ayuda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
   color: var(--muted);
+}
+
+.campo__ayuda > span:last-child {
+  margin-inline-start: auto;
+  white-space: nowrap;
 }
 
 .campo__error {
@@ -550,6 +583,55 @@ textarea[aria-invalid='true'] {
 @keyframes chat-shimmer {
   to {
     background-position: -200% 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .hilo {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+}
+
+@media (max-height: 480px) {
+  .hilo,
+  .hilo__header {
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .hilo__titulo h2 {
+    font-size: var(--font-size-md);
+  }
+
+  .hilo__foto {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 540px) {
+  .hilo__header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .hilo__barra {
+    grid-area: 1 / 2;
+  }
+
+  .hilo__sucursal {
+    grid-area: 1 / 1;
+  }
+
+  .hilo__participantes {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (pointer: coarse) {
+  .campo__ayuda > span:first-child {
+    display: none;
   }
 }
 

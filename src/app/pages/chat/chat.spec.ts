@@ -380,6 +380,41 @@ describe('Chat (US-CHAT-04)', () => {
     expect(realtime.enviar).not.toHaveBeenCalled();
   });
 
+  it('envía con Enter, respeta Shift + Enter y evita envíos durante la composición o repetición', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+    escribir('Hola\n¿Cómo estás?');
+
+    const textarea = html.querySelector('textarea')!;
+    for (const opciones of [{ shiftKey: true }, { isComposing: true }, { repeat: true }]) {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...opciones }));
+    }
+    expect(realtime.enviar).not.toHaveBeenCalled();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    textarea.dispatchEvent(enter);
+    fixture.detectChanges();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(realtime.enviar).toHaveBeenCalledExactlyOnceWith('Hola\n¿Cómo estás?');
+
+    const shiftEnter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, shiftKey: true });
+    textarea.dispatchEvent(shiftEnter);
+    expect(shiftEnter.defaultPrevented).toBe(false);
+  });
+
+  it('deshabilita el botón y rechaza Enter mientras STOMP no está conectado', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+    realtime.conectado.set(false);
+    escribir('Hola');
+
+    expect(html.querySelector<HTMLButtonElement>('.hilo__enviar')?.disabled).toBe(true);
+    html.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    fixture.detectChanges();
+    expect(realtime.enviar).not.toHaveBeenCalled();
+    expect(html.textContent).toContain('Todavía no estamos conectados');
+  });
+
   it('bloquea envíos duplicados y los habilita cuando llega el eco del backend', () => {
     flushLista();
     abrirPrimeraConversacion();

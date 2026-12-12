@@ -259,36 +259,38 @@
           <textarea
             id="chat-mensaje"
             name="mensaje"
-            rows="3"
+            rows="1"
             [value]="texto()"
             (input)="texto.set($any($event.target).value)"
+            (keydown)="alPulsarTecla($event)"
             [attr.maxlength]="limiteMensaje"
             [attr.aria-invalid]="errorValidacion() ? 'true' : null"
-            [attr.aria-describedby]="errorValidacion() ? 'chat-mensaje-error' : 'chat-mensaje-ayuda'"
+            [attr.aria-describedby]="errorValidacion() ? 'chat-mensaje-error chat-mensaje-ayuda' : 'chat-mensaje-ayuda'"
             placeholder="Escribí un mensaje…"
           ></textarea>
+          <button
+            dsButton
+            variant="primary"
+            size="sm"
+            type="submit"
+            class="hilo__enviar"
+            [disabled]="!puedeEnviar()"
+            [loading]="enviando()"
+          >
+            Enviar
+          </button>
 
           @if (errorValidacion()) {
             <p class="campo__error" id="chat-mensaje-error" role="alert">{{ errorValidacion() }}</p>
-          } @else {
-            <p class="campo__ayuda" id="chat-mensaje-ayuda">
-              Máximo {{ limiteMensaje }} caracteres.
-            </p>
           }
+          <p class="campo__ayuda" id="chat-mensaje-ayuda">
+            <span>Enter para enviar · Mayús + Enter para saltar de línea</span>
+            <span><span class="sr-only">Caracteres usados: </span>{{ texto().length }} / {{ limiteMensaje }}</span>
+          </p>
 
           @if (errorEnvio()) {
             <div class="aviso aviso--error" role="alert">{{ errorEnvio() }}</div>
           }
-
-          <button
-            dsButton
-            type="submit"
-            class="boton"
-            [disabled]="!puedeEnviar()"
-            [attr.aria-busy]="enviando()"
-          >
-            {{ enviando() ? 'Enviando…' : 'Enviar' }}
-          </button>
         </form>
       }
     </section>
