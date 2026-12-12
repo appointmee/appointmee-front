@@ -20,7 +20,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription, catchError, finalize, firstValueFrom, map, tap, throwError } from 'rxjs';
 
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
-import { DsModalComponent } from '../../shared/ui/misc/misc.component';
+import { DsCheckboxComponent, DsModalComponent } from '../../shared/ui/misc/misc.component';
 import { humanizarCategoria } from '../../models/solicitud-empleado';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 import { formatearDireccionResumida } from '../../shared/direccion';
@@ -38,6 +38,7 @@ import {
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
 import { pagoService } from '../../services/pago-service';
+import { reseniaService } from '../../services/resenia-service';
 import { turnoService } from '../../services/turno-service';
 
 const LIMITE_RESENIA = 220;
@@ -76,7 +77,7 @@ interface PartesFecha {
  */
 @Component({
   selector: 'app-turno-detalle-modal',
-  imports: [DsButtonComponent, DsModalComponent, RouterLink],
+  imports: [DsButtonComponent, DsCheckboxComponent, DsModalComponent, RouterLink],
   templateUrl: './turno-detalle-modal.html',
   styleUrl: './turno-detalle-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +91,7 @@ export class TurnoDetalleModal {
   private readonly turnosApi = inject(turnoService);
   private readonly chatApi = inject(chatService);
   private readonly pagosApi = inject(pagoService);
+  private readonly reseniasApi = inject(reseniaService);
   private readonly widget = inject(chatWidgetService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formatoMoneda = new Intl.NumberFormat('es-AR', {
@@ -211,6 +213,34 @@ export class TurnoDetalleModal {
   private pagoRevision = 0;
 
   protected readonly reseniaExpandida = signal(false);
+  protected readonly puntuaciones = [1, 2, 3, 4, 5];
+  protected readonly comentarioMinimo = 8;
+  protected readonly comentarioMaximo = 400;
+  protected readonly pasoResenia = signal<'formulario' | 'confirmacion' | null>(null);
+  protected readonly puntuacionNueva = signal<number | null>(null);
+  protected readonly comentarioNuevo = signal('');
+  protected readonly incluirEmpleado = signal(false);
+  protected readonly reseniaIntentada = signal(false);
+  protected readonly reseniaEnviando = signal(false);
+  protected readonly reseniaPublicada = signal(false);
+  protected readonly errorResenia = signal<string | null>(null);
+  protected readonly comentarioReseniaNuevo = computed(() => this.comentarioNuevo().trim());
+  protected readonly errorPuntuacion = computed(() =>
+    this.reseniaIntentada() && this.puntuacionNueva() === null ? 'Elegí una puntuación.' : null,
+  );
+  protected readonly errorComentario = computed(() => {
+    const longitud = this.comentarioReseniaNuevo().length;
+    return this.reseniaIntentada() && longitud > 0 && longitud < this.comentarioMinimo
+      ? `El comentario debe tener al menos ${this.comentarioMinimo} caracteres.`
+      : null;
+  });
+  protected readonly puedeReseniar = computed(() => {
+    const propio = this.detalleCliente();
+    return propio?.estadoTurno === 'REALIZADO' && !propio.resenia &&
+      !this.reseniaPublicada() && !this.detalleCargando() && !this.detalleError();
+  });
+  private readonly tituloPasoResenia = viewChild<ElementRef<HTMLElement>>('tituloPasoResenia');
+  private readonly focoPasoResenia = afterRenderEffect(() => this.tituloPasoResenia()?.nativeElement.focus());
   private readonly reseniaSection = viewChild<ElementRef<HTMLElement>>('reseniaSection');
   private readonly scrollResenia = afterRenderEffect({
     write: () => {
@@ -464,6 +494,84 @@ export class TurnoDetalleModal {
     this.reseniaExpandida.update((expandida) => !expandida);
   }
 
+  protected abrirResenia(): void {
+    if (!this.puedeReseniar()) return;
+    this.pasoResenia.set('formulario');
+  }
+
+  protected cancelarResenia(): void {
+    this.pasoResenia.set(null);
+    this.puntuacionNueva.set(null);
+    this.comentarioNuevo.set('');
+    this.incluirEmpleado.set(false);
+    this.reseniaIntentada.set(false);
+    this.reseniaEnviando.set(false);
+    this.errorResenia.set(null);
+  }
+
+  protected revisarResenia(formulario: HTMLFormElement): void {
+    this.reseniaIntentada.set(true);
+    if (this.errorPuntuacion()) {
+      formulario.querySelector<HTMLInputElement>('input[name="resenia-puntuacion"]')?.focus();
+    } else if (this.errorComentario()) {
+      formulario.querySelector('textarea')?.focus();
+    } else {
+      this.pasoResenia.set('confirmacion');
+    }
+  }
+
+  protected editarResenia(): void {
+    this.errorResenia.set(null);
+    this.pasoResenia.set('formulario');
+  }
+
+  protected publicarResenia(): void {
+    const turno = this.turnoActual();
+    const puntuacion = this.puntuacionNueva();
+    if (!turno || !this.puedeReseniar() || this.pasoResenia() !== 'confirmacion'
+      || this.reseniaEnviando() || puntuacion === null) return;
+
+    const revision = this.revision;
+    this.reseniaEnviando.set(true);
+    this.errorResenia.set(null);
+    this.reseniasApi.crearParaTurno(turno.id, {
+      puntuacion,
+      comentario: this.comentarioReseniaNuevo() || null,
+      incluirEmpleado: this.incluirEmpleado(),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (revision !== this.revision) return;
+        this.cancelarResenia();
+        this.reseniaPublicada.set(true);
+        this.recargarDetalle();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (revision !== this.revision) return;
+        this.reseniaEnviando.set(false);
+        switch (error.status) {
+          case 0:
+            this.errorResenia.set('No pudimos conectarnos. Revisá tu conexión e intentá nuevamente.');
+            break;
+          case 400:
+            this.errorResenia.set('Revisá la puntuación y el comentario ingresados.');
+            break;
+          case 403:
+            this.errorResenia.set('No tenés permisos para publicar esta reseña.');
+            break;
+          case 404:
+            this.errorResenia.set('No encontramos el turno para publicar la reseña.');
+            break;
+          case 409:
+            this.errorResenia.set('El turno ya fue reseñado o todavía no está realizado.');
+            this.recargarDetalle();
+            break;
+          default:
+            this.errorResenia.set('No pudimos publicar tu reseña. Probá de nuevo.');
+        }
+      },
+    });
+  }
+
   protected solicitarFinalizar(): void {
     if (
       !this.puedeFinalizar() ||
@@ -603,6 +711,8 @@ export class TurnoDetalleModal {
     this.detalleSub?.unsubscribe();
     const revision = ++this.revision;
 
+    this.cancelarResenia();
+    this.reseniaPublicada.set(false);
     this.detalle.set(null);
     this.detalleError.set(null);
     this.detalleCargando.set(true);
@@ -674,6 +784,8 @@ export class TurnoDetalleModal {
 
   private limpiar(): void {
     this.cancelarDetalle();
+    this.cancelarResenia();
+    this.reseniaPublicada.set(false);
     this.detalle.set(null);
     this.detalleError.set(null);
     this.detalleCargando.set(false);
