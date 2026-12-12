@@ -3,20 +3,24 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   EventEmitter,
   Input,
   Output,
+  afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Subscription, finalize, firstValueFrom, map, tap } from 'rxjs';
+import { Subscription, catchError, finalize, firstValueFrom, map, tap, throwError } from 'rxjs';
 
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
-import { DsModalComponent } from '../../shared/ui/misc/misc.component';
+import { DsCheckboxComponent, DsModalComponent } from '../../shared/ui/misc/misc.component';
 import { humanizarCategoria } from '../../models/solicitud-empleado';
 import { fotoPerfilDe } from '../../shared/foto-perfil';
 import { formatearDireccionResumida } from '../../shared/direccion';
@@ -34,6 +38,7 @@ import {
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
 import { pagoService } from '../../services/pago-service';
+import { reseniaService } from '../../services/resenia-service';
 import { turnoService } from '../../services/turno-service';
 
 const LIMITE_RESENIA = 220;
@@ -72,7 +77,7 @@ interface PartesFecha {
  */
 @Component({
   selector: 'app-turno-detalle-modal',
-  imports: [DsButtonComponent, DsModalComponent, RouterLink],
+  imports: [DsButtonComponent, DsCheckboxComponent, DsModalComponent, RouterLink],
   templateUrl: './turno-detalle-modal.html',
   styleUrl: './turno-detalle-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +91,7 @@ export class TurnoDetalleModal {
   private readonly turnosApi = inject(turnoService);
   private readonly chatApi = inject(chatService);
   private readonly pagosApi = inject(pagoService);
+  private readonly reseniasApi = inject(reseniaService);
   private readonly widget = inject(chatWidgetService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formatoMoneda = new Intl.NumberFormat('es-AR', {
@@ -118,6 +124,7 @@ export class TurnoDetalleModal {
   readonly sucursal = input<SucursalDetalleDTO | null>(null);
   readonly sucursalCargando = input(false);
   readonly sucursalError = input<string | null>(null);
+  readonly scrollAResenia = input(false);
 
   /** Rol del usuario que visualiza el detalle. Determina las acciones disponibles. */
   @Input() rol: 'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR' = 'EMPLEADOR';
@@ -132,6 +139,7 @@ export class TurnoDetalleModal {
   protected readonly detalle = signal<TurnoEmpleadorDetalleDTO | null>(null);
   /** Detalle original del cliente: conserva el plazo de pago que calcula el backend. */
   private readonly detalleCliente = signal<TurnoClienteDetalleDTO | null>(null);
+  protected readonly rolDetalle = computed(() => this.detalleCliente() ? 'CLIENTE' : this.rol);
   protected readonly detalleCargando = signal(false);
   protected readonly detalleError = signal<string | null>(null);
   protected readonly detalleReintentando = signal(false);
@@ -204,6 +212,42 @@ export class TurnoDetalleModal {
   private pagoRevision = 0;
 
   protected readonly reseniaExpandida = signal(false);
+  protected readonly puntuaciones = [1, 2, 3, 4, 5];
+  protected readonly comentarioMinimo = 8;
+  protected readonly comentarioMaximo = 400;
+  protected readonly pasoResenia = signal<'formulario' | 'confirmacion' | null>(null);
+  protected readonly puntuacionNueva = signal<number | null>(null);
+  protected readonly comentarioNuevo = signal('');
+  protected readonly incluirEmpleado = signal(false);
+  protected readonly reseniaIntentada = signal(false);
+  protected readonly reseniaEnviando = signal(false);
+  protected readonly reseniaPublicada = signal(false);
+  protected readonly errorResenia = signal<string | null>(null);
+  protected readonly comentarioReseniaNuevo = computed(() => this.comentarioNuevo().trim());
+  protected readonly errorPuntuacion = computed(() =>
+    this.reseniaIntentada() && this.puntuacionNueva() === null ? 'Elegí una puntuación.' : null,
+  );
+  protected readonly errorComentario = computed(() => {
+    const longitud = this.comentarioReseniaNuevo().length;
+    return this.reseniaIntentada() && longitud > 0 && longitud < this.comentarioMinimo
+      ? `El comentario debe tener al menos ${this.comentarioMinimo} caracteres.`
+      : null;
+  });
+  protected readonly puedeReseniar = computed(() => {
+    const detalle = this.detalle();
+    return detalle?.esClientePropietario === true && detalle.estadoTurno === 'REALIZADO' && !detalle.resenia &&
+      !this.reseniaPublicada() && !this.detalleCargando() && !this.detalleError();
+  });
+  private readonly tituloPasoResenia = viewChild<ElementRef<HTMLElement>>('tituloPasoResenia');
+  private readonly focoPasoResenia = afterRenderEffect(() => this.tituloPasoResenia()?.nativeElement.focus());
+  private readonly reseniaSection = viewChild<ElementRef<HTMLElement>>('reseniaSection');
+  private readonly scrollResenia = afterRenderEffect({
+    write: () => {
+      if (!this.scrollAResenia()) return;
+      const modal = this.reseniaSection()?.nativeElement.closest<HTMLElement>('.ds-modal');
+      if (modal) modal.scrollTop = modal.scrollHeight;
+    },
+  });
 
   protected readonly detalleTitulo = computed(
     () =>
@@ -251,7 +295,7 @@ export class TurnoDetalleModal {
    * las mismas reglas con su propio reloj.
    */
   protected readonly puedeCancelar = computed(() => {
-    if (this.rol !== 'CLIENTE') return this.detalleEstado() === 'CONFIRMADO';
+    if (this.rolDetalle() !== 'CLIENTE') return this.detalleEstado() === 'CONFIRMADO';
 
     const estado = this.detalleEstado();
     const detalle = this.detalle();
@@ -262,7 +306,7 @@ export class TurnoDetalleModal {
   });
 
   protected readonly motivoCancelar = computed(() => {
-    if (this.rol !== 'CLIENTE') {
+    if (this.rolDetalle() !== 'CLIENTE') {
       return this.detalleEstado() !== 'CONFIRMADO' ? 'El turno no está confirmado' : null;
     }
 
@@ -291,7 +335,7 @@ export class TurnoDetalleModal {
    * lo muestra mientras el turno siga PENDIENTE.
    */
   protected readonly pagoVencido = computed(() => {
-    if (this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return false;
+    if (this.rolDetalle() !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return false;
     const detalle = this.detalleCliente();
     const minutos = detalle?.minutosVencimientoPago;
     if (!detalle || typeof minutos !== 'number' || minutos <= 0) return false;
@@ -300,7 +344,7 @@ export class TurnoDetalleModal {
   });
 
   protected readonly permitePagoLocalSucursal = computed(() =>
-    this.rol === 'CLIENTE'
+    this.rolDetalle() === 'CLIENTE'
     && this.detalleEstado() === 'PENDIENTE'
     && this.detalle()?.sucursal?.permitePagoEnLocal === true,
   );
@@ -413,7 +457,7 @@ export class TurnoDetalleModal {
 
   protected async pagarTurnoPendiente(): Promise<void> {
     const turno = this.turnoActual();
-    if (!turno || this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return;
+    if (!turno || this.rolDetalle() !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return;
     if (this.pagando() || this.confirmandoPagoLocal()) return;
 
     if (this.plazoPagoVencidoAhora()) {
@@ -447,6 +491,84 @@ export class TurnoDetalleModal {
 
   protected alternarResenia(): void {
     this.reseniaExpandida.update((expandida) => !expandida);
+  }
+
+  protected abrirResenia(): void {
+    if (!this.puedeReseniar()) return;
+    this.pasoResenia.set('formulario');
+  }
+
+  protected cancelarResenia(): void {
+    this.pasoResenia.set(null);
+    this.puntuacionNueva.set(null);
+    this.comentarioNuevo.set('');
+    this.incluirEmpleado.set(false);
+    this.reseniaIntentada.set(false);
+    this.reseniaEnviando.set(false);
+    this.errorResenia.set(null);
+  }
+
+  protected revisarResenia(formulario: HTMLFormElement): void {
+    this.reseniaIntentada.set(true);
+    if (this.errorPuntuacion()) {
+      formulario.querySelector<HTMLInputElement>('input[name="resenia-puntuacion"]')?.focus();
+    } else if (this.errorComentario()) {
+      formulario.querySelector('textarea')?.focus();
+    } else {
+      this.pasoResenia.set('confirmacion');
+    }
+  }
+
+  protected editarResenia(): void {
+    this.errorResenia.set(null);
+    this.pasoResenia.set('formulario');
+  }
+
+  protected publicarResenia(): void {
+    const turno = this.turnoActual();
+    const puntuacion = this.puntuacionNueva();
+    if (!turno || !this.puedeReseniar() || this.pasoResenia() !== 'confirmacion'
+      || this.reseniaEnviando() || puntuacion === null) return;
+
+    const revision = this.revision;
+    this.reseniaEnviando.set(true);
+    this.errorResenia.set(null);
+    this.reseniasApi.crearParaTurno(turno.id, {
+      puntuacion,
+      comentario: this.comentarioReseniaNuevo() || null,
+      incluirEmpleado: this.incluirEmpleado(),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (revision !== this.revision) return;
+        this.cancelarResenia();
+        this.reseniaPublicada.set(true);
+        this.recargarDetalle();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (revision !== this.revision) return;
+        this.reseniaEnviando.set(false);
+        switch (error.status) {
+          case 0:
+            this.errorResenia.set('No pudimos conectarnos. Revisá tu conexión e intentá nuevamente.');
+            break;
+          case 400:
+            this.errorResenia.set('Revisá la puntuación y el comentario ingresados.');
+            break;
+          case 403:
+            this.errorResenia.set('No tenés permisos para publicar esta reseña.');
+            break;
+          case 404:
+            this.errorResenia.set('No encontramos el turno para publicar la reseña.');
+            break;
+          case 409:
+            this.errorResenia.set('El turno ya fue reseñado o todavía no está realizado.');
+            this.recargarDetalle();
+            break;
+          default:
+            this.errorResenia.set('No pudimos publicar tu reseña. Probá de nuevo.');
+        }
+      },
+    });
   }
 
   protected solicitarFinalizar(): void {
@@ -588,6 +710,8 @@ export class TurnoDetalleModal {
     this.detalleSub?.unsubscribe();
     const revision = ++this.revision;
 
+    this.cancelarResenia();
+    this.reseniaPublicada.set(false);
     this.detalle.set(null);
     this.detalleError.set(null);
     this.detalleCargando.set(true);
@@ -659,6 +783,8 @@ export class TurnoDetalleModal {
 
   private limpiar(): void {
     this.cancelarDetalle();
+    this.cancelarResenia();
+    this.reseniaPublicada.set(false);
     this.detalle.set(null);
     this.detalleError.set(null);
     this.detalleCargando.set(false);
@@ -682,14 +808,19 @@ export class TurnoDetalleModal {
     this.detalleSub?.unsubscribe();
     this.detalleError.set(null);
 
-    // El cliente consulta su propio detalle: el endpoint de sucursal devolvería 403.
-    const consulta =
-      this.rol === 'CLIENTE'
-        ? this.turnosApi.detallePropio(id).pipe(
-            tap((detalle) => this.detalleCliente.set(detalle)),
-            map((detalle) => this.deClienteAVista(detalle, id)),
-          )
-        : this.turnosApi.detalleDeSucursal(id);
+    const consultarPropio = () => this.turnosApi.detallePropio(id).pipe(
+      tap((detalle) => this.detalleCliente.set(detalle)),
+      map((detalle) => this.deClienteAVista(detalle, id)),
+    );
+    // Un usuario con rol de sucursal también puede ser cliente de este turno.
+    const consulta = this.rol === 'CLIENTE'
+      ? consultarPropio()
+      : this.turnosApi.detalleDeSucursal(id).pipe(catchError((error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 403) {
+            return consultarPropio();
+          }
+          return throwError(() => error);
+        }));
 
     this.detalleSub = consulta
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -733,12 +864,14 @@ export class TurnoDetalleModal {
       empleado,
       servicio: detalle.servicio,
       resenia: detalle.resenia,
+      esClientePropietario: true,
       sucursal: detalle.sucursal,
       empleadoActivo: detalle.empleadoActivo,
       empleadoPerteneceASucursal: detalle.empleadoPerteneceASucursal,
       sucursalActiva: detalle.sucursalActiva,
     };
   }
+
 
   private mensajeError(error: unknown): string {
     const status =

@@ -13,6 +13,7 @@ import type {
   ConversacionResumenChat,
   MensajeChat,
 } from '../../models/chat';
+import { authService } from '../../services/auth-service';
 import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatRealtimeService } from '../../services/chat-realtime-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
@@ -24,6 +25,7 @@ const CONVERSACIONES: ConversacionResumenChat[] = [
     id: 50,
     sucursalId: 7,
     sucursalNombre: 'Sucursal Centro',
+    sucursalFotoPerfil: 'https://res.cloudinary.com/appointmee/sucursal.webp',
     turnoId: 12,
     fechaCreacion: '2026-11-20T09:00:00',
     ultimoMensaje: 'Nos vemos mañana',
@@ -33,7 +35,9 @@ const CONVERSACIONES: ConversacionResumenChat[] = [
     rol: 'CLIENTE',
     servicioNombre: 'Corte de cabello',
     clienteNombre: 'Gonzalo López',
+    clienteId: 1,
     profesionalNombre: 'Ana Pérez',
+    profesionalId: 2,
   },
   {
     id: 51,
@@ -57,6 +61,7 @@ const DETALLE: ConversacionDetalleChat = {
   sucursalId: 7,
   sucursalNombre: 'Sucursal Centro',
   turnoId: 12,
+  sucursalFotoPerfil: 'https://res.cloudinary.com/appointmee/sucursal.webp',
   fechaCreacion: '2026-11-20T09:00:00',
   participantes: [
     { usuarioId: 1, nombre: 'Gonzalo', apellido: 'López', rol: 'CLIENTE' },
@@ -100,8 +105,10 @@ describe('Chat (US-CHAT-04)', () => {
   let backend: HttpTestingController;
   let html: HTMLElement;
   let realtime: RealtimeStub;
+  let perfil: WritableSignal<{ id: number }>;
 
   beforeEach(async () => {
+    perfil = signal({ id: 1 });
     realtime = {
       mensajes: signal<MensajeChat[]>([]),
       conectado: signal(true),
@@ -116,13 +123,13 @@ describe('Chat (US-CHAT-04)', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: authService, useValue: { perfil } },
         { provide: chatRealtimeService, useValue: realtime },
         {
           provide: chatNoLeidosService,
           useValue: {
             total: signal(0),
             hayNoLeidos: computed(() => false),
-            desdeLista: vi.fn(),
             marcarLeido: vi.fn(),
             recargar: vi.fn(),
           },
@@ -142,8 +149,10 @@ describe('Chat (US-CHAT-04)', () => {
     vi.restoreAllMocks();
   });
 
-  function flushLista(lista: ConversacionResumenChat[] = CONVERSACIONES): void {
-    backend.expectOne((request) => request.url.endsWith('/conversaciones')).flush(lista);
+  function flushLista(lista: ConversacionResumenChat[] = CONVERSACIONES, total = lista.length, pagina = 0): void {
+    backend.expectOne((request) =>
+      request.url.endsWith('/conversaciones') && request.params.get('pagina') === String(pagina),
+    ).flush({ content: lista, totalElements: total, totalPages: Math.ceil(total / 5), number: pagina, size: 5 });
     fixture.detectChanges();
   }
 
@@ -188,34 +197,36 @@ describe('Chat (US-CHAT-04)', () => {
     const botones = Array.from(html.querySelectorAll<HTMLButtonElement>('button.conversacion'));
     expect(botones).toHaveLength(2);
     expect(botones[0]!.textContent).toContain('Sucursal Centro · Corte de cabello');
-    expect(botones[0]!.textContent).toContain('Cliente: Gonzalo López · Profesional: Ana Pérez');
+    expect(botones[0]!.textContent).toContain('Cliente: Tú · Profesional: Ana Pérez');
     expect(botones[0]!.textContent).toContain('Nos vemos mañana');
     expect(botones[0]!.querySelector('.conversacion__no-leidos')?.textContent).toContain('2');
     expect(botones[0]!.getAttribute('aria-label')).toContain('2 mensajes no leídos');
     expect(botones[0]!.getAttribute('aria-label')).toContain('Profesional: Ana Pérez');
+    expect(botones[0]!.querySelector('.conversacion__foto')?.getAttribute('src')).toBe(CONVERSACIONES[0]!.sucursalFotoPerfil);
+    expect(botones[0]!.querySelector('time')?.textContent?.trim()).toBe('24/11/2026');
     expect(botones[1]!.textContent).toContain('Sucursal Norte · Reserva #13');
     expect(botones[1]!.textContent).toContain('Profesional: Luis Gómez');
     expect(botones[1]!.textContent).toContain('Sin mensajes');
+    expect(botones[1]!.querySelector('.conversacion__foto')?.getAttribute('src')).toBe('abeja-icono.svg');
+    expect(botones[1]!.querySelector('time')?.textContent?.trim()).toBe('21/11/2026');
   });
 
-  it('muestra el interlocutor en el listado y en el nombre accesible del botón', () => {
+  it('identifica al profesional por su ID y muestra solo los participantes', () => {
+    perfil.set({ id: 2 });
     flushLista();
 
-    const botones = Array.from(html.querySelectorAll<HTMLButtonElement>('button.conversacion'));
-    expect(botones[0]!.textContent).toContain('Con Ana Pérez');
-    expect(botones[0]!.getAttribute('aria-label')).toContain('Conversación con Ana Pérez');
-    expect(botones[0]!.getAttribute('aria-label')).toContain('2 mensajes no leídos');
-    expect(botones[1]!.textContent).toContain('Con Luis Gómez');
-    expect(botones[1]!.getAttribute('aria-label')).toContain('Conversación con Luis Gómez');
+    const boton = html.querySelector<HTMLButtonElement>('button.conversacion')!;
+    expect(boton.textContent).toContain('Cliente: Gonzalo López · Profesional: Tú');
+    expect(boton.textContent).not.toContain('Con Ana Pérez');
+    expect(boton.getAttribute('aria-label')).toContain('Profesional: Tú');
   });
 
-  it('no repite el texto cuando el backend no informa interlocutor', () => {
-    flushLista([{ ...CONVERSACIONES[0]!, interlocutor: 'Sin interlocutor' }]);
-
-    const boton = html.querySelector<HTMLButtonElement>('button.conversacion')!;
-    expect(boton.textContent).toContain('Sin interlocutor');
-    expect(boton.textContent).not.toContain('Con Sin interlocutor');
-    expect(boton.getAttribute('aria-label')).not.toContain('Conversación con Sin interlocutor');
+  it('usa la abeja si falla la carga de la foto del listado', () => {
+    flushLista();
+    const foto = html.querySelector<HTMLImageElement>('.conversacion__foto')!;
+    foto.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(foto.getAttribute('src')).toBe('abeja-icono.svg');
   });
 
   it('muestra "Consulta general" cuando la conversación no tiene turno', () => {
@@ -233,7 +244,7 @@ describe('Chat (US-CHAT-04)', () => {
 
     const boton = html.querySelector<HTMLButtonElement>('button.conversacion')!;
     expect(boton.textContent).toContain('Sucursal Oeste · Consulta general');
-    expect(boton.textContent).toContain('Con Ana Pérez');
+    expect(boton.textContent).not.toContain('Con Ana Pérez');
     expect(boton.textContent).not.toContain('Cliente:');
   });
 
@@ -271,8 +282,7 @@ describe('Chat (US-CHAT-04)', () => {
 
     const reintentar = alerta.querySelector<HTMLButtonElement>('button')!;
     reintentar.click();
-    backend.expectOne((request) => request.url.endsWith('/conversaciones')).flush(CONVERSACIONES);
-    fixture.detectChanges();
+    flushLista();
 
     expect(html.querySelectorAll('button.conversacion')).toHaveLength(2);
   });
@@ -288,12 +298,90 @@ describe('Chat (US-CHAT-04)', () => {
     expect(
       html.querySelector('button.conversacion')?.getAttribute('aria-current'),
     ).toBe('true');
-    expect(html.querySelector('#hilo-titulo')?.textContent).toContain(
-      'Sucursal Centro · Corte de cabello',
-    );
-    expect(html.querySelector('.hilo__titulo p')?.textContent).toContain(
-      'Cliente: Gonzalo López · Profesional: Ana Pérez',
-    );
+    expect(html.querySelector('#hilo-titulo')?.textContent).toBe('Sucursal Centro');
+    expect(html.querySelector('.hilo__titulo p')?.textContent).toBe('Servicio - Corte de cabello');
+    expect(Array.from(html.querySelectorAll('.hilo__participantes dd'), (dato) => dato.textContent))
+      .toEqual(['Tú', 'Ana Pérez']);
+    expect(html.querySelector('.hilo__foto')?.getAttribute('src')).toBe(DETALLE.sucursalFotoPerfil);
+  });
+
+  it.each([0, 1, 5, 6, 12])('muestra el total y navega las páginas para %i conversaciones', (total) => {
+    const lista = Array.from({ length: total }, (_, i) => ({ ...CONVERSACIONES[0]!, id: i + 1 }));
+    const paginas = Math.max(1, Math.ceil(total / 5));
+    const anterior = () => html.querySelector<HTMLButtonElement>('.ds-pagination__prev')!;
+    const siguiente = () => html.querySelector<HTMLButtonElement>('.ds-pagination__next')!;
+    const verificar = (pagina: number) => {
+      expect(html.querySelector('.conversaciones__contador')?.textContent?.trim()).toBe(String(total));
+      expect(html.querySelector('ds-pagination')?.textContent).toContain(`Página ${pagina + 1} de ${paginas}`);
+      expect(html.querySelectorAll('button.conversacion')).toHaveLength(Math.min(5, total - pagina * 5));
+      expect(anterior().disabled).toBe(pagina === 0);
+      expect(siguiente().disabled).toBe(pagina + 1 === paginas);
+    };
+
+    flushLista(lista.slice(0, 5), total);
+    verificar(0);
+    for (let pagina = 1; pagina < paginas; pagina++) {
+      siguiente().click();
+      fixture.detectChanges();
+      flushLista(lista.slice(pagina * 5, pagina * 5 + 5), total, pagina);
+      verificar(pagina);
+    }
+    for (let pagina = paginas - 2; pagina >= 0; pagina--) {
+      anterior().click();
+      fixture.detectChanges();
+      flushLista(lista.slice(pagina * 5, pagina * 5 + 5), total, pagina);
+      verificar(pagina);
+    }
+  });
+
+  it('identifica al profesional por su ID aunque el rol del resumen sea CLIENTE', () => {
+    perfil.set({ id: 2 });
+    flushLista();
+    abrirPrimeraConversacion();
+
+    expect(Array.from(html.querySelectorAll('.hilo__participantes dd'), (dato) => dato.textContent))
+      .toEqual(['Gonzalo López', 'Tú']);
+    expect(html.querySelector('.mensaje--propio .mensaje__autor')?.textContent).toBe('Tú');
+    expect(html.querySelector('.mensaje:not(.mensaje--propio) .mensaje__autor')?.textContent)
+      .toBe('Gonzalo López');
+  });
+
+  it('usa la imagen predeterminada cuando falla la foto de la sucursal', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+
+    const foto = html.querySelector<HTMLImageElement>('.hilo__foto')!;
+    foto.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(foto.getAttribute('src')).toBe('abeja-icono.svg');
+  });
+
+  it('solo sigue los mensajes nuevos si el lector está cerca del final del historial', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+
+    const historial = html.querySelector<HTMLElement>('.hilo__historial')!;
+    expect(historial.parentElement?.querySelector(':scope > header')).toBeTruthy();
+    expect(historial.parentElement?.querySelector(':scope > form')).toBeTruthy();
+    Object.defineProperties(historial, {
+      clientHeight: { value: 100 },
+      scrollHeight: { get: () => historial.querySelectorAll('.mensaje').length * 100 },
+    });
+
+    historial.scrollTop = 20;
+    historial.dispatchEvent(new Event('scroll'));
+    realtime.mensajes.set([mensaje(4)]);
+    fixture.detectChanges();
+    expect(historial.querySelectorAll('.mensaje')).toHaveLength(4);
+    expect(historial.scrollTop).toBe(20);
+
+    historial.scrollTop = 290;
+    historial.dispatchEvent(new Event('scroll'));
+    realtime.mensajes.set([mensaje(5)]);
+    fixture.detectChanges();
+    expect(historial.querySelectorAll('.mensaje')).toHaveLength(5);
+    expect(historial.scrollTop).toBe(500);
   });
 
   it('muestra fecha, autor y estado de entrega con texto, no solo con color', () => {
@@ -304,8 +392,11 @@ describe('Chat (US-CHAT-04)', () => {
     expect(mensajes[0]!.textContent).toContain('Ana Pérez');
     expect(mensajes[0]!.textContent).toContain('Enviado');
     expect(mensajes[1]!.textContent).toContain('Entregado');
+    expect(mensajes[1]!.querySelector('.mensaje__autor')?.textContent).toBe('Tú');
     expect(mensajes[2]!.textContent).toContain('Leído');
-    expect(mensajes[0]!.querySelector('time')?.getAttribute('datetime')).toBe(
+    const fecha = mensajes[0]!.querySelector('.mensaje__meta time');
+    expect(fecha?.textContent?.trim()).toBe('24/11/2026 18:00');
+    expect(fecha?.getAttribute('datetime')).toBe(
       '2026-11-24T18:00:00',
     );
   });
@@ -321,6 +412,41 @@ describe('Chat (US-CHAT-04)', () => {
     expect(html.querySelector('textarea')?.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(html.querySelector('textarea'));
     expect(realtime.enviar).not.toHaveBeenCalled();
+  });
+
+  it('envía con Enter, respeta Shift + Enter y evita envíos durante la composición o repetición', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+    escribir('Hola\n¿Cómo estás?');
+
+    const textarea = html.querySelector('textarea')!;
+    for (const opciones of [{ shiftKey: true }, { isComposing: true }, { repeat: true }]) {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...opciones }));
+    }
+    expect(realtime.enviar).not.toHaveBeenCalled();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    textarea.dispatchEvent(enter);
+    fixture.detectChanges();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(realtime.enviar).toHaveBeenCalledExactlyOnceWith('Hola\n¿Cómo estás?');
+
+    const shiftEnter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, shiftKey: true });
+    textarea.dispatchEvent(shiftEnter);
+    expect(shiftEnter.defaultPrevented).toBe(false);
+  });
+
+  it('deshabilita el botón y rechaza Enter mientras STOMP no está conectado', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+    realtime.conectado.set(false);
+    escribir('Hola');
+
+    expect(html.querySelector<HTMLButtonElement>('.hilo__enviar')?.disabled).toBe(true);
+    html.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    fixture.detectChanges();
+    expect(realtime.enviar).not.toHaveBeenCalled();
+    expect(html.textContent).toContain('Todavía no estamos conectados');
   });
 
   it('bloquea envíos duplicados y los habilita cuando llega el eco del backend', () => {
@@ -487,9 +613,15 @@ describe('Chat (US-CHAT-04)', () => {
     expect(document.activeElement).toBe(boton);
   });
 
-  it('abre automáticamente la conversación pedida por una notificación', () => {
+  it.each([true, false])('abre la conversación pedida con el ID dentro de la página: %s', (visible) => {
     TestBed.inject(chatWidgetService).abrirConversacion(50);
-    flushLista();
+    if (visible) {
+      flushLista();
+    } else {
+      flushLista([CONVERSACIONES[1]!], 6);
+      backend.expectOne((request) => request.url.endsWith('/conversaciones/50/resumen'))
+        .flush(CONVERSACIONES[0]);
+    }
 
     backend
       .expectOne((request) => request.url.endsWith('/conversaciones/50') && request.method === 'GET')

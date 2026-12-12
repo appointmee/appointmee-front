@@ -88,7 +88,10 @@ async function mockearApi(
         contenido: [], pagina: 0, tamano: 20, totalElementos: 0, totalPaginas: 0, noLeidas: 0,
       });
     }
-    if (path === '/conversaciones') return json(route, 200, []);
+    if (path === '/conversaciones/no-leidos') return json(route, 200, 0);
+    if (path === '/conversaciones') {
+      return json(route, 200, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 5 });
+    }
     if (path.endsWith('/acceso')) {
       return json(route, 200, {
         conversacionId: null, puedeAcceder: false, tieneConversacion: false,

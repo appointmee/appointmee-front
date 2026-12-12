@@ -97,7 +97,7 @@ describe('notificacionRealtimeService (STOMP)', () => {
     recibir({
       body: JSON.stringify({
         id: 1,
-        tipo: 'RESERVA',
+        tipo: 'TURNOS',
         titulo: 'Turno confirmado',
         mensaje: 'Tu turno fue confirmado.',
         fecha: null,

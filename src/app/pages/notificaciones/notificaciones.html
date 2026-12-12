@@ -1,4 +1,4 @@
-<!-- Plantilla del componente/p?gina `notificaciones`. Estructura la vista y enlaza bindings de Angular. -->
+<!-- Plantilla de notificaciones. -->
 <main class="notificaciones">
   <header class="notificaciones__cabecera">
     <div>
@@ -11,23 +11,27 @@
   </header>
 
   <div class="notificaciones__filtros" role="group" aria-label="Filtrar notificaciones">
-    <label for="filtro-tipo">Tipo de notificación</label>
-    <select id="filtro-tipo" [value]="filtroTipo()" (change)="cambiarFiltroTipo($event)">
-      <option value="TODOS">Todos los tipos</option>
-      @for (tipo of tipos; track tipo) {
-        <option [value]="tipo">{{ etiquetaTipo(tipo) }}</option>
-      }
-    </select>
-    <label for="filtro-lectura">Estado de lectura</label>
-    <select
-      id="filtro-lectura"
-      [value]="filtroLectura()"
-      (change)="cambiarFiltroLectura($event)"
-    >
-      <option value="TODAS">Todas</option>
-      <option value="NO_LEIDAS">Sin leer</option>
-      <option value="LEIDAS">Leídas</option>
-    </select>
+    <div class="notificaciones__filtro">
+      <label for="filtro-tipo">Categoría</label>
+      <select id="filtro-tipo" [value]="filtroTipo()" (change)="cambiarFiltroTipo($event)">
+        <option value="TODOS">Todas</option>
+        @for (tipo of tipos; track tipo) {
+          <option [value]="tipo">{{ etiquetaTipo(tipo) }}</option>
+        }
+      </select>
+    </div>
+    <div class="notificaciones__filtro">
+      <label for="filtro-lectura">Estado de lectura</label>
+      <select
+        id="filtro-lectura"
+        [value]="filtroLectura()"
+        (change)="cambiarFiltroLectura($event)"
+      >
+        <option value="TODAS">Todas</option>
+        <option value="NO_LEIDAS">Sin leer</option>
+        <option value="LEIDAS">Leídas</option>
+      </select>
+    </div>
     @if (hayFiltros()) {
       <button type="button" class="notificaciones__limpiar" (click)="limpiarFiltros()">
         Limpiar filtros
@@ -39,11 +43,12 @@
     <button
       dsButton
       type="button"
+      variant="primary"
       [disabled]="!puedeMarcarTodas()"
       [loading]="marcandoTodas()"
       (click)="marcarTodas()"
     >
-      {{ marcandoTodas() ? 'Marcando…' : 'Marcar todas como leídas' }}
+      {{ marcandoTodas() ? 'Marcando...' : 'Marcar todas como leídas' }}
     </button>
   </div>
 
@@ -71,7 +76,7 @@
   @if (cargando()) {
     <div class="notificaciones__lista" aria-busy="true">
       <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        Cargando notificaciones…
+        Cargando notificaciones...
       </span>
       @for (item of [1, 2, 3, 4, 5]; track item) {
         <div class="notificaciones__skeleton" aria-hidden="true">
@@ -94,11 +99,11 @@
         [loading]="reintentando()"
         (click)="reintentar()"
       >
-        {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+        {{ reintentando() ? 'Reintentando...' : 'Reintentar' }}
       </button>
     </div>
   } @else if (notificaciones().length === 0) {
-    <ds-empty-state message="No tenés notificaciones por ahora.">
+    <ds-empty-state [message]="mensajeVacio()">
       <button
         dsButton
         type="button"

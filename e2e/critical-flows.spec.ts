@@ -181,7 +181,10 @@ async function mockApi(page: Page, loginIsUnverified = false): Promise<string[]>
     }
     if (method === 'GET' && path === '/usuarios/me') return reply(route, 200, usuario);
     if (method === 'GET' && path === '/usuarios/4') return reply(route, 200, usuario);
-    if (method === 'GET' && path === '/conversaciones') return reply(route, 200, []);
+    if (method === 'GET' && path === '/conversaciones/no-leidos') return reply(route, 200, 0);
+    if (method === 'GET' && path === '/conversaciones') {
+      return reply(route, 200, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 5 });
+    }
     if (method === 'GET' && path === '/notificaciones/no-leidas') return reply(route, 200, { noLeidas: 0 });
     if (method === 'GET' && path === '/sucursales/recomendaciones') {
       return reply(route, 200, {

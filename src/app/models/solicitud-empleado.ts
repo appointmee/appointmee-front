@@ -84,6 +84,7 @@ export interface SucursalSolicitudEmpleadoDTO {
 
 /** Respuesta de `/solicitudes-empleado/{id}/detalles`. */
 export interface SolicitudEmpleadoDetalleDTO {
+  readonly esInvitado?: boolean;
   readonly id: number;
   readonly estadoSolicitud: EstadoSolicitudEmpleado;
   readonly fechaSolicitud: string;

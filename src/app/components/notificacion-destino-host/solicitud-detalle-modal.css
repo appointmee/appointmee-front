@@ -1,0 +1,46 @@
+:host(.solicitud-en-modal) .detalle {
+  gap: var(--space-3);
+}
+
+:host(.solicitud-en-modal) .detalle__eyebrow {
+  color: var(--accent);
+  font-size: var(--font-size-xs);
+}
+
+:host(.solicitud-en-modal) .detalle__datos {
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+:host(.solicitud-en-modal) .detalle__dato,
+:host(.solicitud-en-modal) .detalle__ubicaciones {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--page-bg);
+}
+
+:host(.solicitud-en-modal) :is(.detalle__dato--sucursal, .detalle__dato--motivo) {
+  border-inline-start: 3px solid var(--accent);
+}
+
+:host(.solicitud-en-modal) .detalle__dato dd {
+  color: var(--text);
+}
+
+:host(.solicitud-en-modal) .estado--pendiente {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+:host(.solicitud-en-modal) .estado--aprobada {
+  background: var(--success-light-soft);
+  color: var(--success-light);
+}
+
+:host(.solicitud-en-modal) .estado--rechazada {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

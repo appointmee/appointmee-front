@@ -106,6 +106,7 @@ export const MENSAJE_SUCURSAL_DE_BAJA =
 
 /** Respuesta de GET /turnos/de-sucursal/detalles/{turnoId} (TurnoResponseDTO). */
 export interface TurnoEmpleadorDetalleDTO {
+  readonly esClientePropietario?: boolean;
   readonly id: number;
   readonly fechaReserva: string;
   readonly fechaTurno: string;

@@ -45,12 +45,12 @@ describe('notificacionService', () => {
   });
 
   it('combina el filtro de tipo y el de estado en el listado', () => {
-    api.listar(0, 20, 'PAGO', 'NO_LEIDAS').subscribe();
+    api.listar(0, 10, 'TURNOS', 'NO_LEIDAS').subscribe();
 
     const peticion = backend.expectOne(
       (request) =>
         request.url === 'http://localhost:8080/notificaciones' &&
-        request.params.get('tipo') === 'PAGO' &&
+        request.params.get('tipo') === 'TURNOS' &&
         request.params.get('leida') === 'false',
     );
     expect(peticion.request.method).toBe('GET');
@@ -59,11 +59,12 @@ describe('notificacionService', () => {
   });
 
   it('omite los filtros cuando no hay ninguno activo', () => {
-    api.listar(0, 20).subscribe();
+    api.listar().subscribe();
 
     const peticion = backend.expectOne(
       (request) =>
         request.url === 'http://localhost:8080/notificaciones' &&
+        request.params.get('tamano') === '10' &&
         !request.params.has('tipo') &&
         !request.params.has('leida'),
     );
@@ -80,12 +81,12 @@ describe('notificacionService', () => {
   });
 
   it('marca todas como leídas enviando el filtro de tipo activo', () => {
-    api.marcarTodasLeidas('RESERVA').subscribe();
+    api.marcarTodasLeidas('TURNOS').subscribe();
 
     const peticion = backend.expectOne(
       (request) =>
         request.url === 'http://localhost:8080/notificaciones/leer-todas' &&
-        request.params.get('tipo') === 'RESERVA',
+        request.params.get('tipo') === 'TURNOS',
     );
     expect(peticion.request.method).toBe('PATCH');
     expect(peticion.request.context.get(SIN_MANEJO_GLOBAL_DE_ERRORES)).toBe(true);

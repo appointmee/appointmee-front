@@ -15,7 +15,8 @@ import {
   selector: 'app-solicitud-empleado-detalle',
   imports: [RouterLink],
   templateUrl: './solicitud-empleado-detalle.html',
-  styleUrl: './solicitud-empleado-detalle.css',
+  styleUrls: ['./solicitud-empleado-detalle.css', '../notificacion-destino-host/solicitud-detalle-modal.css'],
+  host: { '[class.solicitud-en-modal]': 'enModal()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 /**
@@ -26,6 +27,7 @@ import {
 export class SolicitudEmpleadoDetalle {
   readonly detalle = input.required<SolicitudEmpleadoDetalleDTO>();
   readonly tipo = input<TipoSolicitudEmpleado>('recibida');
+  readonly enModal = input(false);
 
   protected readonly fecha = computed(() =>
     formatearFechaSolicitudEmpleado(this.detalle().fechaSolicitud),

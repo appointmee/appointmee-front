@@ -227,8 +227,12 @@
           </div>
         </section>
 
-        <section class="bloque" aria-labelledby="detalle-resenia-titulo">
+        <section #reseniaSection class="bloque" aria-labelledby="detalle-resenia-titulo">
           <h3 id="detalle-resenia-titulo">Reseña</h3>
+
+          @if (reseniaPublicada()) {
+            <p role="status">Tu reseña fue publicada.</p>
+          }
 
           @if (resenia(); as resena) {
             <div class="resenia">
@@ -269,6 +273,88 @@
                 </p>
               }
             </div>
+          } @else if (puedeReseniar()) {
+            @switch (pasoResenia()) {
+              @case ('formulario') {
+                <form #formulario class="resenia" novalidate
+                  (submit)="$event.preventDefault(); revisarResenia(formulario)">
+                  <h4 #tituloPasoResenia tabindex="-1">Reseñar turno</h4>
+                  <p class="resenia__vacia">
+                    ¿Cómo fue tu experiencia? Tu puntuación ayuda a otros clientes a elegir su próxima visita.
+                  </p>
+                  @if (errorPuntuacion() || errorComentario()) {
+                    <p role="alert">Revisá la puntuación y el comentario antes de continuar.</p>
+                  }
+                  <fieldset class="resenia__campo" [attr.aria-invalid]="errorPuntuacion() ? 'true' : null">
+                    <legend>Puntuación (obligatoria)</legend>
+                    <div class="resenia__opciones">
+                      @for (valor of puntuaciones; track valor) {
+                        <label class="resenia-bee" [class.resenia-bee--llena]="(puntuacionNueva() ?? 0) >= valor">
+                          <input class="sr-only" type="radio" name="resenia-puntuacion" required
+                            [value]="valor" [checked]="puntuacionNueva() === valor"
+                            [attr.aria-invalid]="errorPuntuacion() ? 'true' : null"
+                            [attr.aria-describedby]="errorPuntuacion() ? 'resenia-puntuacion-error' : null"
+                            (change)="puntuacionNueva.set(valor)" />
+                          <span aria-hidden="true">🐝</span>
+                          <span class="sr-only">{{ valor }} {{ valor === 1 ? 'abeja' : 'abejas' }}</span>
+                        </label>
+                      }
+                    </div>
+                    @if (errorPuntuacion(); as error) {
+                      <p id="resenia-puntuacion-error" class="resenia__error">{{ error }}</p>
+                    }
+                  </fieldset>
+                  <div class="resenia__campo">
+                    <label for="resenia-comentario">Comentario (opcional)</label>
+                    <textarea #comentario id="resenia-comentario" rows="4" [maxLength]="comentarioMaximo"
+                      [value]="comentarioNuevo()" [attr.aria-invalid]="errorComentario() ? 'true' : null"
+                      [attr.aria-describedby]="errorComentario()
+                        ? 'resenia-comentario-ayuda resenia-comentario-error' : 'resenia-comentario-ayuda'"
+                      (input)="comentarioNuevo.set(comentario.value.slice(0, comentarioMaximo))"></textarea>
+                    <small id="resenia-comentario-ayuda">
+                      Si escribís un comentario, usá entre {{ comentarioMinimo }} y {{ comentarioMaximo }} caracteres.
+                      {{ comentarioNuevo().length }} / {{ comentarioMaximo }}
+                    </small>
+                    @if (errorComentario(); as error) {
+                      <p id="resenia-comentario-error" class="resenia__error">{{ error }}</p>
+                    }
+                  </div>
+                  <ds-checkbox [checked]="incluirEmpleado()" (checkedChange)="incluirEmpleado.set($event)">
+                    Incluir empleado en la reseña
+                  </ds-checkbox>
+                  <div class="confirmacion__acciones">
+                    <button dsButton type="button" (click)="cancelarResenia()">Cancelar</button>
+                    <button dsButton type="submit" variant="primary">Confirmar reseña</button>
+                  </div>
+                </form>
+              }
+              @case ('confirmacion') {
+                <div class="resenia">
+                  <h4 #tituloPasoResenia tabindex="-1">¿Publicar tu reseña?</h4>
+                  <p class="resenia__vacia">Una vez publicada, no vas a poder editarla.</p>
+                  <p class="resenia__texto">Puntuación: {{ puntuacionNueva() }} de 5</p>
+                  @if (incluirEmpleado() && detalle()?.empleado; as empleado) {
+                    <p class="resenia__texto">Empleado: {{ empleado.nombre }} {{ empleado.apellido }}</p>
+                  }
+                  <p class="resenia__texto">{{ comentarioReseniaNuevo() || 'Sin comentario' }}</p>
+                  @if (errorResenia(); as error) {
+                    <p class="resenia__error" role="alert">{{ error }}</p>
+                  }
+                  <div class="confirmacion__acciones">
+                    <button dsButton type="button" [disabled]="reseniaEnviando()" (click)="editarResenia()">
+                      Volver atrás
+                    </button>
+                    <button dsButton type="button" variant="primary" [loading]="reseniaEnviando()"
+                      (click)="publicarResenia()">Publicar reseña</button>
+                  </div>
+                </div>
+              }
+              @default {
+                <button dsButton type="button" variant="primary" (click)="abrirResenia()">Publicar reseña</button>
+              }
+            }
+          } @else if (detalleEstado() !== 'REALIZADO') {
+            <p class="resenia__vacia">No se puede publicar una reseña porque el turno aún no ha finalizado</p>
           } @else {
             <p class="resenia__vacia">Todavía no se ha publicado una reseña</p>
           }
@@ -325,7 +411,7 @@
           }
 
           <div class="acciones__botones">
-                        @if (rol === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
+                        @if (rolDetalle() === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
               <div class="accion accion--pago">
                 <strong>Pago pendiente</strong>
                 <p id="detalle-pago-ayuda" class="accion__mensaje">
@@ -372,7 +458,7 @@
               </div>
             }
 
-            @if (rol === 'CLIENTE' && (detalleEstado() === 'PENDIENTE' || detalleEstado() === 'CONFIRMADO')) {
+            @if (rolDetalle() === 'CLIENTE' && (detalleEstado() === 'PENDIENTE' || detalleEstado() === 'CONFIRMADO')) {
               <div class="accion">
                 <button
                   dsButton
@@ -390,7 +476,7 @@
               </div>
             }
 
-            @if (rol !== 'CLIENTE') {
+            @if (rolDetalle() !== 'CLIENTE') {
               <div class="accion">
                 <button
                   dsButton
@@ -407,7 +493,7 @@
                 }
               </div>
 
-              @if (rol === 'EMPLEADOR') {
+              @if (rolDetalle() === 'EMPLEADOR') {
                 <div class="accion">
                   <button
                     dsButton
