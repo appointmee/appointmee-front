@@ -15,12 +15,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
+  EMPTY,
   Subject,
   catchError,
+  expand,
   finalize,
   forkJoin,
+  last,
   of,
   skip,
+  switchMap,
   takeUntil,
 } from 'rxjs';
 
@@ -31,6 +35,7 @@ import type {
   MensajeChat,
   RolEnConversacion,
 } from '../../models/chat';
+import type { PaginaDTO } from '../../models/paginacion';
 import { authService } from '../../services/auth-service';
 import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatService } from '../../services/chat-service';
@@ -40,6 +45,7 @@ import {
   chatRealtimeService,
 } from '../../services/chat-realtime-service';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
+import { DsPaginationComponent } from '../../shared/ui/misc/misc.component';
 
 const LIMITE_MENSAJE = 2000;
 const DISTANCIA_AL_FINAL = 48;
@@ -53,7 +59,7 @@ const ETIQUETAS_ESTADO: Readonly<Record<EstadoEntregaChat, string>> = {
 /** Vista de conversaciones: listado, hilo y envío en tiempo real. */
 @Component({
   selector: 'app-chat',
-  imports: [DatePipe, DsButtonComponent],
+  imports: [DatePipe, DsButtonComponent, DsPaginationComponent],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +78,7 @@ export class Chat implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly hilo = viewChild<ElementRef<HTMLElement>>('hilo');
+  private readonly tituloConversaciones = viewChild<ElementRef<HTMLElement>>('tituloConversaciones');
   private readonly historialMensajes = viewChild<ElementRef<HTMLElement>>('historialMensajes');
   private readonly botonesConversacion =
     viewChildren<ElementRef<HTMLButtonElement>>('botonConversacion');
@@ -79,14 +86,15 @@ export class Chat implements OnDestroy {
   private readonly focoPendiente = signal<'hilo' | number | null>(null);
   private seguirMensajesRecientes = true;
 
-  private readonly fechaCorta = new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: 'short',
-  });
   protected readonly limiteMensaje = LIMITE_MENSAJE;
-  protected readonly conversaciones = signal<ConversacionResumenChat[]>([]);
+  private readonly paginaLista = signal<PaginaDTO<ConversacionResumenChat> | null>(null);
+  protected readonly conversaciones = computed(() => this.paginaLista()?.content ?? []);
+  protected readonly totalConversaciones = computed(() => this.paginaLista()?.totalElements ?? null);
+  protected readonly totalPaginas = computed(() => Math.max(1, this.paginaLista()?.totalPages ?? 0));
+  protected readonly paginaSolicitada = signal(1);
   protected readonly cargandoLista = signal(false);
   protected readonly errorLista = signal<string | null>(null);
+  protected readonly errorApertura = signal<string | null>(null);
 
   protected readonly seleccionada = signal<ConversacionResumenChat | null>(null);
   protected readonly detalle = signal<ConversacionDetalleChat | null>(null);
@@ -119,6 +127,7 @@ export class Chat implements OnDestroy {
   private readonly idPropio = computed(() => this.auth.perfil()?.id ?? null);
   protected readonly fotoSucursalPredeterminada = 'abeja-icono.svg';
   private readonly fotoSucursalFallida = signal<string | null>(null);
+  private readonly fotosFallidasLista = signal<ReadonlySet<string>>(new Set());
   protected readonly fotoSucursal = computed(() => {
     const foto = this.detalle()?.sucursalFotoPerfil?.trim();
     return foto && foto !== this.fotoSucursalFallida() ? foto : null;
@@ -127,9 +136,9 @@ export class Chat implements OnDestroy {
   protected nombreEnHilo(rol: RolEnConversacion, nombreAlternativo?: string | null): string {
     const participante = this.detalle()?.participantes.find((persona) => persona.rol === rol);
     if (!participante) return nombreAlternativo ?? '—';
-    return participante.usuarioId === this.idPropio()
-      ? 'Tú'
-      : `${participante.nombre} ${participante.apellido}`.trim();
+    return this.nombreDeParticipante(
+      participante.usuarioId, `${participante.nombre} ${participante.apellido}`.trim(),
+    );
   }
 
   protected onFotoSucursalError(foto: string | null): void {
@@ -149,7 +158,8 @@ export class Chat implements OnDestroy {
       }
 
       const indice = this.conversaciones().findIndex((item) => item.id === destino);
-      this.botonesConversacion()[indice]?.nativeElement.focus();
+      const destinoFoco = this.botonesConversacion()[indice] ?? this.tituloConversaciones();
+      destinoFoco?.nativeElement.focus();
     });
 
     afterRenderEffect({
@@ -178,6 +188,34 @@ export class Chat implements OnDestroy {
           this.errorEnvio.set('Se perdió la conexión. Volvé a enviar el mensaje.');
         }
       });
+
+    const aperturaPedida = computed(() =>
+      this.cargandoLista() || this.detalleCargando() ? null : this.widget.conversacionId(),
+    );
+    toObservable(aperturaPedida)
+      .pipe(
+        switchMap((id) => {
+          if (id === null) return EMPTY;
+          this.errorApertura.set(null);
+          const visible = this.conversaciones().find((conversacion) => conversacion.id === id);
+          return visible ? of(visible) : this.chatApi.obtenerResumen(id).pipe(
+            catchError((error: unknown) => {
+              if (this.widget.conversacionId() === id) {
+                this.widget.consumirConversacion();
+                this.errorApertura.set(this.mensajeError(error, 'No pudimos abrir esta conversación.'));
+              }
+              return EMPTY;
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((conversacion) => {
+        if (this.widget.conversacionId() === conversacion.id) {
+          this.widget.consumirConversacion();
+          this.abrirConversacion(conversacion);
+        }
+      });
   }
 
   ngOnInit(): void {
@@ -188,22 +226,28 @@ export class Chat implements OnDestroy {
     this.realtime.desconectar();
   }
 
-  cargarConversaciones(): void {
+  cargarConversaciones(pagina = this.paginaSolicitada()): void {
     if (this.cargandoLista()) return;
+    this.paginaSolicitada.set(pagina);
     this.cargandoLista.set(true);
     this.errorLista.set(null);
 
     this.chatApi
-      .listar()
+      .listar(pagina - 1)
       .pipe(
+        // Una conversación puede caducar entre páginas. Vuelve a la última existente.
+        expand((respuesta) => {
+          const ultimaPagina = Math.max(0, respuesta.totalPages - 1);
+          return respuesta.number > ultimaPagina ? this.chatApi.listar(ultimaPagina) : EMPTY;
+        }),
+        last(),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.cargandoLista.set(false)),
       )
       .subscribe({
-        next: (lista) => {
-          this.conversaciones.set(lista);
-          this.noLeidos.desdeLista(lista);
-          this.abrirConversacionPedida(lista);
+        next: (respuesta) => {
+          this.paginaLista.set(respuesta);
+          this.paginaSolicitada.set(respuesta.number + 1);
         },
         error: (error: unknown) =>
           this.errorLista.set(
@@ -212,20 +256,10 @@ export class Chat implements OnDestroy {
       });
   }
 
-  /** Una notificación puede pedir una conversación concreta al abrir el widget. */
-  private abrirConversacionPedida(lista: readonly ConversacionResumenChat[]): void {
-    const pedida = this.widget.conversacionId();
-    if (pedida === null) return;
-
-    const conversacion = lista.find((item) => item.id === pedida);
-    if (conversacion) {
-      this.widget.consumirConversacion();
-      this.abrirConversacion(conversacion);
-    }
-  }
-
   abrirConversacion(conversacion: ConversacionResumenChat): void {
     if (this.detalleCargando() || this.seleccionada()?.id === conversacion.id) return;
+    this.widget.consumirConversacion();
+    this.errorApertura.set(null);
 
     this.cambioHilo.next();
     this.pendiente.set(null);
@@ -362,40 +396,30 @@ export class Chat implements OnDestroy {
     return ETIQUETAS_ESTADO[estado];
   }
 
-  formatearFechaCorta(iso: string | null): string {
-    return iso ? this.fechaCorta.format(new Date(iso)) : '—';
+  protected fotoEnLista(conversacion: ConversacionResumenChat): string | null {
+    const foto = conversacion.sucursalFotoPerfil?.trim();
+    return foto && !this.fotosFallidasLista().has(foto) ? foto : null;
   }
 
-  iniciales(nombre: string): string {
-    return (
-      nombre
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((parte) => parte.charAt(0).toUpperCase())
-        .join('') || '?'
-    );
-  }
-
-  /** Local + servicio (o número de reserva) que identifica la conversación. */
-  tituloConversacion(conversacion: ConversacionResumenChat): string {
-    const servicio =
-      conversacion.servicioNombre ||
+  protected servicioEnLista(conversacion: ConversacionResumenChat): string {
+    return conversacion.servicioNombre ||
       (conversacion.turnoId !== null ? `Reserva #${conversacion.turnoId}` : 'Consulta general');
-    return `${conversacion.sucursalNombre} · ${servicio}`;
+  }
+
+  protected onFotoListaError(foto: string | null): void {
+    if (foto) this.fotosFallidasLista.update((fallidas) => new Set([...fallidas, foto]));
+  }
+
+  private nombreDeParticipante(id: number | null | undefined, nombre: string | null | undefined): string {
+    return id != null && id === this.idPropio() ? 'Tú' : (nombre ?? '—');
   }
 
   /** Cliente y profesional que intervienen en el turno (no el interlocutor del chat). */
   participantesConversacion(conversacion: ConversacionResumenChat): string | null {
     if (!conversacion.clienteNombre && !conversacion.profesionalNombre) return null;
-    return `Cliente: ${conversacion.clienteNombre ?? '—'} · Profesional: ${conversacion.profesionalNombre ?? '—'}`;
-  }
-
-  /** El backend usa "Sin interlocutor" como fallback cuando no hay otra parte. */
-  etiquetaInterlocutor(conversacion: ConversacionResumenChat): string {
-    return conversacion.interlocutor === 'Sin interlocutor'
-      ? 'Sin interlocutor'
-      : `Con ${conversacion.interlocutor}`;
+    const cliente = this.nombreDeParticipante(conversacion.clienteId, conversacion.clienteNombre);
+    const profesional = this.nombreDeParticipante(conversacion.profesionalId, conversacion.profesionalNombre);
+    return `Cliente: ${cliente} · Profesional: ${profesional}`;
   }
 
   ariaLabelConversacion(conversacion: ConversacionResumenChat): string {
@@ -404,13 +428,8 @@ export class Chat implements OnDestroy {
         ? `${conversacion.noLeidos} mensajes no leídos`
         : 'Sin mensajes no leídos';
     const participantes = this.participantesConversacion(conversacion);
-    const interlocutor =
-      conversacion.interlocutor === 'Sin interlocutor'
-        ? 'Sin interlocutor'
-        : `Conversación con ${conversacion.interlocutor}`;
     return [
-      interlocutor,
-      this.tituloConversacion(conversacion),
+      `${conversacion.sucursalNombre} · ${this.servicioEnLista(conversacion)}`,
       ...(participantes ? [participantes] : []),
       noLeidos,
       conversacion.ultimoMensaje ?? 'Sin mensajes',
@@ -425,9 +444,11 @@ export class Chat implements OnDestroy {
       .pipe(takeUntil(this.cambioHilo), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.conversaciones.update((lista) =>
-            lista.map((item) => (item.id === conversacion.id ? { ...item, noLeidos: 0 } : item)),
-          );
+          this.paginaLista.update((pagina) => pagina && ({
+            ...pagina,
+            content: pagina.content.map((item) =>
+              item.id === conversacion.id ? { ...item, noLeidos: 0 } : item),
+          }));
           this.noLeidos.marcarLeido();
         },
         // Marcar como leído es secundario: no debe romper la vista del hilo.

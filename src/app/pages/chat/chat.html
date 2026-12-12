@@ -3,96 +3,103 @@
   <div class="chat__layout" [class.chat__layout--hilo]="!!seleccionada()">
     <section class="conversaciones" aria-labelledby="conversaciones-titulo">
       <header class="conversaciones__header">
-        <h2 id="conversaciones-titulo">Conversaciones</h2>
-        @if (!cargandoLista() && conversaciones().length > 0) {
+        <h2 #tituloConversaciones id="conversaciones-titulo" tabindex="-1">Conversaciones</h2>
+        @if (totalConversaciones() !== null) {
           <span
             class="conversaciones__contador"
-            [attr.aria-label]="conversaciones().length + ' conversaciones'"
+            [attr.aria-label]="totalConversaciones() + ' conversaciones'"
           >
-            {{ conversaciones().length }}
+            {{ totalConversaciones() }}
           </span>
         }
       </header>
 
-      @if (cargandoLista()) {
-        <div class="lista-skeleton" aria-busy="true" aria-live="polite">
-          <span class="sr-only">Cargando tus conversaciones…</span>
-          @for (item of [1, 2, 3]; track item) {
-            <div class="conversacion-skeleton" aria-hidden="true">
-              <span class="skeleton skeleton--avatar"></span>
-              <span class="skeleton skeleton--linea"></span>
-              <span class="skeleton skeleton--linea skeleton--corta"></span>
-            </div>
-          }
-        </div>
-      } @else if (errorLista()) {
-        <div class="estado estado--error" role="alert">
-          <span class="estado__icono" aria-hidden="true">!</span>
-          <h3>No pudimos cargar tus conversaciones</h3>
-          <p>{{ errorLista() }}</p>
-          <button
-            dsButton
-            type="button"
-            class="boton"
-            [disabled]="cargandoLista()"
-            [attr.aria-busy]="cargandoLista()"
-            (click)="cargarConversaciones()"
-          >
-            Reintentar
-          </button>
-        </div>
-      } @else if (conversaciones().length === 0) {
-        <div class="estado estado--vacio" role="status">
-          <span class="estado__icono" aria-hidden="true">✉</span>
-          <h3>Todavía no tenés conversaciones</h3>
-          <p>Cuando tengas un turno asignado vas a poder chatear desde acá.</p>
-        </div>
-      } @else {
-        <ul class="conversaciones__lista" aria-live="polite">
-          @for (conversacion of conversaciones(); track conversacion.id) {
-            <li>
-              <button
-                #botonConversacion
-                type="button"
-                class="conversacion"
-                [class.conversacion--activa]="seleccionada()?.id === conversacion.id"
-                [attr.aria-current]="seleccionada()?.id === conversacion.id ? 'true' : null"
-                [attr.aria-label]="ariaLabelConversacion(conversacion)"
-                (click)="abrirConversacion(conversacion)"
-              >
-                <span class="conversacion__avatar" aria-hidden="true">
-                  {{ iniciales(conversacion.interlocutor) }}
-                </span>
-                <span class="conversacion__contenido">
-                  <span class="conversacion__nombre">{{ tituloConversacion(conversacion) }}</span>
-                  <span class="conversacion__interlocutor">
-                    {{ etiquetaInterlocutor(conversacion) }}
-                  </span>
-                  @if (participantesConversacion(conversacion); as participantes) {
-                    <span class="conversacion__participantes">{{ participantes }}</span>
-                  }
-                  <span class="conversacion__ultimo">
-                    {{ conversacion.ultimoMensaje ?? 'Sin mensajes' }}
-                  </span>
-                </span>
-                <span class="conversacion__meta">
-                  @if (conversacion.noLeidos > 0) {
-                    <span
-                      class="conversacion__no-leidos"
-                      [attr.aria-label]="conversacion.noLeidos + ' mensajes no leídos'"
-                    >
-                      {{ conversacion.noLeidos }}
+      <div class="conversaciones__contenido">
+        @if (errorApertura(); as error) {
+          <p class="aviso aviso--error" role="alert">{{ error }}</p>
+        }
+        @if (cargandoLista()) {
+          <div class="lista-skeleton" aria-busy="true" aria-live="polite">
+            <span class="sr-only">Cargando tus conversaciones…</span>
+            @for (item of [1, 2, 3]; track item) {
+              <div class="conversacion-skeleton" aria-hidden="true">
+                <span class="skeleton skeleton--avatar"></span>
+                <span class="skeleton skeleton--linea"></span>
+                <span class="skeleton skeleton--linea skeleton--corta"></span>
+              </div>
+            }
+          </div>
+        } @else if (errorLista()) {
+          <div class="estado estado--error" role="alert">
+            <span class="estado__icono" aria-hidden="true">!</span>
+            <h3>No pudimos cargar tus conversaciones</h3>
+            <p>{{ errorLista() }}</p>
+            <button dsButton type="button" class="boton" (click)="cargarConversaciones()">Reintentar</button>
+          </div>
+        } @else if (conversaciones().length === 0) {
+          <div class="estado estado--vacio" role="status">
+            <span class="estado__icono" aria-hidden="true">✉</span>
+            <h3>Todavía no tenés conversaciones</h3>
+            <p>Cuando tengas un turno asignado vas a poder chatear desde acá.</p>
+          </div>
+        } @else {
+          <ul class="conversaciones__lista" aria-live="polite">
+            @for (conversacion of conversaciones(); track conversacion.id) {
+              @let foto = fotoEnLista(conversacion);
+              @let fecha = conversacion.ultimoMensajeFecha ?? conversacion.fechaCreacion;
+              <li>
+                <button
+                  #botonConversacion
+                  type="button"
+                  class="conversacion"
+                  [class.conversacion--activa]="seleccionada()?.id === conversacion.id"
+                  [class.conversacion--no-leida]="conversacion.noLeidos > 0"
+                  [attr.aria-current]="seleccionada()?.id === conversacion.id ? 'true' : null"
+                  [attr.aria-label]="ariaLabelConversacion(conversacion)"
+                  (click)="abrirConversacion(conversacion)"
+                >
+                  <img
+                    class="conversacion__foto"
+                    [class.conversacion__foto--predeterminada]="!foto"
+                    [src]="foto ?? fotoSucursalPredeterminada"
+                    (error)="onFotoListaError(foto)"
+                    alt=""
+                    width="42"
+                    height="42"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span class="conversacion__contenido">
+                    <span class="conversacion__nombre">
+                      <strong>{{ conversacion.sucursalNombre }}</strong> · {{ servicioEnLista(conversacion) }}
                     </span>
-                  }
-                  <time [attr.datetime]="conversacion.ultimoMensajeFecha">
-                    {{ formatearFechaCorta(conversacion.ultimoMensajeFecha) }}
-                  </time>
-                </span>
-              </button>
-            </li>
-          }
-        </ul>
-      }
+                    @if (participantesConversacion(conversacion); as participantes) {
+                      <span class="conversacion__participantes">{{ participantes }}</span>
+                    }
+                    <span class="conversacion__ultimo">
+                      {{ conversacion.ultimoMensaje ?? 'Sin mensajes' }}
+                    </span>
+                  </span>
+                  <span class="conversacion__meta">
+                    <time [attr.datetime]="fecha">{{ (fecha | date: 'dd/MM/yyyy') ?? '—' }}</time>
+                    @if (conversacion.noLeidos > 0) {
+                      <span class="conversacion__no-leidos" aria-hidden="true">{{ conversacion.noLeidos }}</span>
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+      <fieldset class="conversaciones__paginacion" [disabled]="cargandoLista()">
+        <ds-pagination
+          ariaLabel="Paginación de conversaciones"
+          [page]="paginaSolicitada()"
+          [totalPages]="totalPaginas()"
+          (pageChange)="cargarConversaciones($event)"
+        />
+      </fieldset>
     </section>
 
     <section

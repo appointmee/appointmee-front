@@ -9,6 +9,7 @@ import type {
   ConversacionResumenChat,
   MensajeChat,
 } from '../models/chat';
+import type { PaginaDTO } from '../models/paginacion';
 import { backendService } from './backend-service';
 
 /** Endpoints REST del chat. Los errores se resuelven inline en la vista. */
@@ -17,9 +18,23 @@ export class chatService {
   private readonly api = inject(backendService);
   private readonly http = inject(HttpClient);
 
-  listar(): Observable<ConversacionResumenChat[]> {
-    return this.http.get<ConversacionResumenChat[]>(
+  listar(pagina = 0): Observable<PaginaDTO<ConversacionResumenChat>> {
+    return this.http.get<PaginaDTO<ConversacionResumenChat>>(
       `${this.api.baseUrl}/conversaciones`,
+      { params: { pagina: String(pagina) }, context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  contarNoLeidos(): Observable<number> {
+    return this.http.get<number>(
+      `${this.api.baseUrl}/conversaciones/no-leidos`,
+      { context: this.contextoSinAvisoGlobal() },
+    );
+  }
+
+  obtenerResumen(conversacionId: number): Observable<ConversacionResumenChat> {
+    return this.http.get<ConversacionResumenChat>(
+      `${this.api.baseUrl}/conversaciones/${conversacionId}/resumen`,
       { context: this.contextoSinAvisoGlobal() },
     );
   }
