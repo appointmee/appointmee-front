@@ -21,7 +21,7 @@ const pagina = (
 ): PaginaNotificacionesDTO => ({
   contenido,
   pagina: 0,
-  tamano: 20,
+  tamano: 10,
   totalElementos: contenido.length,
   totalPaginas: 1,
   noLeidas,
@@ -73,6 +73,7 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
       providers: [
         provideRouter([
           { path: '', component: DestinoPrueba },
+          { path: 'notificaciones', component: DestinoPrueba },
           { path: 'mis-turnos', component: DestinoPrueba },
           { path: 'turnos-asignados', component: DestinoPrueba },
           { path: 'admin', component: DestinoPrueba },
@@ -123,11 +124,19 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     expect(contar).toHaveBeenCalledOnce();
   });
 
-  it('pide sólo las últimas 20 notificaciones al abrir el panel', async () => {
+  it('pide las últimas 10 y permite abrir el listado completo desde el panel vacío', async () => {
     const { fixture } = await renderizar();
     abrirPanel(fixture);
 
-    expect(listar).toHaveBeenCalledWith(0, 20);
+    expect(listar).toHaveBeenCalledWith(0, 10);
+    const verTodas = fixture.nativeElement.querySelector('.panel__ver-todas') as HTMLButtonElement;
+    expect(verTodas.textContent?.trim()).toBe('Ver todas las notificaciones');
+    verTodas.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/notificaciones');
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('abre el panel con estados de carga y muestra fecha y estado de cada notificación', async () => {

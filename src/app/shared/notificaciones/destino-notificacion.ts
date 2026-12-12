@@ -4,9 +4,9 @@
 } from '../../models/notificacion';
 
 const ETIQUETAS_TIPO: Record<TipoNotificacion, string> = {
-  TURNOS: 'Turno',
-  SOLICITUDES: 'Solicitud',
-  RESENAS: 'Reseña',
+  TURNOS: 'Turnos',
+  SOLICITUDES: 'Solicitudes',
+  RESENAS: 'Reseñas',
 };
 
 const ICONOS_TIPO: Record<TipoNotificacion, string> = {

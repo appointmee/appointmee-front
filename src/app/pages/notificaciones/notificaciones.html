@@ -11,9 +11,9 @@
   </header>
 
   <div class="notificaciones__filtros" role="group" aria-label="Filtrar notificaciones">
-    <label for="filtro-tipo">Tipo de notificación</label>
+    <label for="filtro-tipo">Categoría</label>
     <select id="filtro-tipo" [value]="filtroTipo()" (change)="cambiarFiltroTipo($event)">
-      <option value="TODOS">Todos los tipos</option>
+      <option value="TODOS">Todas</option>
       @for (tipo of tipos; track tipo) {
         <option [value]="tipo">{{ etiquetaTipo(tipo) }}</option>
       }
@@ -98,7 +98,7 @@
       </button>
     </div>
   } @else if (notificaciones().length === 0) {
-    <ds-empty-state message="No tenés notificaciones por ahora.">
+    <ds-empty-state [message]="mensajeVacio()">
       <button
         dsButton
         type="button"

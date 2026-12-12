@@ -45,7 +45,7 @@ describe('notificacionService', () => {
   });
 
   it('combina el filtro de tipo y el de estado en el listado', () => {
-    api.listar(0, 20, 'TURNOS', 'NO_LEIDAS').subscribe();
+    api.listar(0, 10, 'TURNOS', 'NO_LEIDAS').subscribe();
 
     const peticion = backend.expectOne(
       (request) =>
@@ -59,11 +59,12 @@ describe('notificacionService', () => {
   });
 
   it('omite los filtros cuando no hay ninguno activo', () => {
-    api.listar(0, 20).subscribe();
+    api.listar().subscribe();
 
     const peticion = backend.expectOne(
       (request) =>
         request.url === 'http://localhost:8080/notificaciones' &&
+        request.params.get('tamano') === '10' &&
         !request.params.has('tipo') &&
         !request.params.has('leida'),
     );

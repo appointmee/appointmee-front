@@ -21,6 +21,7 @@ import type {
   PaginaNotificacionesDTO,
   TipoNotificacion,
 } from '../../models/notificacion';
+import { TAMANO_PAGINA } from '../../models/paginacion';
 import { authService } from '../../services/auth-service';
 import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { notificacionService } from '../../services/notificacion-service';
@@ -39,7 +40,6 @@ import {
   DsSkeletonComponent,
 } from '../../shared/ui/misc/misc.component';
 
-const LIMITE_NOTIFICACIONES = 20;
 
 interface NotificacionVista extends NotificacionDTO {
   readonly accion: AccionNotificacion;
@@ -150,7 +150,7 @@ export class NotificacionesCentro {
           this.cargando.set(!esReintento);
           this.reintentando.set(esReintento);
           return this.notificacionesService
-            .listar(0, LIMITE_NOTIFICACIONES)
+            .listar(0, TAMANO_PAGINA)
             .pipe(
               map((pagina: PaginaNotificacionesDTO) => ({ ok: true as const, pagina })),
               catchError((error: HttpErrorResponse) =>
@@ -223,6 +223,11 @@ export class NotificacionesCentro {
   private recargar(esReintento: boolean): void {
     if (this.cargando() || this.reintentando()) return;
     this.recargas.next(esReintento);
+  }
+
+  protected verTodas(): void {
+    this.cerrarNotificaciones();
+    void this.router.navigate(['/notificaciones']);
   }
 
   protected cerrarNotificaciones(devolverFoco: boolean = false): void {

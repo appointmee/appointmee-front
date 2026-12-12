@@ -18,6 +18,7 @@ import type {
   NotificacionDTO,
   PaginaNotificacionesDTO,
 } from '../../models/notificacion';
+import { TAMANO_PAGINA } from '../../models/paginacion';
 import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { notificacionService } from '../../services/notificacion-service';
 import { notificacionRealtimeService } from '../../services/notificacion-realtime-service';
@@ -38,7 +39,6 @@ import {
   DsSkeletonComponent,
 } from '../../shared/ui/misc/misc.component';
 
-const TAMANO_PAGINA = 20;
 const LECTURAS: readonly FiltroLecturaNotificacion[] = ['TODAS', 'NO_LEIDAS', 'LEIDAS'];
 
 interface NotificacionVista extends NotificacionDTO {
@@ -88,13 +88,19 @@ export class Notificaciones {
     if (this.cargando()) return '';
     if (this.error()) return '';
     const total = this.notificaciones().length;
-    if (total === 0) return 'No tenés notificaciones.';
+    if (total === 0) return this.mensajeVacio();
     return 'Página ' + this.pagina() + ' de ' + this.totalPaginas() + '; ' + this.noLeidas() + ' sin leer.';
   });
 
   protected readonly hayFiltros = computed(
     () => this.filtroTipo() !== 'TODOS' || this.filtroLectura() !== 'TODAS',
   );
+
+  protected readonly mensajeVacio = computed(() => {
+    if (this.filtroTipo() !== 'TODOS') return 'No hay notificaciones para la categoría seleccionada.';
+    if (this.hayFiltros()) return 'No hay notificaciones para el estado de lectura seleccionado.';
+    return 'No tenés notificaciones por ahora.';
+  });
 
   protected readonly puedeMarcarTodas = computed(
     () =>
@@ -143,7 +149,12 @@ export class Notificaciones {
         }
 
         this.noLeidas.set(resultado.pagina.noLeidas);
-        this.totalPaginas.set(Math.max(1, resultado.pagina.totalPaginas));
+        const ultimaPagina = Math.max(1, resultado.pagina.totalPaginas);
+        this.totalPaginas.set(ultimaPagina);
+        if (this.pagina() > ultimaPagina) {
+          this.cargarPagina(ultimaPagina);
+          return;
+        }
         this.notificaciones.set(
           resultado.pagina.contenido.map((notificacion) => this.aVista(notificacion)),
         );
@@ -153,8 +164,13 @@ export class Notificaciones {
   }
 
   protected cambiarPagina(pagina: number): void {
-    if (pagina === this.pagina() || this.cargando() || this.reintentando()) return;
+    if (pagina === this.pagina()) return;
+    this.cargarPagina(pagina);
+  }
+
+  private cargarPagina(pagina: number): void {
     this.pagina.set(pagina);
+    this.notificaciones.set([]);
     this.recargas.next(pagina);
   }
 
@@ -168,24 +184,21 @@ export class Notificaciones {
     if (valor === this.filtroTipo()) return;
     if (valor !== 'TODOS' && !TIPOS_NOTIFICACION.includes(valor)) return;
     this.filtroTipo.set(valor);
-    this.pagina.set(1);
-    this.recargas.next(1);
+    this.cargarPagina(1);
   }
 
   protected cambiarFiltroLectura(event: Event): void {
     const valor = (event.target as HTMLSelectElement).value as FiltroLecturaNotificacion;
     if (!LECTURAS.includes(valor) || valor === this.filtroLectura()) return;
     this.filtroLectura.set(valor);
-    this.pagina.set(1);
-    this.recargas.next(1);
+    this.cargarPagina(1);
   }
 
   protected limpiarFiltros(): void {
     if (!this.hayFiltros()) return;
     this.filtroTipo.set('TODOS');
     this.filtroLectura.set('TODAS');
-    this.pagina.set(1);
-    this.recargas.next(1);
+    this.cargarPagina(1);
   }
 
   protected marcarLeida(notificacion: NotificacionVista): void {

@@ -9,6 +9,7 @@ import type {
   FiltroTipoNotificacion,
   PaginaNotificacionesDTO,
 } from '../models/notificacion';
+import { TAMANO_PAGINA } from '../models/paginacion';
 import { backendService } from './backend-service';
 import { notificacionesCambiosService } from './notificaciones-cambios-service';
 
@@ -25,7 +26,7 @@ export class notificacionService {
    */
   listar(
     pagina = 0,
-    tamano = 20,
+    tamano = TAMANO_PAGINA,
     tipo: FiltroTipoNotificacion = 'TODOS',
     lectura: FiltroLecturaNotificacion = 'TODAS',
   ): Observable<PaginaNotificacionesDTO> {
