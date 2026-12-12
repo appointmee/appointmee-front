@@ -5,9 +5,13 @@
       <span class="detalle__eyebrow">
         {{ tipo() === 'recibida' ? 'Invitación recibida' : 'Invitación enviada' }}
       </span>
-      <h3>Detalles de la invitación</h3>
+      @if (!enModal()) {
+        <h3>Detalles de la invitación</h3>
+      }
     </div>
-    <span [class]="'estado ' + claseEstado()">{{ etiqueta() }}</span>
+    @if (!enModal()) {
+      <span [class]="'estado ' + claseEstado()">{{ etiqueta() }}</span>
+    }
   </div>
 
   <dl class="detalle__datos">

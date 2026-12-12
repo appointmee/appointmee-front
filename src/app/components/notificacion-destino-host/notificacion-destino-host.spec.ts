@@ -64,17 +64,21 @@ describe('NotificacionDestinoHost', () => {
     fixture.detectChanges();
   }
 
-  it('abre la invitación recibida, permite aceptarla y recarga sin navegar', () => {
+  it.each([
+    ['aprobar', 'APROBADA', 'Aceptar invitación', 'aceptada', 'success'],
+    ['rechazar', 'RECHAZADA', 'Rechazar', 'rechazada', 'danger'],
+  ])('permite %s una invitación recibida desde el modal sin navegar', (accion, estado, etiqueta, resultado, variante) => {
     abrirInvitacion(true);
     const host = fixture.nativeElement as HTMLElement;
-    const aceptar = host.querySelector<HTMLButtonElement>('.notif-solicitud-modal__acciones button:last-child')!;
-    expect(aceptar.textContent).toContain('Aceptar invitación');
-    aceptar.click();
-    backend.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/solicitudes-empleado/9/aprobar')).flush('OK');
+    expect(host.querySelectorAll('[role="dialog"] h2, [role="dialog"] h3')).toHaveLength(1);
+    const boton = host.querySelector<HTMLButtonElement>(`.notif-solicitud-modal__acciones .ds-btn--${variante}`)!;
+    expect(boton.textContent).toContain(etiqueta);
+    boton.click();
+    backend.expectOne(r => r.method === 'PATCH' && r.url.endsWith(`/solicitudes-empleado/9/${accion}`)).flush('OK');
     backend.expectOne(r => r.url.endsWith('/solicitudes-empleado/9/detalles'))
-      .flush({ ...INVITACION, estadoSolicitud: 'APROBADA', esInvitado: true });
+      .flush({ ...INVITACION, estadoSolicitud: estado, esInvitado: true });
     fixture.detectChanges();
-    expect(host.textContent).toContain('La invitación fue aceptada');
+    expect(host.textContent).toContain(`La invitación fue ${resultado}`);
     expect(host.querySelector('.notif-solicitud-modal__acciones')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/');
   });
@@ -100,9 +104,12 @@ describe('NotificacionDestinoHost', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('app-solicitud-empleador-detalle')?.textContent)
       .toContain('Quiero abrir una sucursal');
-    const aprobar = host.querySelector<HTMLButtonElement>('.notif-solicitud-modal__acciones button:last-child');
+    expect(host.querySelectorAll('[role="dialog"] h2, [role="dialog"] h3')).toHaveLength(1);
+    const aprobar = host.querySelector<HTMLButtonElement>('.notif-solicitud-modal__acciones .ds-btn--success');
     if (admin) {
       expect(aprobar?.textContent).toContain('Aprobar solicitud');
+      expect(host.querySelector('.notif-solicitud-modal__acciones .ds-btn--danger')?.textContent)
+        .toContain('Rechazar');
       aprobar!.click();
       backend.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/solicitudes-empleador/9/aprobar')).flush('OK');
       backend.expectOne(r => r.url.endsWith('/solicitudes-empleador/9/detalles'))
@@ -111,5 +118,8 @@ describe('NotificacionDestinoHost', () => {
     }
     expect(host.querySelector('.notif-solicitud-modal__acciones')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/');
+    host.querySelector<HTMLButtonElement>('.notif-solicitud-modal__cerrar')!.click();
+    fixture.detectChanges();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
   });
 });
