@@ -6,7 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 
 import type { PaginaNotificacionesDTO } from '../../models/notificacion';
 import { authService } from '../../services/auth-service';
-import { chatWidgetService } from '../../services/chat-widget-service';
+import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { notificacionService } from '../../services/notificacion-service';
 import { notificacionesCambiosService } from '../../services/notificaciones-cambios-service';
 import { Notificaciones } from './notificaciones';
@@ -21,7 +21,7 @@ const pagina = (
 ): PaginaNotificacionesDTO => ({
   contenido,
   pagina: 0,
-  tamano: 20,
+  tamano: 10,
   totalElementos: contenido.length,
   totalPaginas,
   noLeidas,
@@ -29,7 +29,7 @@ const pagina = (
 
 const sinLeer = {
   id: 1,
-  tipo: 'RESERVA' as const,
+  tipo: 'TURNOS' as const,
   titulo: 'Nuevo turno',
   mensaje: 'Tenés un turno nuevo.',
   fecha: '2026-11-26T09:00:00',
@@ -95,8 +95,13 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('carga la primera página de 20 y muestra la paginación aunque haya una sola página', () => {
-    expect(listar).toHaveBeenCalledWith(0, 20, 'TODOS', 'TODAS');
+  it('carga hasta 10 avisos de cualquier categoría y estado en la primera página', () => {
+    expect(listar).toHaveBeenCalledWith(0, 10, 'TODOS', 'TODAS');
+    const select = html().querySelector<HTMLSelectElement>('#filtro-tipo')!;
+    expect(select.value).toBe('TODOS');
+    expect(Array.from(select.options, (opcion) => opcion.textContent?.trim())).toEqual([
+      'Todas', 'Turnos', 'Solicitudes', 'Reseñas',
+    ]);
     expect(html().textContent).toContain('No tenés notificaciones');
     expect(html().querySelector('ds-pagination')?.textContent).toContain('Página 1 de 1');
   });
@@ -104,7 +109,7 @@ describe('Página de notificaciones (US-NOT-03)', () => {
   it('lista notificaciones y permite paginar', () => {
     listar.mockReturnValue(of(pagina([{
       id: 1,
-      tipo: 'RESERVA',
+      tipo: 'TURNOS',
       titulo: 'Turno confirmado',
       mensaje: 'Tu turno quedó confirmado.',
       fecha: '2026-11-26T10:30:00',
@@ -130,30 +135,69 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     siguiente.click();
     fixture.detectChanges();
 
-    expect(listar).toHaveBeenCalledWith(1, 20, 'TODOS', 'TODAS');
+    expect(listar).toHaveBeenCalledWith(1, 10, 'TODOS', 'TODAS');
+
+    listar.mockReturnValue(of(pagina([])));
+    const filtro = html().querySelector<HTMLSelectElement>('#filtro-tipo')!;
+    filtro.value = 'SOLICITUDES';
+    filtro.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(listar).toHaveBeenLastCalledWith(0, 10, 'SOLICITUDES', 'TODAS');
+    expect(html().querySelector('ds-pagination')?.textContent).toContain('Página 1 de 1');
+    expect(html().querySelector('ds-empty-state')?.textContent).toContain(
+      'No hay notificaciones para la categoría seleccionada.',
+    );
   });
 
-  it('marca como leída y navega al destino concreto', async () => {
+  it('marca como leída y conserva la página y la categoría al cerrar el detalle', async () => {
     listar.mockReturnValue(of(pagina([{
       id: 2,
-      tipo: 'PAGO',
-      titulo: 'Pago aprobado',
-      mensaje: 'Tu pago fue aprobado.',
+      tipo: 'RESENAS',
+      titulo: 'Nueva reseña',
+      mensaje: 'Recibiste una reseña.',
       fecha: '2026-11-26T11:00:00',
       leida: false,
-      destinoTipo: 'PAGO',
+      destinoTipo: 'TURNO',
       destinoId: 55,
       sucursalId: 7,
-    }])));
+    }], 2)));
 
     fixture = TestBed.createComponent(Notificaciones);
+    fixture.detectChanges();
+    const filtro = html().querySelector<HTMLSelectElement>('#filtro-tipo')!;
+    filtro.value = 'RESENAS';
+    filtro.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    html().querySelector<HTMLButtonElement>('.ds-pagination__next')!.click();
     fixture.detectChanges();
     (html().querySelector('.notificacion') as HTMLButtonElement).click();
     await fixture.whenStable();
 
     expect(marcarUna).toHaveBeenCalledWith(2);
-    expect(router.url).toContain('/pago/resultado?turnoId=55&sucursalId=7');
-    expect(TestBed.inject(chatWidgetService).abierto()).toBe(false);
+    expect(router.url).toBe('/notificaciones');
+    const acciones = TestBed.inject(NotificacionAccionService);
+    expect(acciones.accion()).toEqual({
+      tipo: 'TURNO', turnoId: 55, scrollAResenia: true,
+    });
+    acciones.cerrar();
+    fixture.detectChanges();
+    expect(filtro.value).toBe('RESENAS');
+    expect(html().querySelector('ds-pagination')?.textContent).toContain('Página 2 de 2');
+    expect(listar).toHaveBeenLastCalledWith(1, 10, 'RESENAS', 'TODAS');
+  });
+
+  it.each([
+    ['SOLICITUD', 'SOLICITUD'],
+    ['SOLICITUD_EMPLEADO', 'INVITACION'],
+  ] as const)('abre %s desde el listado sin navegar', (destinoTipo, tipo) => {
+    listar.mockReturnValue(of(pagina([{
+      ...sinLeer, tipo: 'SOLICITUDES', destinoTipo, destinoId: 9, leida: true,
+    }])));
+    fixture = TestBed.createComponent(Notificaciones);
+    fixture.detectChanges();
+    html().querySelector<HTMLButtonElement>('.notificacion')!.click();
+    expect(TestBed.inject(NotificacionAccionService).accion()).toEqual({ tipo, solicitudId: 9 });
+    expect(router.url).toBe('/notificaciones');
   });
 
   it('demo 1: marca una notificación como leída y actualiza el contador', async () => {
@@ -207,15 +251,35 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     fixture.detectChanges();
 
     const selects = html().querySelectorAll('.notificaciones__filtros select');
-    (selects[0] as HTMLSelectElement).value = 'PAGO';
+    (selects[0] as HTMLSelectElement).value = 'SOLICITUDES';
     selects[0].dispatchEvent(new Event('change'));
     fixture.detectChanges();
     (selects[1] as HTMLSelectElement).value = 'LEIDAS';
     selects[1].dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(listar).toHaveBeenCalledWith(0, 20, 'PAGO', 'LEIDAS');
+    expect(listar).toHaveBeenCalledWith(0, 10, 'SOLICITUDES', 'LEIDAS');
     expect(html().querySelector('.notificaciones__limpiar')).not.toBeNull();
+  });
+
+  it('retrocede a la última página disponible si se agota el filtro de no leídas', () => {
+    listar.mockReturnValue(of(pagina([sinLeer], 2)));
+    fixture = TestBed.createComponent(Notificaciones);
+    fixture.detectChanges();
+    const lectura = html().querySelector<HTMLSelectElement>('#filtro-lectura')!;
+    lectura.value = 'NO_LEIDAS';
+    lectura.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    html().querySelector<HTMLButtonElement>('.ds-pagination__next')!.click();
+    fixture.detectChanges();
+    expect(listar).toHaveBeenLastCalledWith(1, 10, 'TODOS', 'NO_LEIDAS');
+
+    listar.mockReturnValueOnce(of(pagina([], 1))).mockReturnValue(of(pagina([sinLeer], 1)));
+    html().querySelector<HTMLButtonElement>('.notificaciones__marcar')!.click();
+    fixture.detectChanges();
+
+    expect(listar).toHaveBeenLastCalledWith(0, 10, 'TODOS', 'NO_LEIDAS');
+    expect(html().querySelector('ds-pagination')?.textContent).toContain('Página 1 de 1');
   });
 
   it('recarga la vista cuando se marca una notificación desde el panel', async () => {

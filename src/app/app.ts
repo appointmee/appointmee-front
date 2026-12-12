@@ -3,13 +3,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Navbar } from './components/navbar/navbar';
 import { ChatWidget } from './components/chat-widget/chat-widget';
+import { NotificacionDestinoHost } from './components/notificacion-destino-host/notificacion-destino-host';
 import { Footer } from './components/footer/footer';
 import { ApiErrors } from './http/api-errors';
 import { NavigationHistory } from './navigation-history';
 import { reservaContextoService } from './services/reserva-contexto-service';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, Navbar, ChatWidget, Footer],
+  imports: [RouterOutlet, RouterLink, Navbar, ChatWidget, Footer, NotificacionDestinoHost],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

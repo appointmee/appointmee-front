@@ -167,6 +167,37 @@ describe('TurnoDetalleModal', () => {
     fixture.detectChanges();
   }
 
+  it('desplaza el modal a la reseña una vez cargado el detalle', () => {
+    fixture.componentRef.setInput('scrollAResenia', true);
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    const modal = host.querySelector<HTMLElement>('[role="dialog"]')!;
+    vi.spyOn(modal, 'scrollHeight', 'get').mockReturnValue(700);
+    expect(modal.scrollTop).toBe(0);
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({
+        ...DETALLE,
+        estadoTurno: 'REALIZADO',
+        resenia: { puntuacion: 5, comentario: 'Muy buen turno', fechaResenia: null },
+      });
+    fixture.detectChanges();
+
+    expect(modal.textContent).toContain('Muy buen turno');
+    expect(modal.scrollTop).toBe(700);
+  });
+
+  it('abre el turno propio cuando un usuario con rol de sucursal lo reservó como cliente', () => {
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'PENDIENTE' });
+    fixture.detectChanges();
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+    backend.expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({ ...DETALLE, fechaHora: TURNO.fechaTurno, estadoTurno: 'PENDIENTE' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.accion__boton--pagar')).not.toBeNull();
+  });
+
   it('muestra la opción de chat solo para una parte autorizada del turno', () => {
     accesoChatMock = {
       conversacionId: 50,
@@ -346,6 +377,7 @@ describe('TurnoDetalleModal', () => {
     estadoTurno: EstadoTurno,
     fechaHora: string,
     minutos = 20,
+    resenia: { puntuacion: number; comentario: string; fechaResenia: string } | null = null,
   ): void {
     fixture.componentRef.setInput('rol', 'CLIENTE');
     fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno, fechaTurno: fechaHora });
@@ -360,7 +392,7 @@ describe('TurnoDetalleModal', () => {
         cliente: DETALLE.cliente,
         empleado: { nombre: DETALLE.empleado.nombre, apellido: DETALLE.empleado.apellido },
         servicio: DETALLE.servicio,
-        resenia: null,
+        resenia,
         sucursal: DETALLE.sucursal,
         empleadoActivo: true,
         empleadoPerteneceASucursal: true,
@@ -369,6 +401,135 @@ describe('TurnoDetalleModal', () => {
       });
     fixture.detectChanges();
   }
+
+  function botonResenia(texto: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find((boton) => boton.textContent?.trim() === texto);
+  }
+
+  it('recupera el formulario del turno propio, valida y muestra la reseña publicada', () => {
+    abrirDetalleClienteConFecha('REALIZADO', fechaLocalEnHoras(-24));
+    botonResenia('Publicar reseña')!.click();
+    fixture.detectChanges();
+
+    const form = host.querySelector<HTMLFormElement>('form')!;
+    const comentario = form.querySelector('textarea')!;
+    const enviarFormulario = () => {
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+    };
+    enviarFormulario();
+    expect(host.textContent).toContain('Elegí una puntuación.');
+    form.querySelector<HTMLInputElement>('input[value="5"]')!.click();
+    comentario.value = 'Corto';
+    comentario.dispatchEvent(new Event('input'));
+    enviarFormulario();
+    expect(host.textContent).toContain('El comentario debe tener al menos 8 caracteres.');
+    backend.expectNone((request) => request.method === 'POST');
+
+    comentario.value = '  Excelente atención  ';
+    comentario.dispatchEvent(new Event('input'));
+    form.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    enviarFormulario();
+    expect(host.textContent).toContain('¿Publicar tu reseña?');
+    expect(host.textContent).toContain('Empleado: Ana Pérez');
+    const publicar = botonResenia('Publicar reseña')!;
+    publicar.click();
+    publicar.click();
+    const peticion = backend.expectOne((request) =>
+      request.method === 'POST' && request.url.endsWith('/turnos/9/resenia'),
+    );
+    expect(peticion.request.body).toEqual({
+      puntuacion: 5, comentario: 'Excelente atención', incluirEmpleado: true,
+    });
+    peticion.flush('Reseña guardada');
+    backend.expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({
+        ...DETALLE,
+        fechaHora: TURNO.fechaTurno,
+        estadoTurno: 'REALIZADO',
+        resenia: { puntuacion: 5, comentario: 'Excelente atención', fechaResenia: '2026-12-01' },
+      });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Tu reseña fue publicada.');
+    expect(host.textContent).toContain('Excelente atención');
+    expect(botonResenia('Publicar reseña')).toBeUndefined();
+  });
+
+  it('oculta la publicación si el turno ya tiene una reseña', () => {
+    abrirDetalleClienteConFecha('REALIZADO', fechaLocalEnHoras(-24), 20, {
+      puntuacion: 4, comentario: 'Muy buen turno', fechaResenia: '2026-12-01',
+    });
+    expect(host.textContent).toContain('Muy buen turno');
+    expect(botonResenia('Publicar reseña')).toBeUndefined();
+  });
+
+  it('permite reseñar al empleador titular desde el detalle de la sucursal', () => {
+    fixture.componentRef.setInput('rol', 'EMPLEADOR');
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'REALIZADO' });
+    fixture.detectChanges();
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({ ...DETALLE, estadoTurno: 'REALIZADO', esClientePropietario: true });
+    fixture.detectChanges();
+    expect(botonResenia('Publicar reseña')).toBeDefined();
+  });
+
+  it('permite publicar sin comentario y reintentar sin perder la puntuación', () => {
+    abrirDetalleClienteConFecha('REALIZADO', fechaLocalEnHoras(-24));
+    botonResenia('Publicar reseña')!.click();
+    fixture.detectChanges();
+    const form = host.querySelector<HTMLFormElement>('form')!;
+    form.querySelector<HTMLInputElement>('input[value="4"]')!.click();
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+
+    const esPublicacion = (request: { method: string; url: string }) =>
+      request.method === 'POST' && request.url.endsWith('/turnos/9/resenia');
+    botonResenia('Publicar reseña')!.click();
+    backend.expectOne(esPublicacion).flush('Error', { status: 500, statusText: 'Error interno' });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No pudimos publicar tu reseña.');
+    expect(host.textContent).toContain('Puntuación: 4 de 5');
+
+    botonResenia('Publicar reseña')!.click();
+    const reintento = backend.expectOne(esPublicacion);
+    expect(reintento.request.body).toEqual({ puntuacion: 4, comentario: null, incluirEmpleado: false });
+    reintento.flush('Reseña guardada');
+    backend.expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({ ...DETALLE, estadoTurno: 'REALIZADO', resenia: { puntuacion: 4, comentario: null } });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Tu reseña fue publicada.');
+  });
+
+  it.each(['PENDIENTE', 'CONFIRMADO', 'CANCELADO', 'PAGO_RECHAZADO'] as const)(
+    'oculta la publicación para un turno propio %s',
+    (estado) => {
+      abrirDetalleClienteConFecha(estado, fechaLocalEnHoras(-24));
+      expect(botonResenia('Publicar reseña')).toBeUndefined();
+      expect(host.textContent).toContain('No se puede publicar una reseña porque el turno aún no ha finalizado');
+    },
+  );
+
+  it.each(['EMPLEADO', 'EMPLEADOR'] as const)('no permite al %s reseñar un turno de sucursal', (rol) => {
+    fixture.componentRef.setInput('rol', rol);
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'REALIZADO' });
+    fixture.detectChanges();
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({ ...DETALLE, estadoTurno: 'REALIZADO' });
+    fixture.detectChanges();
+    expect(botonResenia('Publicar reseña')).toBeUndefined();
+    expect(host.textContent).toContain('Todavía no se ha publicado una reseña');
+  });
+
+  it('no habilita el formulario usando el resumen si el detalle propio devuelve 403', () => {
+    fixture.componentRef.setInput('rol', 'CLIENTE');
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'REALIZADO' });
+    fixture.detectChanges();
+    backend.expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    expect(botonResenia('Publicar reseña')).toBeUndefined();
+  });
 
   it('habilita al cliente a cancelar un turno confirmado con más de 6 horas de anticipación', () => {
     abrirDetalleClienteConFecha('CONFIRMADO', fechaLocalEnHoras(8));

@@ -1,24 +1,20 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { EMPTY, Subject, catchError, interval, merge, of, switchMap } from 'rxjs';
 
 import type { ConversacionResumenChat } from '../models/chat';
 import { authService } from './auth-service';
 import { chatService } from './chat-service';
-import { notificacionesCambiosService } from './notificaciones-cambios-service';
 
 /**
  * Contador global de mensajes no leídos del chat (US-CHAT-05).
  *
- * <p>Es la misma señal que usa la burbuja del widget y se recalcula cuando cambia
- * el centro de notificaciones: un mensaje nuevo incrementa ambos contadores y,
- * al abrir la conversación, los dos vuelven a cero.</p>
+ * La burbuja se actualiza desde las conversaciones, también con el widget cerrado.
  */
 @Injectable({ providedIn: 'root' })
 export class chatNoLeidosService {
   private readonly api = inject(chatService);
   private readonly auth = inject(authService);
-  private readonly cambios = inject(notificacionesCambiosService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly actualizar = new Subject<void>();
 
   private readonly totalInterno = signal(0);
 
@@ -26,25 +22,16 @@ export class chatNoLeidosService {
   readonly hayNoLeidos = computed(() => this.total() > 0);
 
   constructor() {
-    effect(() => {
-      const autenticado = this.auth.autenticado();
-      // Cada aviso del centro de notificaciones (incluidos los mensajes nuevos
-      // recibidos por STOMP) dispara un recálculo del contador del chat.
-      this.cambios.version();
-      if (autenticado) this.recargar();
+    effect((onCleanup) => {
+      if (!this.auth.autenticado()) {
+        this.totalInterno.set(0);
+        return;
+      }
+      const consulta = merge(of(undefined), this.actualizar, interval(30_000)).pipe(
+        switchMap(() => this.api.listar().pipe(catchError(() => EMPTY))),
+      ).subscribe((lista) => this.desdeLista(lista));
+      onCleanup(() => consulta.unsubscribe());
     });
-  }
-
-  /** Recalcula el total con la misma fuente que usa la vista del chat. */
-  recargar(): void {
-    this.api
-      .listar()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (lista) => this.desdeLista(lista),
-        // El contador es auxiliar: un fallo de red no debe romper la navegación.
-        error: () => undefined,
-      });
   }
 
   /** Sincroniza el total con un listado ya cargado, evitando una request extra. */
@@ -56,6 +43,6 @@ export class chatNoLeidosService {
 
   /** Tras marcar un hilo como leído se recalcula para reflejar el nuevo estado. */
   marcarLeido(): void {
-    this.recargar();
+    this.actualizar.next();
   }
 }

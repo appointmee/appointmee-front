@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 
 import type {
@@ -18,19 +18,19 @@ import type {
   NotificacionDTO,
   PaginaNotificacionesDTO,
 } from '../../models/notificacion';
-import { authService } from '../../services/auth-service';
-import { chatWidgetService } from '../../services/chat-widget-service';
+import { TAMANO_PAGINA } from '../../models/paginacion';
+import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { notificacionService } from '../../services/notificacion-service';
 import { notificacionRealtimeService } from '../../services/notificacion-realtime-service';
 import { notificacionesCambiosService } from '../../services/notificaciones-cambios-service';
 import {
+  accionDeNotificacion,
   ariaNotificacion,
-  destinoDeNotificacion,
   etiquetaTipoNotificacion,
   formatearFechaNotificacion,
   iconoTipoNotificacion,
   TIPOS_NOTIFICACION,
-  type DestinoNotificacion,
+  type AccionNotificacion,
 } from '../../shared/notificaciones/destino-notificacion';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import {
@@ -39,50 +39,29 @@ import {
   DsSkeletonComponent,
 } from '../../shared/ui/misc/misc.component';
 
-const TAMANO_PAGINA = 20;
-
 const LECTURAS: readonly FiltroLecturaNotificacion[] = ['TODAS', 'NO_LEIDAS', 'LEIDAS'];
 
-/**
- * Contrato de datos `NotificacionVista` utilizado por el frontend.
- */
 interface NotificacionVista extends NotificacionDTO {
-  readonly destino: DestinoNotificacion;
+  readonly accion: AccionNotificacion;
 }
 
-/**
- * Tipo `ResultadoLista` utilizado para tipar datos del frontend.
- */
 type ResultadoLista =
   | { readonly ok: true; readonly pagina: PaginaNotificacionesDTO }
   | { readonly ok: false; readonly error: HttpErrorResponse };
 
 @Component({
   selector: 'app-notificaciones',
-  imports: [
-    DsButtonComponent,
-    DsSkeletonComponent,
-    DsEmptyStateComponent,
-    DsPaginationComponent,
-    RouterLink,
-  ],
+  imports: [DsButtonComponent, DsSkeletonComponent, DsEmptyStateComponent, DsPaginationComponent, RouterLink],
   templateUrl: './notificaciones.html',
   styleUrl: './notificaciones.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-/**
- * Notificaciones: clase del frontend de AppointMee.
- * 
- * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
- */
 export class Notificaciones {
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly auth = inject(authService);
   private readonly servicio = inject(notificacionService);
   private readonly cambios = inject(notificacionesCambiosService);
   private readonly realtime = inject(notificacionRealtimeService);
-  private readonly chatWidget = inject(chatWidgetService);
+  private readonly acciones = inject(NotificacionAccionService);
 
   private readonly recargas = new Subject<number>();
   private readonly ultimaAccion = signal<'una' | 'todas' | null>(null);
@@ -109,13 +88,19 @@ export class Notificaciones {
     if (this.cargando()) return '';
     if (this.error()) return '';
     const total = this.notificaciones().length;
-    if (total === 0) return 'No tenés notificaciones.';
-    return `Página ${this.pagina()} de ${this.totalPaginas()}; ${this.noLeidas()} sin leer.`;
+    if (total === 0) return this.mensajeVacio();
+    return 'Página ' + this.pagina() + ' de ' + this.totalPaginas() + '; ' + this.noLeidas() + ' sin leer.';
   });
 
   protected readonly hayFiltros = computed(
     () => this.filtroTipo() !== 'TODOS' || this.filtroLectura() !== 'TODAS',
   );
+
+  protected readonly mensajeVacio = computed(() => {
+    if (this.filtroTipo() !== 'TODOS') return 'No hay notificaciones para la categoría seleccionada.';
+    if (this.hayFiltros()) return 'No hay notificaciones para el estado de lectura seleccionado.';
+    return 'No tenés notificaciones por ahora.';
+  });
 
   protected readonly puedeMarcarTodas = computed(
     () =>
@@ -126,16 +111,9 @@ export class Notificaciones {
       this.idEnProceso() === null,
   );
 
-  private readonly rutaTurnos = computed(() => {
-    if (this.auth.tieneAlgunRol('ADMINISTRADOR')) return '/admin';
-    if (this.auth.tieneAlgunRol('EMPLEADO')) return '/turnos-asignados';
-    return '/mis-turnos';
-  });
-
   constructor() {
     this.realtime.conectar();
 
-    // Un marcado desde el panel del navbar debe reflejarse en esta vista abierta.
     effect(() => {
       const revision = this.cambios.version();
       if (revision === this.ultimaRevision) return;
@@ -171,7 +149,12 @@ export class Notificaciones {
         }
 
         this.noLeidas.set(resultado.pagina.noLeidas);
-        this.totalPaginas.set(Math.max(1, resultado.pagina.totalPaginas));
+        const ultimaPagina = Math.max(1, resultado.pagina.totalPaginas);
+        this.totalPaginas.set(ultimaPagina);
+        if (this.pagina() > ultimaPagina) {
+          this.cargarPagina(ultimaPagina);
+          return;
+        }
         this.notificaciones.set(
           resultado.pagina.contenido.map((notificacion) => this.aVista(notificacion)),
         );
@@ -181,8 +164,13 @@ export class Notificaciones {
   }
 
   protected cambiarPagina(pagina: number): void {
-    if (pagina === this.pagina() || this.cargando() || this.reintentando()) return;
+    if (pagina === this.pagina()) return;
+    this.cargarPagina(pagina);
+  }
+
+  private cargarPagina(pagina: number): void {
     this.pagina.set(pagina);
+    this.notificaciones.set([]);
     this.recargas.next(pagina);
   }
 
@@ -196,38 +184,27 @@ export class Notificaciones {
     if (valor === this.filtroTipo()) return;
     if (valor !== 'TODOS' && !TIPOS_NOTIFICACION.includes(valor)) return;
     this.filtroTipo.set(valor);
-    this.pagina.set(1);
-    this.recargas.next(1);
+    this.cargarPagina(1);
   }
 
   protected cambiarFiltroLectura(event: Event): void {
     const valor = (event.target as HTMLSelectElement).value as FiltroLecturaNotificacion;
     if (!LECTURAS.includes(valor) || valor === this.filtroLectura()) return;
     this.filtroLectura.set(valor);
-    this.pagina.set(1);
-    this.recargas.next(1);
+    this.cargarPagina(1);
   }
 
   protected limpiarFiltros(): void {
     if (!this.hayFiltros()) return;
     this.filtroTipo.set('TODOS');
     this.filtroLectura.set('TODAS');
-    this.pagina.set(1);
-    this.recargas.next(1);
+    this.cargarPagina(1);
   }
 
-  /** Acción explícita de la demo 1: marcar una notificación como leída. */
   protected marcarLeida(notificacion: NotificacionVista): void {
-    if (
-      notificacion.leida ||
-      this.idEnProceso() !== null ||
-      this.marcandoTodas() ||
-      this.cargando() ||
-      this.reintentando()
-    ) {
+    if (notificacion.leida || this.idEnProceso() !== null || this.marcandoTodas() || this.cargando() || this.reintentando()) {
       return;
     }
-
     this.idEnProceso.set(notificacion.id);
     this.accionError.set(null);
     this.ultimaAccion.set('una');
@@ -240,9 +217,7 @@ export class Notificaciones {
         next: (contador) => {
           this.noLeidas.set(contador.noLeidas);
           this.notificaciones.update((lista) =>
-            lista.map((item) =>
-              item.id === notificacion.id ? { ...item, leida: true } : item,
-            ),
+            lista.map((item) => (item.id === notificacion.id ? { ...item, leida: true } : item)),
           );
           this.idEnProceso.set(null);
           this.ultimaRevision = this.cambios.version();
@@ -255,10 +230,8 @@ export class Notificaciones {
       });
   }
 
-  /** Acción explícita de la demo 2: marcar todas como leídas de una sola vez. */
   protected marcarTodas(): void {
     if (!this.puedeMarcarTodas()) return;
-
     this.marcandoTodas.set(true);
     this.accionError.set(null);
     this.ultimaAccion.set('todas');
@@ -281,7 +254,6 @@ export class Notificaciones {
       });
   }
 
-  /** Reintento del error inline con el mismo filtro y la misma acción. */
   protected reintentarAccion(): void {
     if (this.ultimaAccion() === 'todas') {
       this.marcarTodas();
@@ -299,25 +271,20 @@ export class Notificaciones {
         ? 'No pudimos marcar todas las notificaciones como leídas.'
         : 'No pudimos marcar la notificación como leída.';
     if (this.sinConexion() || error.status === 0) {
-      return `Sin conexión a internet. ${sufijo} Probá de nuevo cuando vuelva la conexión.`;
+      return 'Sin conexión a internet. ' + sufijo + ' Probá de nuevo cuando vuelva la conexión.';
     }
-    return `${sufijo} Probá de nuevo.`;
+    return sufijo + ' Probá de nuevo.';
   }
 
   protected abrir(notificacion: NotificacionVista): void {
-    // Entrar a la notificación también la marca como leída, sin bloquear la navegación.
     if (!notificacion.leida) this.marcarLeida(notificacion);
-    const destino = notificacion.destino;
-    if (destino.tipo === 'chat') {
-      if (destino.conversacionId !== null) {
-        this.chatWidget.abrirConversacion(destino.conversacionId);
-      } else {
-        this.chatWidget.abrirConEnfoque();
-      }
-    } else {
-      void this.router.navigate([destino.ruta], {
-        queryParams: destino.queryParams ?? {},
-      });
+    const accion = notificacion.accion;
+    if (accion.tipo === 'turno') {
+      this.acciones.abrirTurno(accion.turnoId, accion.scrollAResenia);
+    } else if (accion.tipo === 'solicitud') {
+      this.acciones.abrirSolicitud(accion.solicitudId);
+    } else if (accion.tipo === 'invitacion') {
+      this.acciones.abrirInvitacion(accion.solicitudId);
     }
   }
 
@@ -327,9 +294,6 @@ export class Notificaciones {
   protected ariaNotificacion = ariaNotificacion;
 
   private aVista(notificacion: NotificacionDTO): NotificacionVista {
-    return {
-      ...notificacion,
-      destino: destinoDeNotificacion(notificacion, this.rutaTurnos()),
-    };
+    return { ...notificacion, accion: accionDeNotificacion(notificacion) };
   }
 }

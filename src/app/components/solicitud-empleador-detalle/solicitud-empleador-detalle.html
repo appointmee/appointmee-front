@@ -1,16 +1,24 @@
 <!-- Plantilla del componente/p?gina `solicitud-empleador-detalle`. Estructura la vista y enlaza bindings de Angular. -->
 <div class="detalle">
-  <div class="detalle__cabecera">
-    <div>
-      @if (modo() === 'admin') {
-        <span class="detalle__eyebrow">Detalle de la solicitud</span>
-        <h3>Solicitud #{{ detalle().id }}</h3>
-      } @else {
-        <h3>Detalles de la solicitud</h3>
+  @if (!enModal() || modo() === 'admin') {
+    <div class="detalle__cabecera">
+      <div>
+        @if (modo() === 'admin') {
+          @if (!enModal()) {
+            <span class="detalle__eyebrow">Detalle de la solicitud</span>
+            <h3>Solicitud #{{ detalle().id }}</h3>
+          } @else {
+            <span class="detalle__eyebrow">Solicitud #{{ detalle().id }}</span>
+          }
+        } @else {
+          <h3>Detalles de la solicitud</h3>
+        }
+      </div>
+      @if (!enModal()) {
+        <span [class]="'estado ' + claseEstado()">{{ etiqueta() }}</span>
       }
     </div>
-    <span [class]="'estado ' + claseEstado()">{{ etiqueta() }}</span>
-  </div>
+  }
 
   <dl class="detalle__datos">
     <div class="detalle__dato detalle__dato--motivo">

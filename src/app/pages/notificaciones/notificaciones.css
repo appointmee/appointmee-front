@@ -15,7 +15,7 @@
 
 .notificaciones__cabecera h1 {
   margin: 0;
-  color: var(--text);
+  color: var(--accent);
   font-size: var(--font-size-xl);
   font-weight: 700;
 }
@@ -28,9 +28,10 @@
 
 .notificaciones__volver {
   color: var(--accent);
-  font-size: var(--font-size-sm);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 180ms var(--ease);
 }
 
 .notificaciones__volver:hover {
@@ -49,7 +50,7 @@
 
 .notificaciones__lista {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -107,14 +108,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background 0.2s,
-    border-color 0.2s;
-}
-
-.notificacion:hover,
-.notificacion:focus-visible {
-  border-color: var(--accent);
-  background: rgba(255, 255, 255, 0.04);
+    transform 200ms var(--ease),
+    border-color 200ms var(--ease),
+    box-shadow 200ms var(--ease);
 }
 
 /* El estado no leída se indica con el resaltado amarillo y la negrita;
@@ -128,14 +124,35 @@
   font-weight: 700;
 }
 
+@media (hover: hover) {
+  .notificaciones__item:hover {
+    z-index: 1;
+  }
+
+  .notificaciones__item:hover .notificacion {
+    border-color: var(--accent);
+    box-shadow: 0 6px 18px var(--accent-soft);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .notificaciones__marcar {
+    transition: transform 200ms var(--ease);
+  }
+
+  .notificaciones__item:hover :is(.notificacion, .notificaciones__marcar) {
+    transform: translateY(-2px);
+  }
+}
+
 .notificacion__icono {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--info-soft);
-  color: var(--info);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .notificacion__icono svg {
@@ -181,16 +198,78 @@
   margin-top: var(--space-6);
 }
 
+/* El paginador compartido conserva sus controles; estos estilos se limitan a esta página. */
+:host ::ng-deep .notificaciones__paginacion .ds-pagination {
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+:host ::ng-deep .notificaciones__paginacion .ds-pagination > button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
+}
+
+:host ::ng-deep .notificaciones__paginacion .ds-pagination > button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+:host ::ng-deep .notificaciones__paginacion .ds-pagination > button:disabled {
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+:host ::ng-deep .notificaciones__paginacion .ds-pagination > [aria-live] {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .notificaciones__filtros {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: flex-end;
+  gap: var(--space-3);
   margin-bottom: var(--space-3);
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
+}
+
+.notificaciones__filtro {
+  position: relative;
+  display: grid;
+  flex: 1 1 9rem;
+  gap: var(--space-1);
+}
+
+.notificaciones__filtro::after {
+  position: absolute;
+  inset-inline-end: var(--space-4);
+  inset-block-end: 1.2rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+  content: '';
 }
 
 .notificaciones__filtros label {
@@ -200,15 +279,30 @@
 }
 
 .notificaciones__filtros select {
-  padding: var(--space-1) var(--space-2);
+  appearance: none;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border-radius: var(--radius-md);
+  background: var(--page-bg);
   color: var(--text);
+  font: inherit;
   font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+.notificaciones__filtros select:hover,
+.notificaciones__filtros select:focus-visible {
+  border-color: var(--accent);
+}
+
+.notificaciones__filtros select:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .notificaciones__limpiar {
+  min-height: 2.75rem;
   border: 0;
   background: transparent;
   color: var(--accent);
@@ -223,18 +317,33 @@
 }
 
 .notificaciones__acciones button {
+  min-height: 2.75rem;
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--text);
+  border-radius: var(--radius-lg);
   font-size: var(--font-size-sm);
-  cursor: pointer;
+  font-weight: 700;
+  transition: background-color 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+.notificaciones__acciones button:hover:not(:disabled) {
+  box-shadow: 0 4px 16px var(--accent-soft);
 }
 
 .notificaciones__acciones button:disabled {
-  opacity: 0.6;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0.8;
   cursor: not-allowed;
+}
+
+.notificaciones__volver:focus-visible,
+.notificaciones__filtros :is(select, button):focus-visible,
+.notificacion:focus-visible,
+.notificaciones__marcar:focus-visible,
+:host ::ng-deep .notificaciones__paginacion .ds-pagination > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .notificaciones__accion-error {
@@ -297,7 +406,17 @@
     flex-direction: column;
   }
 
-  .notificacion {
-    grid-template-columns: auto 1fr;
+  .notificaciones__acciones button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notificaciones__volver,
+  .notificacion,
+  .notificaciones__filtros select,
+  .notificaciones__acciones button,
+  :host ::ng-deep .notificaciones__paginacion .ds-pagination > button {
+    transition: none;
   }
 }
