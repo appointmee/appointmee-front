@@ -61,17 +61,19 @@ type SolicitudAbierta = { id: number; tipo: 'SOLICITUD' | 'INVITACION' };
         } @else if (detalleInvitacion(); as detalle) {
           <app-solicitud-empleado-detalle [detalle]="detalle" [tipo]="detalle.esInvitado ? 'recibida' : 'enviada'" />
         } @else if (detalleSolicitud(); as detalle) {
-          <app-solicitud-empleador-detalle [detalle]="detalle" modo="usuario" />
+          <app-solicitud-empleador-detalle [detalle]="detalle" [modo]="esAdministrador() ? 'admin' : 'usuario'" />
         }
         @if (errorResolucion(); as error) {
           <p role="alert">{{ error }}</p>
         }
         @if (puedeResolver() && !cargandoSolicitud() && !errorSolicitud()) {
-          <div class="notif-solicitud-modal__acciones" aria-label="Responder invitación">
+          <div class="notif-solicitud-modal__acciones" aria-label="Resolver solicitud">
             <button dsButton type="button" [disabled]="resolviendo() !== null"
               [loading]="resolviendo() === 'rechazar'" (click)="resolver('rechazar')">Rechazar</button>
             <button dsButton type="button" variant="primary" [disabled]="resolviendo() !== null"
-              [loading]="resolviendo() === 'aprobar'" (click)="resolver('aprobar')">Aceptar invitación</button>
+              [loading]="resolviendo() === 'aprobar'" (click)="resolver('aprobar')">
+              {{ solicitudAbierta()?.tipo === 'INVITACION' ? 'Aceptar invitación' : 'Aprobar solicitud' }}
+            </button>
           </div>
         }
       </div>
@@ -110,10 +112,14 @@ export class NotificacionDestinoHost {
   protected readonly tituloSolicitud = computed(() =>
     this.solicitudAbierta()?.tipo === 'INVITACION' ? 'Detalle de la invitación' : 'Detalle de la solicitud',
   );
+  protected readonly esAdministrador = computed(() => this.auth.tieneAlgunRol('ADMINISTRADOR'));
   protected readonly puedeResolver = computed(() => {
     const invitacion = this.detalleInvitacion();
-    return invitacion?.esInvitado === true && invitacion.estadoSolicitud === 'PENDIENTE'
-      && this.auth.tieneAlgunRol('CLIENTE');
+    if (invitacion) {
+      return invitacion.esInvitado === true && invitacion.estadoSolicitud === 'PENDIENTE'
+        && this.auth.tieneAlgunRol('CLIENTE');
+    }
+    return this.detalleSolicitud()?.estado === 'PENDIENTE' && this.esAdministrador();
   });
 
   protected readonly rolTurno = computed<'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR'>(() => {
@@ -197,7 +203,8 @@ export class NotificacionDestinoHost {
     if (!solicitud || !this.puedeResolver() || this.resolviendo()) return;
     this.resolviendo.set(accion);
     this.errorResolucion.set(null);
-    this.invitacionesApi[accion](solicitud.id).subscribe({
+    const api = solicitud.tipo === 'INVITACION' ? this.invitacionesApi : this.solicitudesApi;
+    api[accion](solicitud.id).subscribe({
       next: () => {
         if (this.solicitudAbierta() !== solicitud) return;
         this.resolviendo.set(null);
@@ -206,7 +213,7 @@ export class NotificacionDestinoHost {
       error: (error: HttpErrorResponse) => {
         if (this.solicitudAbierta() !== solicitud) return;
         this.resolviendo.set(null);
-        this.errorResolucion.set('No pudimos resolver la invitación. Revisá su estado o intentá de nuevo.');
+        this.errorResolucion.set('No pudimos resolver la solicitud. Revisá su estado o intentá de nuevo.');
         if (error.status === 409) this.cargarSolicitud(solicitud);
       },
     });

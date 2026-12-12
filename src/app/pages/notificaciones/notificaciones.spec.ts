@@ -186,6 +186,20 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     expect(listar).toHaveBeenLastCalledWith(1, 10, 'RESENAS', 'TODAS');
   });
 
+  it.each([
+    ['SOLICITUD', 'SOLICITUD'],
+    ['SOLICITUD_EMPLEADO', 'INVITACION'],
+  ] as const)('abre %s desde el listado sin navegar', (destinoTipo, tipo) => {
+    listar.mockReturnValue(of(pagina([{
+      ...sinLeer, tipo: 'SOLICITUDES', destinoTipo, destinoId: 9, leida: true,
+    }])));
+    fixture = TestBed.createComponent(Notificaciones);
+    fixture.detectChanges();
+    html().querySelector<HTMLButtonElement>('.notificacion')!.click();
+    expect(TestBed.inject(NotificacionAccionService).accion()).toEqual({ tipo, solicitudId: 9 });
+    expect(router.url).toBe('/notificaciones');
+  });
+
   it('demo 1: marca una notificación como leída y actualiza el contador', async () => {
     listar
       .mockReturnValueOnce(of(pagina([sinLeer], 1, 1)))

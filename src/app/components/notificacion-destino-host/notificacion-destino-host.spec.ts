@@ -64,4 +64,30 @@ describe('NotificacionDestinoHost', () => {
     expect(host.querySelector('app-solicitud-empleado-detalle')?.textContent).toContain('Empleado invitado');
     expect(host.querySelector('.notif-solicitud-modal__acciones')).toBeNull();
   });
+
+  it.each([true, false])('abre una solicitud de sucursal y valida las acciones del admin: %s', admin => {
+    if (admin) roles = ['ADMINISTRADOR'];
+    const solicitud = {
+      id: 9, motivo: 'Quiero abrir una sucursal', fechaSolicitud: '2026-12-01',
+      estado: 'PENDIENTE', usuario: INVITACION.empleado,
+    };
+    TestBed.inject(NotificacionAccionService).abrirSolicitud(9);
+    fixture.detectChanges();
+    backend.expectOne(r => r.url.endsWith('/solicitudes-empleador/9/detalles')).flush(solicitud);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-solicitud-empleador-detalle')?.textContent)
+      .toContain('Quiero abrir una sucursal');
+    const aprobar = host.querySelector<HTMLButtonElement>('.notif-solicitud-modal__acciones button:last-child');
+    if (admin) {
+      expect(aprobar?.textContent).toContain('Aprobar solicitud');
+      aprobar!.click();
+      backend.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/solicitudes-empleador/9/aprobar')).flush('OK');
+      backend.expectOne(r => r.url.endsWith('/solicitudes-empleador/9/detalles'))
+        .flush({ ...solicitud, estado: 'APROBADA' });
+      fixture.detectChanges();
+    }
+    expect(host.querySelector('.notif-solicitud-modal__acciones')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
 });
