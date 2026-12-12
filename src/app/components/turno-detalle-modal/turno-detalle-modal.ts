@@ -125,7 +125,6 @@ export class TurnoDetalleModal {
   readonly sucursalCargando = input(false);
   readonly sucursalError = input<string | null>(null);
   readonly scrollAResenia = input(false);
-  readonly permitirDetallePropio = input(false);
 
   /** Rol del usuario que visualiza el detalle. Determina las acciones disponibles. */
   @Input() rol: 'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR' = 'EMPLEADOR';
@@ -235,8 +234,8 @@ export class TurnoDetalleModal {
       : null;
   });
   protected readonly puedeReseniar = computed(() => {
-    const propio = this.detalleCliente();
-    return propio?.estadoTurno === 'REALIZADO' && !propio.resenia &&
+    const detalle = this.detalle();
+    return detalle?.esClientePropietario === true && detalle.estadoTurno === 'REALIZADO' && !detalle.resenia &&
       !this.reseniaPublicada() && !this.detalleCargando() && !this.detalleError();
   });
   private readonly tituloPasoResenia = viewChild<ElementRef<HTMLElement>>('tituloPasoResenia');
@@ -817,7 +816,7 @@ export class TurnoDetalleModal {
     const consulta = this.rol === 'CLIENTE'
       ? consultarPropio()
       : this.turnosApi.detalleDeSucursal(id).pipe(catchError((error: unknown) => {
-          if (this.permitirDetallePropio() && error instanceof HttpErrorResponse && error.status === 403) {
+          if (error instanceof HttpErrorResponse && error.status === 403) {
             return consultarPropio();
           }
           return throwError(() => error);
@@ -865,6 +864,7 @@ export class TurnoDetalleModal {
       empleado,
       servicio: detalle.servicio,
       resenia: detalle.resenia,
+      esClientePropietario: true,
       sucursal: detalle.sucursal,
       empleadoActivo: detalle.empleadoActivo,
       empleadoPerteneceASucursal: detalle.empleadoPerteneceASucursal,

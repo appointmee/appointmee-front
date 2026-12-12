@@ -187,7 +187,6 @@ describe('TurnoDetalleModal', () => {
   });
 
   it('abre el turno propio cuando un usuario con rol de sucursal lo reservó como cliente', () => {
-    fixture.componentRef.setInput('permitirDetallePropio', true);
     fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'PENDIENTE' });
     fixture.detectChanges();
     backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
@@ -463,6 +462,16 @@ describe('TurnoDetalleModal', () => {
     });
     expect(host.textContent).toContain('Muy buen turno');
     expect(botonResenia('Publicar reseña')).toBeUndefined();
+  });
+
+  it('permite reseñar al empleador titular desde el detalle de la sucursal', () => {
+    fixture.componentRef.setInput('rol', 'EMPLEADOR');
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'REALIZADO' });
+    fixture.detectChanges();
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({ ...DETALLE, estadoTurno: 'REALIZADO', esClientePropietario: true });
+    fixture.detectChanges();
+    expect(botonResenia('Publicar reseña')).toBeDefined();
   });
 
   it('permite publicar sin comentario y reintentar sin perder la puntuación', () => {

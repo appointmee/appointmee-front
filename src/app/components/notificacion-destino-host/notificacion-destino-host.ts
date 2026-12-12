@@ -24,7 +24,6 @@ import { solicitudEmpleadorService } from '../../services/solicitud-empleador-se
   template: `
     <app-turno-detalle-modal
       [rol]="rolTurno()"
-      [permitirDetallePropio]="puedeConsultarTurnosPropios()"
       [scrollAResenia]="scrollAResenia()"
       [turno]="turno()"
       (close)="cerrarTurno()"
@@ -90,7 +89,6 @@ export class NotificacionDestinoHost {
     if (this.auth.tieneAlgunRol('EMPLEADO')) return 'EMPLEADO';
     return 'CLIENTE';
   });
-  protected readonly puedeConsultarTurnosPropios = computed(() => this.auth.tieneAlgunRol('CLIENTE'));
 
   constructor() {
     effect(() => {
