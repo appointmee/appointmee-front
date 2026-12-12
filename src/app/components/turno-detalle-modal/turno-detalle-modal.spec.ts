@@ -167,6 +167,38 @@ describe('TurnoDetalleModal', () => {
     fixture.detectChanges();
   }
 
+  it('desplaza el modal a la reseña una vez cargado el detalle', () => {
+    fixture.componentRef.setInput('scrollAResenia', true);
+    fixture.componentRef.setInput('turno', TURNO);
+    fixture.detectChanges();
+    const modal = host.querySelector<HTMLElement>('[role="dialog"]')!;
+    vi.spyOn(modal, 'scrollHeight', 'get').mockReturnValue(700);
+    expect(modal.scrollTop).toBe(0);
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({
+        ...DETALLE,
+        estadoTurno: 'REALIZADO',
+        resenia: { puntuacion: 5, comentario: 'Muy buen turno', fechaResenia: null },
+      });
+    fixture.detectChanges();
+
+    expect(modal.textContent).toContain('Muy buen turno');
+    expect(modal.scrollTop).toBe(700);
+  });
+
+  it('abre el turno propio cuando un usuario con rol de sucursal lo reservó como cliente', () => {
+    fixture.componentRef.setInput('permitirDetallePropio', true);
+    fixture.componentRef.setInput('turno', { ...TURNO, estadoTurno: 'PENDIENTE' });
+    fixture.detectChanges();
+    backend.expectOne((request) => request.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+    backend.expectOne((request) => request.url.endsWith('/turnos/propios/detalles/9'))
+      .flush({ ...DETALLE, fechaHora: TURNO.fechaTurno, estadoTurno: 'PENDIENTE' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.accion__boton--pagar')).not.toBeNull();
+  });
+
   it('muestra la opción de chat solo para una parte autorizada del turno', () => {
     accesoChatMock = {
       conversacionId: 50,

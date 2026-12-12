@@ -6,7 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 
 import type { PaginaNotificacionesDTO } from '../../models/notificacion';
 import { authService } from '../../services/auth-service';
-import { chatWidgetService } from '../../services/chat-widget-service';
+import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { notificacionService } from '../../services/notificacion-service';
 import { notificacionesCambiosService } from '../../services/notificaciones-cambios-service';
 import { Notificaciones } from './notificaciones';
@@ -29,7 +29,7 @@ const pagina = (
 
 const sinLeer = {
   id: 1,
-  tipo: 'RESERVA' as const,
+  tipo: 'TURNOS' as const,
   titulo: 'Nuevo turno',
   mensaje: 'Tenés un turno nuevo.',
   fecha: '2026-11-26T09:00:00',
@@ -104,7 +104,7 @@ describe('Página de notificaciones (US-NOT-03)', () => {
   it('lista notificaciones y permite paginar', () => {
     listar.mockReturnValue(of(pagina([{
       id: 1,
-      tipo: 'RESERVA',
+      tipo: 'TURNOS',
       titulo: 'Turno confirmado',
       mensaje: 'Tu turno quedó confirmado.',
       fecha: '2026-11-26T10:30:00',
@@ -133,15 +133,15 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     expect(listar).toHaveBeenCalledWith(1, 20, 'TODOS', 'TODAS');
   });
 
-  it('marca como leída y navega al destino concreto', async () => {
+  it('marca como leída y abre el detalle sin navegar', async () => {
     listar.mockReturnValue(of(pagina([{
       id: 2,
-      tipo: 'PAGO',
+      tipo: 'RESENAS',
       titulo: 'Pago aprobado',
       mensaje: 'Tu pago fue aprobado.',
       fecha: '2026-11-26T11:00:00',
       leida: false,
-      destinoTipo: 'PAGO',
+      destinoTipo: 'TURNO',
       destinoId: 55,
       sucursalId: 7,
     }])));
@@ -152,8 +152,10 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     await fixture.whenStable();
 
     expect(marcarUna).toHaveBeenCalledWith(2);
-    expect(router.url).toContain('/pago/resultado?turnoId=55&sucursalId=7');
-    expect(TestBed.inject(chatWidgetService).abierto()).toBe(false);
+    expect(router.url).toBe('/notificaciones');
+    expect(TestBed.inject(NotificacionAccionService).accion()).toEqual({
+      tipo: 'TURNO', turnoId: 55, scrollAResenia: true,
+    });
   });
 
   it('demo 1: marca una notificación como leída y actualiza el contador', async () => {
@@ -207,14 +209,14 @@ describe('Página de notificaciones (US-NOT-03)', () => {
     fixture.detectChanges();
 
     const selects = html().querySelectorAll('.notificaciones__filtros select');
-    (selects[0] as HTMLSelectElement).value = 'PAGO';
+    (selects[0] as HTMLSelectElement).value = 'SOLICITUDES';
     selects[0].dispatchEvent(new Event('change'));
     fixture.detectChanges();
     (selects[1] as HTMLSelectElement).value = 'LEIDAS';
     selects[1].dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(listar).toHaveBeenCalledWith(0, 20, 'PAGO', 'LEIDAS');
+    expect(listar).toHaveBeenCalledWith(0, 20, 'SOLICITUDES', 'LEIDAS');
     expect(html().querySelector('.notificaciones__limpiar')).not.toBeNull();
   });
 

@@ -6,6 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 
 import type { PaginaNotificacionesDTO } from '../../models/notificacion';
 import { authService } from '../../services/auth-service';
+import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { chatWidgetService } from '../../services/chat-widget-service';
 import { notificacionService } from '../../services/notificacion-service';
 import { notificacionesCambiosService } from '../../services/notificaciones-cambios-service';
@@ -28,7 +29,9 @@ const pagina = (
 
 const sinLeer = {
   id: 1,
-  tipo: 'RESERVA' as const,
+  tipo: 'TURNOS' as const,
+  destinoTipo: 'TURNO' as const,
+  destinoId: 1,
   titulo: 'Nuevo turno',
   mensaje: 'Tenés un turno nuevo.',
   fecha: '2026-11-26T09:00:00',
@@ -120,15 +123,11 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     expect(contar).toHaveBeenCalledOnce();
   });
 
-  it('pide sólo las últimas 20 notificaciones y ofrece ver todas', async () => {
+  it('pide sólo las últimas 20 notificaciones al abrir el panel', async () => {
     const { fixture } = await renderizar();
     abrirPanel(fixture);
 
     expect(listar).toHaveBeenCalledWith(0, 20);
-    const enlace = fixture.nativeElement.querySelector('.panel__ver-todas') as HTMLAnchorElement;
-    expect(enlace).not.toBeNull();
-    expect(enlace.getAttribute('href')).toBe('/notificaciones');
-    expect(enlace.textContent).toContain('Ver todas');
   });
 
   it('abre el panel con estados de carga y muestra fecha y estado de cada notificación', async () => {
@@ -147,7 +146,7 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
 
     respuesta.next(pagina([{
       id: 7,
-      tipo: 'RESERVA',
+      tipo: 'TURNOS',
       titulo: 'Turno confirmado',
       mensaje: 'Tu turno quedó confirmado.',
       fecha: '2026-11-26T10:30:00',
@@ -184,7 +183,7 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     expect(document.activeElement).toBe(boton);
   });
 
-  it('marca como leída al abrir y navega al destino de turnos', async () => {
+  it('marca como leída y abre el detalle del turno sin navegar', async () => {
     listar
       .mockReturnValueOnce(of(pagina([sinLeer], 1)))
       .mockReturnValue(of(pagina([{ ...sinLeer, leida: true }], 0)));
@@ -198,7 +197,10 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     fixture.detectChanges();
 
     expect(marcarUna).toHaveBeenCalledWith(1);
-    expect(router.url).toBe('/mis-turnos');
+    expect(router.url).toBe('/');
+    expect(TestBed.inject(NotificacionAccionService).accion()).toEqual({
+      tipo: 'TURNO', turnoId: 1, scrollAResenia: false,
+    });
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
     expect(boton.getAttribute('aria-label')).toContain('no hay notificaciones sin leer');
 
@@ -207,199 +209,27 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     expect(reabierta.classList.contains('notificacion--no-leida')).toBe(false);
   });
 
-  it('lleva a pagos, solicitudes y al widget de chat según el tipo', async () => {
-    for (const [tipo, ruta] of [
-      ['PAGO', '/pago/resultado'],
-      ['SOLICITUD', '/solicitudes'],
-    ] as const) {
-      TestBed.resetTestingModule();
-      roles = ['CLIENTE'];
-      listar = vi.fn(() => of(pagina([{
-        id: 2,
-        tipo,
-        titulo: 'Aviso',
-        mensaje: 'Revisá tu cuenta.',
-        fecha: '2026-11-26T09:00:00',
-        leida: true,
-      }], 0)));
-      contar = vi.fn(() => of({ noLeidas: 0 }));
-      TestBed.configureTestingModule({
-        imports: [NotificacionesCentro],
-        providers: [
-          provideRouter([
-            { path: 'mis-turnos', component: DestinoPrueba },
-            { path: 'pago/resultado', component: DestinoPrueba },
-            { path: 'solicitudes', component: DestinoPrueba },
-          ]),
-          { provide: notificacionService, useValue: servicio },
-          {
-            provide: authService,
-            useValue: {
-              autenticado: () => true,
-              visitante: () => false,
-              restaurando: () => false,
-              tieneAlgunRol: (...solicitados: string[]) =>
-                solicitados.some((rol) => roles.includes(rol)),
-            },
-          },
-        ],
-      });
-      const routerLocal = TestBed.inject(Router);
-      await routerLocal.navigateByUrl('/');
-      const fixture = TestBed.createComponent(NotificacionesCentro);
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      abrirPanel(fixture);
-      (fixture.nativeElement.querySelector('.notificacion') as HTMLButtonElement).click();
-      await fixture.whenStable();
-      expect(routerLocal.url).toBe(ruta);
-      expect(TestBed.inject(chatWidgetService).abierto()).toBe(false);
-    }
-
-    TestBed.resetTestingModule();
-    listar = vi.fn(() => of(pagina([{
-      id: 3,
-      tipo: 'MENSAJE',
-      titulo: 'Mensaje nuevo',
-      mensaje: 'Tenés un mensaje nuevo.',
-      fecha: '2026-11-26T09:00:00',
-      leida: true,
+  it.each([
+    ['TURNOS', 'TURNO', { tipo: 'TURNO', turnoId: 41, scrollAResenia: false }],
+    ['RESENAS', 'TURNO', { tipo: 'TURNO', turnoId: 41, scrollAResenia: true }],
+    ['SOLICITUDES', 'SOLICITUD', { tipo: 'SOLICITUD', solicitudId: 41 }],
+  ] as const)('abre el detalle de %s sin navegar', async (tipo, destinoTipo, accion) => {
+    listar.mockReturnValue(of(pagina([{
+      ...sinLeer, tipo, destinoTipo, destinoId: 41, leida: true,
     }], 0)));
-    TestBed.configureTestingModule({
-      imports: [NotificacionesCentro],
-      providers: [
-        provideRouter([{ path: '', component: DestinoPrueba }]),
-        { provide: notificacionService, useValue: servicio },
-        {
-          provide: authService,
-          useValue: {
-            autenticado: () => true,
-            visitante: () => false,
-            restaurando: () => false,
-            tieneAlgunRol: () => false,
-          },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(NotificacionesCentro);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    const { fixture } = await renderizar();
+    await router.navigateByUrl('/');
     abrirPanel(fixture);
     (fixture.nativeElement.querySelector('.notificacion') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(TestBed.inject(chatWidgetService).abierto()).toBe(true);
+    expect(TestBed.inject(NotificacionAccionService).accion()).toEqual(accion);
+    expect(router.url).toBe('/');
   });
 
-  it('abre la entidad concreta cuando el backend informa destino', async () => {
-    const casos = [
-      {
-        tipo: 'RESERVA', destinoTipo: 'TURNO', destinoId: 41, sucursalId: 7,
-        ruta: '/mis-turnos?turnoId=41&sucursalId=7',
-      },
-      {
-        tipo: 'PAGO', destinoTipo: 'PAGO', destinoId: 42, sucursalId: 7,
-        ruta: '/pago/resultado?turnoId=42&sucursalId=7',
-      },
-      {
-        tipo: 'SOLICITUD', destinoTipo: 'SOLICITUD', destinoId: 43, sucursalId: null,
-        ruta: '/solicitudes?solicitudId=43',
-      },
-    ] as const;
-
-    for (const caso of casos) {
-      TestBed.resetTestingModule();
-      roles = ['CLIENTE'];
-      listar = vi.fn(() => of(pagina([{
-        id: caso.destinoId,
-        tipo: caso.tipo,
-        titulo: 'Aviso concreto',
-        mensaje: 'Revisá el detalle.',
-        fecha: '2026-11-26T09:00:00',
-        leida: true,
-        destinoTipo: caso.destinoTipo,
-        destinoId: caso.destinoId,
-        sucursalId: caso.sucursalId,
-      }], 0)));
-      TestBed.configureTestingModule({
-        imports: [NotificacionesCentro],
-        providers: [
-          provideRouter([
-            { path: '', component: DestinoPrueba },
-            { path: 'mis-turnos', component: DestinoPrueba },
-            { path: 'pago/resultado', component: DestinoPrueba },
-            { path: 'solicitudes', component: DestinoPrueba },
-          ]),
-          { provide: notificacionService, useValue: servicio },
-          {
-            provide: authService,
-            useValue: {
-              autenticado: () => true,
-              visitante: () => false,
-              restaurando: () => false,
-              tieneAlgunRol: (...solicitados: string[]) =>
-                solicitados.some((rol) => roles.includes(rol)),
-            },
-          },
-        ],
-      });
-      const routerLocal = TestBed.inject(Router);
-      await routerLocal.navigateByUrl('/');
-      const fixture = TestBed.createComponent(NotificacionesCentro);
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      abrirPanel(fixture);
-      (fixture.nativeElement.querySelector('.notificacion') as HTMLButtonElement).click();
-      await fixture.whenStable();
-      expect(routerLocal.url).toBe(caso.ruta);
-    }
-
-    TestBed.resetTestingModule();
-    listar = vi.fn(() => of(pagina([{
-      id: 5,
-      tipo: 'MENSAJE',
-      titulo: 'Mensaje nuevo',
-      mensaje: 'Tenés un mensaje nuevo.',
-      fecha: '2026-11-26T09:00:00',
-      leida: true,
-      destinoTipo: 'CONVERSACION',
-      destinoId: 99,
-      sucursalId: null,
-    }], 0)));
-    TestBed.configureTestingModule({
-      imports: [NotificacionesCentro],
-      providers: [
-        provideRouter([{ path: '', component: DestinoPrueba }]),
-        { provide: notificacionService, useValue: servicio },
-        {
-          provide: authService,
-          useValue: {
-            autenticado: () => true,
-            visitante: () => false,
-            restaurando: () => false,
-            tieneAlgunRol: () => false,
-          },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(NotificacionesCentro);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    abrirPanel(fixture);
-    (fixture.nativeElement.querySelector('.notificacion') as HTMLButtonElement).click();
-    const widget = TestBed.inject(chatWidgetService);
-    expect(widget.abierto()).toBe(true);
-    expect(widget.conversacionId()).toBe(99);
-  });
-
-  it('usa el destino de turnos según el rol', async () => {
+  it('no navega ni emite una acción si falta el recurso asociado', async () => {
     roles = ['ADMINISTRADOR'];
     listar.mockReturnValue(of(pagina([{
       id: 4,
-      tipo: 'RECORDATORIO',
+      tipo: 'TURNOS',
       titulo: 'Recordatorio',
       mensaje: 'Revisá el turno.',
       fecha: null,
@@ -410,7 +240,8 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     abrirPanel(fixture);
     (fixture.nativeElement.querySelector('.notificacion') as HTMLButtonElement).click();
     await fixture.whenStable();
-    expect(router.url).toBe('/admin');
+    expect(TestBed.inject(NotificacionAccionService).accion()).toBeNull();
+    expect(router.url).toBe('/');
   });
 
   it('muestra estado vacío con acción para actualizar', async () => {

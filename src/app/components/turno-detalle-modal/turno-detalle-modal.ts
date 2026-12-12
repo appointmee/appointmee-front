@@ -7,6 +7,7 @@ import {
   EventEmitter,
   Input,
   Output,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -16,7 +17,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Subscription, finalize, firstValueFrom, map, tap } from 'rxjs';
+import { Subscription, catchError, finalize, firstValueFrom, map, tap, throwError } from 'rxjs';
 
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
@@ -122,6 +123,7 @@ export class TurnoDetalleModal {
   readonly sucursalCargando = input(false);
   readonly sucursalError = input<string | null>(null);
   readonly scrollAResenia = input(false);
+  readonly permitirDetallePropio = input(false);
 
   /** Rol del usuario que visualiza el detalle. Determina las acciones disponibles. */
   @Input() rol: 'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR' = 'EMPLEADOR';
@@ -136,6 +138,7 @@ export class TurnoDetalleModal {
   protected readonly detalle = signal<TurnoEmpleadorDetalleDTO | null>(null);
   /** Detalle original del cliente: conserva el plazo de pago que calcula el backend. */
   private readonly detalleCliente = signal<TurnoClienteDetalleDTO | null>(null);
+  protected readonly rolDetalle = computed(() => this.detalleCliente() ? 'CLIENTE' : this.rol);
   protected readonly detalleCargando = signal(false);
   protected readonly detalleError = signal<string | null>(null);
   protected readonly detalleReintentando = signal(false);
@@ -209,7 +212,13 @@ export class TurnoDetalleModal {
 
   protected readonly reseniaExpandida = signal(false);
   private readonly reseniaSection = viewChild<ElementRef<HTMLElement>>('reseniaSection');
-  private scrollReseniaPendiente = false;
+  private readonly scrollResenia = afterRenderEffect({
+    write: () => {
+      if (!this.scrollAResenia()) return;
+      const modal = this.reseniaSection()?.nativeElement.closest<HTMLElement>('.ds-modal');
+      if (modal) modal.scrollTop = modal.scrollHeight;
+    },
+  });
 
   protected readonly detalleTitulo = computed(
     () =>
@@ -257,7 +266,7 @@ export class TurnoDetalleModal {
    * las mismas reglas con su propio reloj.
    */
   protected readonly puedeCancelar = computed(() => {
-    if (this.rol !== 'CLIENTE') return this.detalleEstado() === 'CONFIRMADO';
+    if (this.rolDetalle() !== 'CLIENTE') return this.detalleEstado() === 'CONFIRMADO';
 
     const estado = this.detalleEstado();
     const detalle = this.detalle();
@@ -268,7 +277,7 @@ export class TurnoDetalleModal {
   });
 
   protected readonly motivoCancelar = computed(() => {
-    if (this.rol !== 'CLIENTE') {
+    if (this.rolDetalle() !== 'CLIENTE') {
       return this.detalleEstado() !== 'CONFIRMADO' ? 'El turno no está confirmado' : null;
     }
 
@@ -297,7 +306,7 @@ export class TurnoDetalleModal {
    * lo muestra mientras el turno siga PENDIENTE.
    */
   protected readonly pagoVencido = computed(() => {
-    if (this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return false;
+    if (this.rolDetalle() !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return false;
     const detalle = this.detalleCliente();
     const minutos = detalle?.minutosVencimientoPago;
     if (!detalle || typeof minutos !== 'number' || minutos <= 0) return false;
@@ -306,7 +315,7 @@ export class TurnoDetalleModal {
   });
 
   protected readonly permitePagoLocalSucursal = computed(() =>
-    this.rol === 'CLIENTE'
+    this.rolDetalle() === 'CLIENTE'
     && this.detalleEstado() === 'PENDIENTE'
     && this.detalle()?.sucursal?.permitePagoEnLocal === true,
   );
@@ -419,7 +428,7 @@ export class TurnoDetalleModal {
 
   protected async pagarTurnoPendiente(): Promise<void> {
     const turno = this.turnoActual();
-    if (!turno || this.rol !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return;
+    if (!turno || this.rolDetalle() !== 'CLIENTE' || this.detalleEstado() !== 'PENDIENTE') return;
     if (this.pagando() || this.confirmandoPagoLocal()) return;
 
     if (this.plazoPagoVencidoAhora()) {
@@ -688,14 +697,19 @@ export class TurnoDetalleModal {
     this.detalleSub?.unsubscribe();
     this.detalleError.set(null);
 
-    // El cliente consulta su propio detalle: el endpoint de sucursal devolvería 403.
-    const consulta =
-      this.rol === 'CLIENTE'
-        ? this.turnosApi.detallePropio(id).pipe(
-            tap((detalle) => this.detalleCliente.set(detalle)),
-            map((detalle) => this.deClienteAVista(detalle, id)),
-          )
-        : this.turnosApi.detalleDeSucursal(id);
+    const consultarPropio = () => this.turnosApi.detallePropio(id).pipe(
+      tap((detalle) => this.detalleCliente.set(detalle)),
+      map((detalle) => this.deClienteAVista(detalle, id)),
+    );
+    // Un usuario con rol de sucursal también puede ser cliente de este turno.
+    const consulta = this.rol === 'CLIENTE'
+      ? consultarPropio()
+      : this.turnosApi.detalleDeSucursal(id).pipe(catchError((error: unknown) => {
+          if (this.permitirDetallePropio() && error instanceof HttpErrorResponse && error.status === 403) {
+            return consultarPropio();
+          }
+          return throwError(() => error);
+        }));
 
     this.detalleSub = consulta
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -707,9 +721,6 @@ export class TurnoDetalleModal {
           this.detalleReintentando.set(false);
           this.detalleError.set(null);
           this.reseniaExpandida.set(false);
-          if (this.scrollReseniaPendiente) {
-            this.programarScrollAResenia();
-          }
         },
         error: (error: unknown) => {
           if (revision !== this.revision) return;
@@ -749,19 +760,6 @@ export class TurnoDetalleModal {
     };
   }
 
-  private programarScrollAResenia(): void {
-    setTimeout(() => {
-      const seccion = this.reseniaSection()?.nativeElement;
-      if (!seccion) return;
-      seccion.scrollIntoView({ block: 'start', behavior: 'auto' });
-      const contenedor = seccion.closest('.ds-modal') as HTMLElement | null;
-      if (contenedor) {
-        const top = seccion.getBoundingClientRect().top - contenedor.getBoundingClientRect().top + contenedor.scrollTop;
-        if (Number.isFinite(top)) contenedor.scrollTop = Math.max(0, top - 16);
-      }
-      this.scrollReseniaPendiente = false;
-    }, 80);
-  }
 
   private mensajeError(error: unknown): string {
     const status =

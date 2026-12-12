@@ -325,7 +325,7 @@
           }
 
           <div class="acciones__botones">
-                        @if (rol === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
+                        @if (rolDetalle() === 'CLIENTE' && detalleEstado() === 'PENDIENTE') {
               <div class="accion accion--pago">
                 <strong>Pago pendiente</strong>
                 <p id="detalle-pago-ayuda" class="accion__mensaje">
@@ -372,7 +372,7 @@
               </div>
             }
 
-            @if (rol === 'CLIENTE' && (detalleEstado() === 'PENDIENTE' || detalleEstado() === 'CONFIRMADO')) {
+            @if (rolDetalle() === 'CLIENTE' && (detalleEstado() === 'PENDIENTE' || detalleEstado() === 'CONFIRMADO')) {
               <div class="accion">
                 <button
                   dsButton
@@ -390,7 +390,7 @@
               </div>
             }
 
-            @if (rol !== 'CLIENTE') {
+            @if (rolDetalle() !== 'CLIENTE') {
               <div class="accion">
                 <button
                   dsButton
@@ -407,7 +407,7 @@
                 }
               </div>
 
-              @if (rol === 'EMPLEADOR') {
+              @if (rolDetalle() === 'EMPLEADOR') {
                 <div class="accion">
                   <button
                     dsButton
