@@ -5,11 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import type { ConversacionResumenChat } from '../models/chat';
 import { authService } from './auth-service';
 import { chatNoLeidosService } from './chat-no-leidos-service';
-import { notificacionesCambiosService } from './notificaciones-cambios-service';
 
 function conversacion(noLeidos: number): ConversacionResumenChat {
   return {
@@ -58,22 +58,30 @@ describe('chatNoLeidosService (US-CHAT-05)', () => {
     expect(servicio.hayNoLeidos()).toBe(true);
   });
 
-  it('recalcula cuando llega una notificación nueva al centro', () => {
-    const servicio = TestBed.inject(chatNoLeidosService);
-    const cambios = TestBed.inject(notificacionesCambiosService);
-    TestBed.flushEffects();
-    backend.expectOne((request) => request.url.endsWith('/conversaciones')).flush([
-      conversacion(1),
-    ]);
-    expect(servicio.total()).toBe(1);
+  it('recalcula mensajes nuevos sin depender del centro de notificaciones', () => {
+    vi.useFakeTimers();
+    try {
+      const servicio = TestBed.inject(chatNoLeidosService);
+      TestBed.flushEffects();
+      backend.expectOne((request) => request.url.endsWith('/conversaciones')).flush([
+        conversacion(1),
+      ]);
+      expect(servicio.total()).toBe(1);
 
-    cambios.notificarCambio();
-    TestBed.flushEffects();
-    backend.expectOne((request) => request.url.endsWith('/conversaciones')).flush([
-      conversacion(4),
-    ]);
+      vi.advanceTimersByTime(30_000);
+      backend.expectOne((request) => request.url.endsWith('/conversaciones')).flush([
+        conversacion(4),
+      ]);
 
-    expect(servicio.total()).toBe(4);
+      expect(servicio.total()).toBe(4);
+      autenticado.set(false);
+      TestBed.flushEffects();
+      vi.advanceTimersByTime(30_000);
+      backend.expectNone((request) => request.url.endsWith('/conversaciones'));
+      expect(servicio.total()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('no consulta el chat cuando no hay sesión', () => {
