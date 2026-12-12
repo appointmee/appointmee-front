@@ -34,6 +34,28 @@ describe('NotificacionDestinoHost', () => {
 
   afterEach(() => backend.verify());
 
+  it('abre el turno de la reseña como empleador y desplaza el modal sin navegar', () => {
+    roles = ['EMPLEADOR'];
+    TestBed.inject(NotificacionAccionService).abrirTurno(9, true);
+    fixture.detectChanges();
+    backend.expectOne(r => r.url.endsWith('/conversaciones/turno/9/acceso'))
+      .flush({ puedeAcceder: false });
+    const host = fixture.nativeElement as HTMLElement;
+    const modal = host.querySelector<HTMLElement>('[role="dialog"]')!;
+    Object.defineProperty(modal, 'scrollHeight', { value: 600 });
+    backend.expectOne(r => r.url.endsWith('/turnos/de-sucursal/detalles/9'))
+      .flush({
+        id: 9, estadoTurno: 'REALIZADO', fechaTurno: '2026-12-01T10:00:00', cliente: { nombre: 'Luis', apellido: 'Paz' },
+        empleado: INVITACION.empleado, servicio: { nombre: 'Corte', precio: '1000', duracion: 30 },
+        resenia: { puntuacion: 5, comentario: 'Excelente servicio', fechaResenia: '2026-12-01' },
+        sucursalActiva: true, empleadoActivo: true, empleadoPerteneceASucursal: true,
+      });
+    fixture.detectChanges();
+    expect(modal.textContent).toContain('Excelente servicio');
+    expect(modal.scrollTop).toBe(600);
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
+
   function abrirInvitacion(esInvitado: boolean): void {
     TestBed.inject(NotificacionAccionService).abrirInvitacion(9);
     fixture.detectChanges();
