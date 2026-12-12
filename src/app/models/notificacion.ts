@@ -1,20 +1,10 @@
-/** Categorías que el backend puede enviar en una notificación in-app. */
-export type TipoNotificacion =
-  | 'RESERVA'
-  | 'CANCELACION'
-  | 'RECORDATORIO'
-  | 'PAGO'
-  | 'SISTEMA'
-  | 'SOLICITUD'
-  | 'MENSAJE';
+/** Categor?as funcionales de notificaciones in-app. */
+export type TipoNotificacion = 'TURNOS' | 'SOLICITUDES' | 'RESENAS';
 
-/** DTO que devuelve el listado paginado de notificaciones del usuario autenticado. */
-/** Entidad concreta a la que lleva una notificación cuando el backend la informa. */
-export type TipoDestinoNotificacion = 'TURNO' | 'PAGO' | 'SOLICITUD' | 'CONVERSACION';
+/** Recurso concreto al que lleva una notificaci?n al abrirla. */
+export type TipoDestinoNotificacion = 'TURNO' | 'SOLICITUD';
 
-/**
- * Contrato de datos `NotificacionDTO` utilizado por el frontend.
- */
+/** DTO de notificaci?n. */
 export interface NotificacionDTO {
   readonly id: number;
   readonly tipo: TipoNotificacion;
@@ -22,15 +12,11 @@ export interface NotificacionDTO {
   readonly mensaje: string;
   readonly fecha: string | null;
   readonly leida: boolean;
-  /** Opcional: notificaciones anteriores no tenían destino concreto. */
   readonly destinoTipo?: TipoDestinoNotificacion | null;
   readonly destinoId?: number | null;
   readonly sucursalId?: number | null;
 }
 
-/**
- * Contrato de datos `PaginaNotificacionesDTO` utilizado por el frontend.
- */
 export interface PaginaNotificacionesDTO {
   readonly contenido: readonly NotificacionDTO[];
   readonly pagina: number;
@@ -40,15 +26,12 @@ export interface PaginaNotificacionesDTO {
   readonly noLeidas: number;
 }
 
-/**
- * Contrato de datos `ContadorNoLeidasDTO` utilizado por el frontend.
- */
 export interface ContadorNoLeidasDTO {
   readonly noLeidas: number;
 }
 
-/** 'TODOS' indica que no se envía el parámetro de tipo al backend. */
+/** 'TODOS' indica que no se env?a el par?metro de tipo al backend. */
 export type FiltroTipoNotificacion = TipoNotificacion | 'TODOS';
 
-/** 'TODAS' indica que no se envía el parámetro de estado de lectura. */
+/** 'TODAS' indica que no se env?a el par?metro de estado de lectura. */
 export type FiltroLecturaNotificacion = 'TODAS' | 'NO_LEIDAS' | 'LEIDAS';
