@@ -13,6 +13,7 @@ import type {
   ConversacionResumenChat,
   MensajeChat,
 } from '../../models/chat';
+import { authService } from '../../services/auth-service';
 import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatRealtimeService } from '../../services/chat-realtime-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
@@ -57,6 +58,7 @@ const DETALLE: ConversacionDetalleChat = {
   sucursalId: 7,
   sucursalNombre: 'Sucursal Centro',
   turnoId: 12,
+  sucursalFotoPerfil: 'https://res.cloudinary.com/appointmee/sucursal.webp',
   fechaCreacion: '2026-11-20T09:00:00',
   participantes: [
     { usuarioId: 1, nombre: 'Gonzalo', apellido: 'López', rol: 'CLIENTE' },
@@ -100,8 +102,10 @@ describe('Chat (US-CHAT-04)', () => {
   let backend: HttpTestingController;
   let html: HTMLElement;
   let realtime: RealtimeStub;
+  let perfil: WritableSignal<{ id: number }>;
 
   beforeEach(async () => {
+    perfil = signal({ id: 1 });
     realtime = {
       mensajes: signal<MensajeChat[]>([]),
       conectado: signal(true),
@@ -116,6 +120,7 @@ describe('Chat (US-CHAT-04)', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: authService, useValue: { perfil } },
         { provide: chatRealtimeService, useValue: realtime },
         {
           provide: chatNoLeidosService,
@@ -288,12 +293,34 @@ describe('Chat (US-CHAT-04)', () => {
     expect(
       html.querySelector('button.conversacion')?.getAttribute('aria-current'),
     ).toBe('true');
-    expect(html.querySelector('#hilo-titulo')?.textContent).toContain(
-      'Sucursal Centro · Corte de cabello',
-    );
-    expect(html.querySelector('.hilo__titulo p')?.textContent).toContain(
-      'Cliente: Gonzalo López · Profesional: Ana Pérez',
-    );
+    expect(html.querySelector('#hilo-titulo')?.textContent).toBe('Sucursal Centro');
+    expect(html.querySelector('.hilo__titulo p')?.textContent).toBe('Servicio - Corte de cabello');
+    expect(Array.from(html.querySelectorAll('.hilo__participantes dd'), (dato) => dato.textContent))
+      .toEqual(['Tú', 'Ana Pérez']);
+    expect(html.querySelector('.hilo__foto')?.getAttribute('src')).toBe(DETALLE.sucursalFotoPerfil);
+  });
+
+  it('identifica al profesional por su ID aunque el rol del resumen sea CLIENTE', () => {
+    perfil.set({ id: 2 });
+    flushLista();
+    abrirPrimeraConversacion();
+
+    expect(Array.from(html.querySelectorAll('.hilo__participantes dd'), (dato) => dato.textContent))
+      .toEqual(['Gonzalo López', 'Tú']);
+    expect(html.querySelector('.mensaje--propio .mensaje__autor')?.textContent).toBe('Tú');
+    expect(html.querySelector('.mensaje:not(.mensaje--propio) .mensaje__autor')?.textContent)
+      .toBe('Gonzalo López');
+  });
+
+  it('usa la imagen predeterminada cuando falla la foto de la sucursal', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+
+    const foto = html.querySelector<HTMLImageElement>('.hilo__foto')!;
+    foto.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(foto.getAttribute('src')).toBe('abeja-icono.svg');
   });
 
   it('muestra fecha, autor y estado de entrega con texto, no solo con color', () => {
@@ -304,8 +331,11 @@ describe('Chat (US-CHAT-04)', () => {
     expect(mensajes[0]!.textContent).toContain('Ana Pérez');
     expect(mensajes[0]!.textContent).toContain('Enviado');
     expect(mensajes[1]!.textContent).toContain('Entregado');
+    expect(mensajes[1]!.querySelector('.mensaje__autor')?.textContent).toBe('Tú');
     expect(mensajes[2]!.textContent).toContain('Leído');
-    expect(mensajes[0]!.querySelector('time')?.getAttribute('datetime')).toBe(
+    const fecha = mensajes[0]!.querySelector('.mensaje__meta time');
+    expect(fecha?.textContent?.trim()).toBe('24/11/2026 18:00');
+    expect(fecha?.getAttribute('datetime')).toBe(
       '2026-11-24T18:00:00',
     );
   });

@@ -110,27 +110,49 @@
         </div>
       } @else if (seleccionada(); as conversacion) {
         <header class="hilo__header">
-          <button
-            type="button"
-            class="hilo__volver"
-            (click)="cerrarConversacion()"
-            aria-label="Volver al listado de conversaciones"
-          >
-            <span aria-hidden="true">←</span> Volver
-          </button>
-          <div class="hilo__titulo">
-            <h2 id="hilo-titulo">{{ tituloConversacion(conversacion) }}</h2>
-            <p>
-              @if (participantesConversacion(conversacion); as participantes) {
-                {{ participantes }}
-              } @else {
-                {{ conversacion.sucursalNombre }} · {{ etiquetaRol() }}
-              }
-            </p>
+          <div class="hilo__barra">
+            <button
+              dsButton
+              size="sm"
+              type="button"
+              class="hilo__volver"
+              (click)="cerrarConversacion()"
+              aria-label="Volver al listado de conversaciones"
+            >
+              <span aria-hidden="true">←</span> Volver
+            </button>
+            <span class="hilo__conexion" [class.hilo__conexion--activa]="conectado()" role="status" aria-live="polite">
+              {{ conectado() ? 'Conectado' : 'Conectando…' }}
+            </span>
           </div>
-          <span class="hilo__conexion" role="status" aria-live="polite">
-            {{ conectado() ? 'Conectado' : 'Conectando…' }}
-          </span>
+          <div class="hilo__sucursal">
+            @let foto = fotoSucursal();
+            <img
+              class="hilo__foto"
+              [class.hilo__foto--predeterminada]="!foto"
+              [src]="foto ?? fotoSucursalPredeterminada"
+              (error)="onFotoSucursalError(foto)"
+              alt=""
+              width="44"
+              height="44"
+            />
+            <div class="hilo__titulo">
+              <h2 id="hilo-titulo" [title]="conversacion.sucursalNombre">{{ conversacion.sucursalNombre }}</h2>
+              @if (detalle()?.servicioNombre ?? conversacion.servicioNombre; as servicio) {
+                <p [title]="'Servicio - ' + servicio">Servicio - {{ servicio }}</p>
+              } @else if (conversacion.turnoId !== null) {
+                <p>Reserva #{{ conversacion.turnoId }}</p>
+              }
+            </div>
+          </div>
+          @if (conversacion.turnoId !== null) {
+            @let cliente = nombreEnHilo('CLIENTE', detalle()?.clienteNombre ?? conversacion.clienteNombre);
+            @let profesional = nombreEnHilo('EMPLEADO', detalle()?.profesionalNombre ?? conversacion.profesionalNombre);
+            <dl class="hilo__participantes">
+              <div><dt>Cliente:</dt> <dd [title]="cliente">{{ cliente }}</dd></div>
+              <div><dt>Profesional:</dt> <dd [title]="profesional">{{ profesional }}</dd></div>
+            </dl>
+          }
         </header>
 
         @if (errorDetalle()) {
@@ -199,23 +221,24 @@
 
           <ol class="hilo__mensajes" role="log" aria-live="polite" aria-relevant="additions text">
             @for (mensaje of mensajes(); track mensaje.clienteMensajeId) {
-              <li class="mensaje" [class.mensaje--propio]="esPropio(mensaje)">
+              @let propio = esPropio(mensaje);
+              <li class="mensaje" [class.mensaje--propio]="propio">
+                <strong class="mensaje__autor">{{ propio ? 'Tú' : mensaje.autorNombre }}</strong>
+                <p class="mensaje__texto">{{ mensaje.contenido }}</p>
                 <div class="mensaje__meta">
-                  <strong>{{ mensaje.autorNombre }}</strong>
+                  <span
+                    class="mensaje__estado"
+                    [attr.aria-label]="'Estado: ' + etiquetaEstado(mensaje.estadoEntrega)"
+                  >
+                    <span aria-hidden="true">
+                      {{ mensaje.estadoEntrega === 'LEIDO' ? '✓✓' : mensaje.estadoEntrega === 'ENTREGADO' ? '✓' : '○' }}
+                    </span>
+                    {{ etiquetaEstado(mensaje.estadoEntrega) }}
+                  </span>
                   <time [attr.datetime]="mensaje.fechaCreacion">
-                    {{ formatearFechaHora(mensaje.fechaCreacion) }}
+                    {{ (mensaje.fechaCreacion | date: 'dd/MM/yyyy HH:mm') ?? '—' }}
                   </time>
                 </div>
-                <p class="mensaje__texto">{{ mensaje.contenido }}</p>
-                <span
-                  class="mensaje__estado"
-                  [attr.aria-label]="'Estado: ' + etiquetaEstado(mensaje.estadoEntrega)"
-                >
-                  <span aria-hidden="true">
-                    {{ mensaje.estadoEntrega === 'LEIDO' ? '✓✓' : mensaje.estadoEntrega === 'ENTREGADO' ? '✓' : '○' }}
-                  </span>
-                  {{ etiquetaEstado(mensaje.estadoEntrega) }}
-                </span>
               </li>
             }
           </ol>

@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -28,7 +29,9 @@ import type {
   ConversacionResumenChat,
   EstadoEntregaChat,
   MensajeChat,
+  RolEnConversacion,
 } from '../../models/chat';
+import { authService } from '../../services/auth-service';
 import { chatNoLeidosService } from '../../services/chat-no-leidos-service';
 import { chatService } from '../../services/chat-service';
 import { chatWidgetService } from '../../services/chat-widget-service';
@@ -49,7 +52,7 @@ const ETIQUETAS_ESTADO: Readonly<Record<EstadoEntregaChat, string>> = {
 /** Vista de conversaciones: listado, hilo y envío en tiempo real. */
 @Component({
   selector: 'app-chat',
-  imports: [DsButtonComponent],
+  imports: [DatePipe, DsButtonComponent],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +64,7 @@ const ETIQUETAS_ESTADO: Readonly<Record<EstadoEntregaChat, string>> = {
  */
 export class Chat implements OnDestroy {
   private readonly chatApi = inject(chatService);
+  private readonly auth = inject(authService);
   private readonly widget = inject(chatWidgetService);
   private readonly realtime = inject(chatRealtimeService);
   private readonly noLeidos = inject(chatNoLeidosService);
@@ -76,14 +80,6 @@ export class Chat implements OnDestroy {
     day: '2-digit',
     month: 'short',
   });
-  private readonly fechaCompleta = new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
   protected readonly limiteMensaje = LIMITE_MENSAJE;
   protected readonly conversaciones = signal<ConversacionResumenChat[]>([]);
   protected readonly cargandoLista = signal(false);
@@ -117,18 +113,25 @@ export class Chat implements OnDestroy {
     () => !this.enviando() && !this.detalleCargando() && !this.errorHistorial(),
   );
 
-  /** El backend calcula el interlocutor según el rol del usuario actual. */
-  protected readonly etiquetaRol = computed(() =>
-    this.seleccionada()?.rol === 'CLIENTE' ? 'Cliente' : 'Empleado',
-  );
-
-  /** Identificador del usuario actual dentro de la conversación, según su rol. */
-  protected readonly idPropio = computed(() => {
-    const conversacion = this.seleccionada();
-    const detalle = this.detalle();
-    if (!conversacion || !detalle) return null;
-    return detalle.participantes.find((p) => p.rol === conversacion.rol)?.usuarioId ?? null;
+  private readonly idPropio = computed(() => this.auth.perfil()?.id ?? null);
+  protected readonly fotoSucursalPredeterminada = 'abeja-icono.svg';
+  private readonly fotoSucursalFallida = signal<string | null>(null);
+  protected readonly fotoSucursal = computed(() => {
+    const foto = this.detalle()?.sucursalFotoPerfil?.trim();
+    return foto && foto !== this.fotoSucursalFallida() ? foto : null;
   });
+
+  protected nombreEnHilo(rol: RolEnConversacion, nombreAlternativo?: string | null): string {
+    const participante = this.detalle()?.participantes.find((persona) => persona.rol === rol);
+    if (!participante) return nombreAlternativo ?? '—';
+    return participante.usuarioId === this.idPropio()
+      ? 'Tú'
+      : `${participante.nombre} ${participante.apellido}`.trim();
+  }
+
+  protected onFotoSucursalError(foto: string | null): void {
+    this.fotoSucursalFallida.set(foto);
+  }
 
   constructor() {
     // El foco se aplica después del render: el panel/lista cambia de `display` en ese ciclo.
@@ -216,6 +219,7 @@ export class Chat implements OnDestroy {
 
     this.mensajes.set([]);
     this.detalle.set(null);
+    this.fotoSucursalFallida.set(null);
     this.seleccionada.set(conversacion);
     this.texto.set('');
     this.intentado.set(false);
@@ -331,10 +335,6 @@ export class Chat implements OnDestroy {
 
   formatearFechaCorta(iso: string | null): string {
     return iso ? this.fechaCorta.format(new Date(iso)) : '—';
-  }
-
-  formatearFechaHora(iso: string | null): string {
-    return iso ? this.fechaCompleta.format(new Date(iso)) : '—';
   }
 
   iniciales(nombre: string): string {

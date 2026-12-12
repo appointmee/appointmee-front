@@ -42,6 +42,7 @@ export interface ConversacionDetalleChat {
   id: number;
   sucursalId: number;
   sucursalNombre: string;
+  sucursalFotoPerfil?: string | null;
   turnoId: number | null;
   fechaCreacion: string | null;
   participantes: ParticipanteChat[];

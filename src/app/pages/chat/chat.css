@@ -1,4 +1,4 @@
-/* Panel compacto: se renderiza dentro del widget flotante (US-CHAT-04). */
+/* Vista de conversaciones dentro del widget flotante. */
 .chat {
   display: flex;
   flex-direction: column;
@@ -176,53 +176,113 @@ textarea:focus-visible {
 }
 
 .hilo__header {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.hilo__barra,
+.hilo__sucursal {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.hilo__barra {
+  justify-content: space-between;
 }
 
 .hilo__volver {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-1);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
+}
+
+.hilo__foto {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.hilo__foto--predeterminada {
+  padding: var(--space-1);
+  object-fit: contain;
 }
 
 .hilo__titulo {
-  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hilo__titulo h2,
+.hilo__titulo p,
+.hilo__participantes dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hilo__titulo h2 {
   margin: 0;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
+  line-height: 1.2;
 }
 
 .hilo__titulo p {
   margin: 2px 0 0;
   color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.hilo__participantes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
   font-size: var(--font-size-xs);
 }
 
+.hilo__participantes div {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.hilo__participantes dt {
+  color: var(--muted);
+}
+
+.hilo__participantes dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .hilo__conexion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-full);
+  background: var(--surface);
   color: var(--muted);
   font-size: var(--font-size-xs);
 }
 
 .hilo__conexion::before {
-  content: '●';
-  margin-right: 6px;
-  color: var(--success-light);
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.hilo__conexion--activa::before {
+  background: var(--success);
 }
 
 .hilo__cargando {
@@ -246,28 +306,40 @@ textarea:focus-visible {
   display: grid;
   gap: 6px;
   width: fit-content;
-  max-width: min(86%, 420px);
-  padding: var(--space-3);
+  max-width: min(92%, 29rem);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm) var(--radius-lg) var(--radius-lg) var(--radius-lg);
   background: var(--surface);
 }
 
 .mensaje--propio {
   align-self: flex-end;
   border-color: var(--accent-soft);
+  border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
   background: var(--accent-soft);
+}
+
+.mensaje__autor {
+  color: var(--text);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
 }
 
 .mensaje__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--muted);
   font-size: var(--font-size-xs);
 }
 
 .mensaje__meta time {
-  color: var(--muted);
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .mensaje__texto {
@@ -279,9 +351,7 @@ textarea:focus-visible {
 
 .mensaje__estado {
   display: inline-flex;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--font-size-xs);
+  gap: var(--space-1);
 }
 
 .hilo__form {

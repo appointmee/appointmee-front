@@ -1,8 +1,11 @@
 /* Estilos del componente/p?gina `chat-widget`. Define la presentaci?n visual de su plantilla. */
 .chat-widget {
+  --chat-margen: var(--space-6);
+  --chat-abajo: var(--chat-margen);
+  --chat-burbuja: 56px;
   position: fixed;
-  right: var(--space-6);
-  bottom: var(--space-6);
+  right: var(--chat-margen);
+  bottom: var(--chat-abajo);
   z-index: 1050;
   display: flex;
   flex-direction: column;
@@ -13,8 +16,8 @@
 .chat-widget__panel {
   display: flex;
   flex-direction: column;
-  width: min(380px, calc(100vw - var(--space-8)));
-  height: min(600px, calc(100dvh - var(--nav-h) - var(--space-8)));
+  width: min(640px, calc(100vw - 2 * var(--chat-margen)));
+  height: min(700px, calc(100dvh - var(--chat-abajo) - var(--chat-margen) - var(--chat-burbuja) - var(--space-3)));
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -28,7 +31,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-top: 2px solid var(--accent);
   border-bottom: 1px solid var(--line);
 }
 
@@ -73,8 +77,8 @@
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: var(--chat-burbuja);
+  height: var(--chat-burbuja);
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
@@ -212,15 +216,14 @@
 
 @media (max-width: 600px) {
   .chat-widget {
-    right: var(--space-3);
-    bottom: max(var(--space-3), env(safe-area-inset-bottom));
-    left: var(--space-3);
+    --chat-margen: var(--space-3);
+    --chat-abajo: max(var(--chat-margen), env(safe-area-inset-bottom));
+    left: var(--chat-margen);
     align-items: stretch;
   }
 
   .chat-widget__panel {
     width: 100%;
-    height: min(620px, calc(100dvh - var(--nav-h) - var(--space-6)));
   }
 
   .chat-widget__burbuja {
