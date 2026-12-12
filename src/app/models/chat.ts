@@ -21,6 +21,7 @@ export interface ConversacionResumenChat {
   id: number;
   sucursalId: number;
   sucursalNombre: string;
+  sucursalFotoPerfil?: string | null;
   turnoId: number | null;
   fechaCreacion: string | null;
   ultimoMensaje: string | null;
@@ -32,7 +33,9 @@ export interface ConversacionResumenChat {
   /** Datos del turno asociado; pueden faltar si la conversación no tiene turno. */
   servicioNombre?: string | null;
   clienteNombre?: string | null;
+  clienteId?: number | null;
   profesionalNombre?: string | null;
+  profesionalId?: number | null;
 }
 
 /**
@@ -42,6 +45,7 @@ export interface ConversacionDetalleChat {
   id: number;
   sucursalId: number;
   sucursalNombre: string;
+  sucursalFotoPerfil?: string | null;
   turnoId: number | null;
   fechaCreacion: string | null;
   participantes: ParticipanteChat[];

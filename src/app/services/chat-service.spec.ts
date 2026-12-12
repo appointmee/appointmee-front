@@ -25,10 +25,10 @@ describe('chatService', () => {
   it('lista las conversaciones con manejo inline de errores', () => {
     api.listar().subscribe();
 
-    const request = backend.expectOne('http://localhost:8080/conversaciones');
+    const request = backend.expectOne('http://localhost:8080/conversaciones?pagina=0');
     expect(request.request.method).toBe('GET');
     expect(request.request.context.get(SIN_MANEJO_GLOBAL_DE_ERRORES)).toBe(true);
-    request.flush([]);
+    request.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 5 });
   });
 
   it('pide los últimos mensajes sin afterId y solo lo nuevo cuando se reconecta', () => {

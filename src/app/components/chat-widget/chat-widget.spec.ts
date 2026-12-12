@@ -38,7 +38,13 @@ describe('ChatWidget flotante (US-CHAT-04)', () => {
               solicitados.some((rol) => roles().includes(rol)),
           },
         },
-        { provide: chatService, useValue: { listar: () => of([]) } },
+        {
+          provide: chatService,
+          useValue: {
+            listar: () => of({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 5 }),
+            contarNoLeidos: () => of(0),
+          },
+        },
         {
           provide: chatRealtimeService,
           useValue: {
