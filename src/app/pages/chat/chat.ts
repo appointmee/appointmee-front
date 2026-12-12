@@ -42,6 +42,7 @@ import {
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 
 const LIMITE_MENSAJE = 2000;
+const DISTANCIA_AL_FINAL = 48;
 
 const ETIQUETAS_ESTADO: Readonly<Record<EstadoEntregaChat, string>> = {
   ENVIADO: 'Enviado',
@@ -71,10 +72,12 @@ export class Chat implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly hilo = viewChild<ElementRef<HTMLElement>>('hilo');
+  private readonly historialMensajes = viewChild<ElementRef<HTMLElement>>('historialMensajes');
   private readonly botonesConversacion =
     viewChildren<ElementRef<HTMLButtonElement>>('botonConversacion');
   private readonly cambioHilo = new Subject<void>();
   private readonly focoPendiente = signal<'hilo' | number | null>(null);
+  private seguirMensajesRecientes = true;
 
   private readonly fechaCorta = new Intl.DateTimeFormat('es-AR', {
     day: '2-digit',
@@ -149,6 +152,19 @@ export class Chat implements OnDestroy {
       this.botonesConversacion()[indice]?.nativeElement.focus();
     });
 
+    afterRenderEffect({
+      earlyRead: () => {
+        this.mensajes();
+        const historial = this.historialMensajes()?.nativeElement;
+        if (!historial || !this.seguirMensajesRecientes) return null;
+        return { historial, final: historial.scrollHeight };
+      },
+      write: (posicion) => {
+        const destino = posicion();
+        if (destino) destino.historial.scrollTop = destino.final;
+      },
+    });
+
     toObservable(this.realtime.mensajes)
       .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((entrantes) => this.incorporarMensajes(entrantes));
@@ -217,6 +233,7 @@ export class Chat implements OnDestroy {
     this.errorEnvio.set(null);
     this.realtime.desconectar();
 
+    this.seguirMensajesRecientes = true;
     this.mensajes.set([]);
     this.detalle.set(null);
     this.fotoSucursalFallida.set(null);
@@ -272,6 +289,11 @@ export class Chat implements OnDestroy {
     const conversacion = this.seleccionada();
     if (!conversacion || this.detalleCargando()) return;
     this.cargarHilo(conversacion);
+  }
+
+  protected actualizarPosicionHistorial(historial: HTMLElement): void {
+    const distancia = historial.scrollHeight - historial.clientHeight - historial.scrollTop;
+    this.seguirMensajesRecientes = distancia <= DISTANCIA_AL_FINAL;
   }
 
   cerrarConversacion(): void {

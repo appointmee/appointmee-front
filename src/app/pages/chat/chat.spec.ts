@@ -323,6 +323,33 @@ describe('Chat (US-CHAT-04)', () => {
     expect(foto.getAttribute('src')).toBe('abeja-icono.svg');
   });
 
+  it('solo sigue los mensajes nuevos si el lector está cerca del final del historial', () => {
+    flushLista();
+    abrirPrimeraConversacion();
+
+    const historial = html.querySelector<HTMLElement>('.hilo__historial')!;
+    expect(historial.parentElement?.querySelector(':scope > header')).toBeTruthy();
+    expect(historial.parentElement?.querySelector(':scope > form')).toBeTruthy();
+    Object.defineProperties(historial, {
+      clientHeight: { value: 100 },
+      scrollHeight: { get: () => historial.querySelectorAll('.mensaje').length * 100 },
+    });
+
+    historial.scrollTop = 20;
+    historial.dispatchEvent(new Event('scroll'));
+    realtime.mensajes.set([mensaje(4)]);
+    fixture.detectChanges();
+    expect(historial.querySelectorAll('.mensaje')).toHaveLength(4);
+    expect(historial.scrollTop).toBe(20);
+
+    historial.scrollTop = 290;
+    historial.dispatchEvent(new Event('scroll'));
+    realtime.mensajes.set([mensaje(5)]);
+    fixture.detectChanges();
+    expect(historial.querySelectorAll('.mensaje')).toHaveLength(5);
+    expect(historial.scrollTop).toBe(500);
+  });
+
   it('muestra fecha, autor y estado de entrega con texto, no solo con color', () => {
     flushLista();
     abrirPrimeraConversacion();

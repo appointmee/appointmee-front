@@ -1,4 +1,10 @@
 /* Vista de conversaciones dentro del widget flotante. */
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+
 .chat {
   display: flex;
   flex-direction: column;
@@ -85,7 +91,7 @@
 .boton:focus-visible,
 .hilo:focus-visible,
 .hilo__volver:focus-visible,
-.hilo__mensajes:focus-visible,
+.hilo__historial:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -164,9 +170,11 @@ textarea:focus-visible {
 
 .hilo {
   display: none;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   padding: var(--space-3);
   gap: var(--space-3);
 }
@@ -291,14 +299,27 @@ textarea:focus-visible {
   padding: var(--space-4);
 }
 
+.hilo__historial {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.hilo__historial:focus-visible {
+  outline-offset: -2px;
+}
+
+.hilo__historial > .aviso {
+  margin-bottom: var(--space-2);
+}
+
 .hilo__mensajes {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-height: 0;
   margin: 0;
   padding: var(--space-2);
-  overflow-y: auto;
   list-style: none;
 }
 

@@ -155,49 +155,16 @@
           }
         </header>
 
-        @if (errorDetalle()) {
-          <div class="aviso aviso--error" role="alert">
-            <span>{{ errorDetalle() }}</span>
-            <button
-              dsButton
-              type="button"
-              class="boton boton--chico"
-              [disabled]="detalleCargando()"
-              [attr.aria-busy]="detalleCargando()"
-              (click)="reintentarConversacion()"
-            >
-              Reintentar
-            </button>
-          </div>
-        }
-
-        @if (detalleCargando() && mensajes().length === 0) {
-          <div class="hilo__cargando" aria-busy="true" aria-live="polite">
-            <span class="sr-only">Cargando el historial…</span>
-            @for (item of [1, 2, 3]; track item) {
-              <span class="skeleton skeleton--linea" aria-hidden="true"></span>
-            }
-          </div>
-        } @else if (errorHistorial() && mensajes().length === 0) {
-          <div class="estado estado--error" role="alert">
-            <span class="estado__icono" aria-hidden="true">!</span>
-            <h3>No pudimos cargar el historial</h3>
-            <p>{{ errorHistorial() }}</p>
-            <button
-              dsButton
-              type="button"
-              class="boton"
-              [disabled]="detalleCargando()"
-              [attr.aria-busy]="detalleCargando()"
-              (click)="reintentarConversacion()"
-            >
-              Reintentar
-            </button>
-          </div>
-        } @else {
-          @if (errorHistorial()) {
+        <section
+          #historialMensajes
+          class="hilo__historial"
+          aria-label="Historial de mensajes"
+          tabindex="0"
+          (scroll)="actualizarPosicionHistorial(historialMensajes)"
+        >
+          @if (errorDetalle()) {
             <div class="aviso aviso--error" role="alert">
-              <span>{{ errorHistorial() }}</span>
+              <span>{{ errorDetalle() }}</span>
               <button
                 dsButton
                 type="button"
@@ -211,38 +178,79 @@
             </div>
           }
 
-          @if (mensajes().length === 0) {
-            <div class="estado estado--vacio" role="status">
-              <span class="estado__icono" aria-hidden="true">✉</span>
-              <h3>Sin mensajes todavía</h3>
-              <p>Escribí el primero para empezar la conversación.</p>
+          @if (detalleCargando() && mensajes().length === 0) {
+            <div class="hilo__cargando" aria-busy="true" aria-live="polite">
+              <span class="sr-only">Cargando el historial…</span>
+              @for (item of [1, 2, 3]; track item) {
+                <span class="skeleton skeleton--linea" aria-hidden="true"></span>
+              }
             </div>
-          }
-
-          <ol class="hilo__mensajes" role="log" aria-live="polite" aria-relevant="additions text">
-            @for (mensaje of mensajes(); track mensaje.clienteMensajeId) {
-              @let propio = esPropio(mensaje);
-              <li class="mensaje" [class.mensaje--propio]="propio">
-                <strong class="mensaje__autor">{{ propio ? 'Tú' : mensaje.autorNombre }}</strong>
-                <p class="mensaje__texto">{{ mensaje.contenido }}</p>
-                <div class="mensaje__meta">
-                  <span
-                    class="mensaje__estado"
-                    [attr.aria-label]="'Estado: ' + etiquetaEstado(mensaje.estadoEntrega)"
-                  >
-                    <span aria-hidden="true">
-                      {{ mensaje.estadoEntrega === 'LEIDO' ? '✓✓' : mensaje.estadoEntrega === 'ENTREGADO' ? '✓' : '○' }}
-                    </span>
-                    {{ etiquetaEstado(mensaje.estadoEntrega) }}
-                  </span>
-                  <time [attr.datetime]="mensaje.fechaCreacion">
-                    {{ (mensaje.fechaCreacion | date: 'dd/MM/yyyy HH:mm') ?? '—' }}
-                  </time>
-                </div>
-              </li>
+          } @else if (errorHistorial() && mensajes().length === 0) {
+            <div class="estado estado--error" role="alert">
+              <span class="estado__icono" aria-hidden="true">!</span>
+              <h3>No pudimos cargar el historial</h3>
+              <p>{{ errorHistorial() }}</p>
+              <button
+                dsButton
+                type="button"
+                class="boton"
+                [disabled]="detalleCargando()"
+                [attr.aria-busy]="detalleCargando()"
+                (click)="reintentarConversacion()"
+              >
+                Reintentar
+              </button>
+            </div>
+          } @else {
+            @if (errorHistorial()) {
+              <div class="aviso aviso--error" role="alert">
+                <span>{{ errorHistorial() }}</span>
+                <button
+                  dsButton
+                  type="button"
+                  class="boton boton--chico"
+                  [disabled]="detalleCargando()"
+                  [attr.aria-busy]="detalleCargando()"
+                  (click)="reintentarConversacion()"
+                >
+                  Reintentar
+                </button>
+              </div>
             }
-          </ol>
-        }
+
+            @if (mensajes().length === 0) {
+              <div class="estado estado--vacio" role="status">
+                <span class="estado__icono" aria-hidden="true">✉</span>
+                <h3>Sin mensajes todavía</h3>
+                <p>Escribí el primero para empezar la conversación.</p>
+              </div>
+            }
+
+            <ol class="hilo__mensajes" role="log" aria-live="polite" aria-relevant="additions text">
+              @for (mensaje of mensajes(); track mensaje.clienteMensajeId) {
+                @let propio = esPropio(mensaje);
+                <li class="mensaje" [class.mensaje--propio]="propio">
+                  <strong class="mensaje__autor">{{ propio ? 'Tú' : mensaje.autorNombre }}</strong>
+                  <p class="mensaje__texto">{{ mensaje.contenido }}</p>
+                  <div class="mensaje__meta">
+                    <span
+                      class="mensaje__estado"
+                      [attr.aria-label]="'Estado: ' + etiquetaEstado(mensaje.estadoEntrega)"
+                    >
+                      <span aria-hidden="true">
+                        {{ mensaje.estadoEntrega === 'LEIDO' ? '✓✓' : mensaje.estadoEntrega === 'ENTREGADO' ? '✓' : '○' }}
+                      </span>
+                      {{ etiquetaEstado(mensaje.estadoEntrega) }}
+                    </span>
+                    <time [attr.datetime]="mensaje.fechaCreacion">
+                      {{ (mensaje.fechaCreacion | date: 'dd/MM/yyyy HH:mm') ?? '—' }}
+                    </time>
+                  </div>
+                </li>
+              }
+            </ol>
+          }
+        </section>
 
         <form class="hilo__form" (submit)="enviarMensaje($event)" novalidate>
           <label class="sr-only" for="chat-mensaje">
