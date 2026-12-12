@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { Subject, catchError, filter, map, of, switchMap } from 'rxjs';
 
 import type {
@@ -22,16 +22,16 @@ import type {
   TipoNotificacion,
 } from '../../models/notificacion';
 import { authService } from '../../services/auth-service';
-import { chatWidgetService } from '../../services/chat-widget-service';
+import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { notificacionService } from '../../services/notificacion-service';
 import { notificacionRealtimeService } from '../../services/notificacion-realtime-service';
 import { notificacionesCambiosService } from '../../services/notificaciones-cambios-service';
 import {
+  accionDeNotificacion,
   ariaNotificacion,
-  destinoDeNotificacion,
   formatearFechaNotificacion,
   iconoTipoNotificacion,
-  type DestinoNotificacion,
+  type AccionNotificacion,
 } from '../../shared/notificaciones/destino-notificacion';
 import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import {
@@ -39,14 +39,10 @@ import {
   DsSkeletonComponent,
 } from '../../shared/ui/misc/misc.component';
 
-/** El panel muestra sólo la primera página; la vista completa se abre con "Ver todas". */
 const LIMITE_NOTIFICACIONES = 20;
 
-/**
- * Contrato de datos `NotificacionVista` utilizado por el frontend.
- */
 interface NotificacionVista extends NotificacionDTO {
-  readonly destino: DestinoNotificacion;
+  readonly accion: AccionNotificacion;
 }
 
 const ICONOS = {
@@ -58,21 +54,11 @@ const ICONOS = {
 
 @Component({
   selector: 'app-notificaciones-centro',
-  imports: [
-    DsButtonComponent,
-    DsEmptyStateComponent,
-    DsSkeletonComponent,
-    RouterLink,
-  ],
+  imports: [DsButtonComponent, DsEmptyStateComponent, DsSkeletonComponent],
   templateUrl: './notificaciones-centro.html',
   styleUrl: './notificaciones-centro.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-/**
- * NotificacionesCentro: clase del frontend de AppointMee.
- * 
- * Centraliza la l?gica y el estado necesarios para su responsabilidad dentro de la aplicaci?n.
- */
 export class NotificacionesCentro {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -80,7 +66,7 @@ export class NotificacionesCentro {
   private readonly notificacionesService = inject(notificacionService);
   private readonly cambios = inject(notificacionesCambiosService);
   private readonly realtime = inject(notificacionRealtimeService);
-  private readonly chatWidget = inject(chatWidgetService);
+  private readonly acciones = inject(NotificacionAccionService);
 
   private readonly campana = viewChild('campana', { read: ElementRef<HTMLButtonElement> });
   private readonly cerrarBoton = viewChild('cerrar', { read: ElementRef<HTMLButtonElement> });
@@ -97,7 +83,6 @@ export class NotificacionesCentro {
   protected readonly idEnProceso = signal<number | null>(null);
   protected readonly marcandoTodas = signal(false);
 
-  /** El contador inicial llega del endpoint de no leídas; el listado trae su propio contador. */
   private readonly recargas = new Subject<boolean>();
   private cargado = false;
   private panelEnfocado = false;
@@ -105,17 +90,10 @@ export class NotificacionesCentro {
   private readonly ultimoId = signal<number | null>(null);
   private ultimaRevision = this.cambios.version();
 
-  /** Los turnos se consultan en el lugar que corresponde al rol del usuario. */
-  private readonly rutaTurnos = computed(() => {
-    if (this.auth.tieneAlgunRol('ADMINISTRADOR')) return '/admin';
-    if (this.auth.tieneAlgunRol('EMPLEADO')) return '/turnos-asignados';
-    return '/mis-turnos';
-  });
-
   protected readonly ariaCampana = computed(() => {
     const cantidad = this.noLeidas();
     if (cantidad === 0) return 'Notificaciones, no hay notificaciones sin leer';
-    return `Notificaciones, ${cantidad} sin leer`;
+    return 'Notificaciones, ' + cantidad + ' sin leer';
   });
 
   protected readonly resumen = computed(() => {
@@ -123,7 +101,7 @@ export class NotificacionesCentro {
     if (this.error()) return '';
     const total = this.notificaciones().length;
     if (total === 0) return 'No tenés notificaciones.';
-    return `Hay ${total} ${total === 1 ? 'notificación' : 'notificaciones'}; ${this.noLeidas()} sin leer.`;
+    return 'Hay ' + total + (total === 1 ? ' notificación' : ' notificaciones') + '; ' + this.noLeidas() + ' sin leer.';
   });
 
   protected readonly puedeMarcarTodas = computed(
@@ -136,14 +114,12 @@ export class NotificacionesCentro {
   );
 
   constructor() {
-    // Conecta cuando la sesión ya tiene perfil (puede restaurarse después del arranque).
     effect(() => {
       if (this.auth.autenticado?.() && !this.auth.visitante?.() && !this.auth.restaurando?.()) {
         this.realtime.conectar();
       }
     });
 
-    // Un marcado en /notificaciones debe reflejarse también en el panel.
     effect(() => {
       const revision = this.cambios.version();
       if (revision === this.ultimaRevision) return;
@@ -151,8 +127,6 @@ export class NotificacionesCentro {
       if (this.abierto()) {
         this.recargar(true);
       } else {
-        // Con el panel cerrado también hay que refrescar la campana: llegó un
-        // mensaje nuevo y el usuario debe enterarse sin abrir el centro.
         this.cargado = false;
         this.actualizarContador();
       }
@@ -217,7 +191,6 @@ export class NotificacionesCentro {
       .subscribe(() => this.cerrarNotificaciones());
   }
 
-  /** Refresca solo el badge; el listado se recarga aparte cuando el panel está abierto. */
   private actualizarContador(): void {
     this.notificacionesService
       .contarNoLeidas()
@@ -238,7 +211,6 @@ export class NotificacionesCentro {
     }
 
     this.abierto.set(true);
-    // afterRenderEffect lleva el foco al botón de cierre cuando el panel ya está en el DOM.
     if (!this.cargado) {
       this.recargar(false);
     }
@@ -248,7 +220,6 @@ export class NotificacionesCentro {
     this.recargar(true);
   }
 
-  /** Guard contra dobles clics mientras hay una carga en curso. */
   private recargar(esReintento: boolean): void {
     if (this.cargando() || this.reintentando()) return;
     this.recargas.next(esReintento);
@@ -284,7 +255,6 @@ export class NotificacionesCentro {
     this.sinConexion.set(true);
   }
 
-  /** Acción explícita de la demo 1: marcar una notificación como leída. */
   protected marcarLeida(notificacion: NotificacionVista): void {
     if (
       notificacion.leida ||
@@ -323,7 +293,6 @@ export class NotificacionesCentro {
       });
   }
 
-  /** Acción explícita de la demo 2: marcar todas como leídas de una sola vez. */
   protected marcarTodas(): void {
     if (!this.puedeMarcarTodas()) return;
 
@@ -349,7 +318,6 @@ export class NotificacionesCentro {
       });
   }
 
-  /** Reintento del error inline: vuelve a ejecutar la última acción con el mismo contexto. */
   protected reintentarAccion(): void {
     if (this.ultimaAccion() === 'todas') {
       this.marcarTodas();
@@ -367,45 +335,39 @@ export class NotificacionesCentro {
         ? 'No pudimos marcar todas las notificaciones como leídas.'
         : 'No pudimos marcar la notificación como leída.';
     if (this.sinConexion() || error.status === 0) {
-      return `Sin conexión a internet. ${sufijo} Probá de nuevo cuando vuelva la conexión.`;
+      return 'Sin conexión a internet. ' + sufijo + ' Probá de nuevo cuando vuelva la conexión.';
     }
-    return `${sufijo} Probá de nuevo.`;
+    return sufijo + ' Probá de nuevo.';
   }
 
   protected abrir(notificacion: NotificacionVista): void {
-    // Entrar a la notificación también la marca como leída, sin bloquear la navegación.
     if (!notificacion.leida) this.marcarLeida(notificacion);
     this.cerrarNotificaciones();
-    const destino = notificacion.destino;
-    if (destino.tipo === 'chat') {
-      if (destino.conversacionId !== null) {
-        this.chatWidget.abrirConversacion(destino.conversacionId);
-      } else {
-        this.chatWidget.abrirConEnfoque();
-      }
-    } else {
-      void this.router.navigate([destino.ruta], {
-        queryParams: destino.queryParams ?? {},
-      });
+
+    const accion = notificacion.accion;
+    if (accion.tipo === 'turno') {
+      this.acciones.abrirTurno(accion.turnoId, accion.scrollAResenia);
+    } else if (accion.tipo === 'solicitud') {
+      this.acciones.abrirSolicitud(accion.solicitudId);
     }
   }
 
-  protected iconoTipo(tipo: TipoNotificacion): string {
+  public iconoTipo(tipo: TipoNotificacion): string {
     return iconoTipoNotificacion(tipo);
   }
 
-  protected fechaDe(fecha: string | null): string {
+  public fechaDe(fecha: string | null): string {
     return formatearFechaNotificacion(fecha);
   }
 
-  protected ariaNotificacion(notificacion: NotificacionVista): string {
+  public ariaNotificacion(notificacion: NotificacionVista): string {
     return ariaNotificacion(notificacion);
   }
 
   private aVista(notificacion: NotificacionDTO): NotificacionVista {
     return {
       ...notificacion,
-      destino: destinoDeNotificacion(notificacion, this.rutaTurnos()),
+      accion: accionDeNotificacion(notificacion),
     };
   }
 }

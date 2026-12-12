@@ -3,13 +3,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   EventEmitter,
   Input,
   Output,
   computed,
+  effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -118,6 +121,7 @@ export class TurnoDetalleModal {
   readonly sucursal = input<SucursalDetalleDTO | null>(null);
   readonly sucursalCargando = input(false);
   readonly sucursalError = input<string | null>(null);
+  readonly scrollAResenia = input(false);
 
   /** Rol del usuario que visualiza el detalle. Determina las acciones disponibles. */
   @Input() rol: 'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR' = 'EMPLEADOR';
@@ -204,6 +208,8 @@ export class TurnoDetalleModal {
   private pagoRevision = 0;
 
   protected readonly reseniaExpandida = signal(false);
+  private readonly reseniaSection = viewChild<ElementRef<HTMLElement>>('reseniaSection');
+  private scrollReseniaPendiente = false;
 
   protected readonly detalleTitulo = computed(
     () =>
@@ -701,6 +707,9 @@ export class TurnoDetalleModal {
           this.detalleReintentando.set(false);
           this.detalleError.set(null);
           this.reseniaExpandida.set(false);
+          if (this.scrollReseniaPendiente) {
+            this.programarScrollAResenia();
+          }
         },
         error: (error: unknown) => {
           if (revision !== this.revision) return;
@@ -738,6 +747,20 @@ export class TurnoDetalleModal {
       empleadoPerteneceASucursal: detalle.empleadoPerteneceASucursal,
       sucursalActiva: detalle.sucursalActiva,
     };
+  }
+
+  private programarScrollAResenia(): void {
+    setTimeout(() => {
+      const seccion = this.reseniaSection()?.nativeElement;
+      if (!seccion) return;
+      seccion.scrollIntoView({ block: 'start', behavior: 'auto' });
+      const contenedor = seccion.closest('.ds-modal') as HTMLElement | null;
+      if (contenedor) {
+        const top = seccion.getBoundingClientRect().top - contenedor.getBoundingClientRect().top + contenedor.scrollTop;
+        if (Number.isFinite(top)) contenedor.scrollTop = Math.max(0, top - 16);
+      }
+      this.scrollReseniaPendiente = false;
+    }, 80);
   }
 
   private mensajeError(error: unknown): string {

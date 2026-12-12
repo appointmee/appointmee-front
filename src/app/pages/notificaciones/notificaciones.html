@@ -1,4 +1,4 @@
-<!-- Plantilla del componente/p?gina `notificaciones`. Estructura la vista y enlaza bindings de Angular. -->
+<!-- Plantilla de notificaciones. -->
 <main class="notificaciones">
   <header class="notificaciones__cabecera">
     <div>
@@ -43,7 +43,7 @@
       [loading]="marcandoTodas()"
       (click)="marcarTodas()"
     >
-      {{ marcandoTodas() ? 'Marcando…' : 'Marcar todas como leídas' }}
+      {{ marcandoTodas() ? 'Marcando...' : 'Marcar todas como leídas' }}
     </button>
   </div>
 
@@ -71,7 +71,7 @@
   @if (cargando()) {
     <div class="notificaciones__lista" aria-busy="true">
       <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        Cargando notificaciones…
+        Cargando notificaciones...
       </span>
       @for (item of [1, 2, 3, 4, 5]; track item) {
         <div class="notificaciones__skeleton" aria-hidden="true">
@@ -94,7 +94,7 @@
         [loading]="reintentando()"
         (click)="reintentar()"
       >
-        {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+        {{ reintentando() ? 'Reintentando...' : 'Reintentar' }}
       </button>
     </div>
   } @else if (notificaciones().length === 0) {

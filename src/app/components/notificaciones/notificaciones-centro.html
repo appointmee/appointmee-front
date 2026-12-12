@@ -1,4 +1,4 @@
-<!-- Plantilla del componente/p?gina `notificaciones-centro`. Estructura la vista y enlaza bindings de Angular. -->
+<!-- Plantilla del componente notificaciones-centro. -->
 <div class="notificaciones">
   <button
     #campana
@@ -35,13 +35,6 @@
           <p class="panel__resumen" role="status" aria-live="polite" aria-atomic="true">
             {{ resumen() }}
           </p>
-          <a
-            class="panel__ver-todas"
-            routerLink="/notificaciones"
-            (click)="cerrarNotificaciones()"
-          >
-            Ver todas las notificaciones
-          </a>
         </div>
         <button
           #cerrar
@@ -82,7 +75,7 @@
       @if (cargando()) {
         <div class="panel__lista" aria-busy="true">
           <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            Cargando notificaciones…
+            Cargando notificaciones...
           </span>
           @for (item of [1, 2, 3]; track item) {
             <div class="panel__skeleton" aria-hidden="true">
@@ -111,13 +104,8 @@
             [loading]="reintentando()"
             (click)="reintentar()"
           >
-            {{ reintentando() ? 'Reintentando…' : 'Reintentar' }}
+            {{ reintentando() ? 'Reintentando...' : 'Reintentar' }}
           </button>
-          <span class="sr-only" role="status" aria-live="polite">
-            @if (reintentando()) {
-              Reintentando la carga de notificaciones…
-            }
-          </span>
         </div>
       } @else if (notificaciones().length === 0) {
         <ds-empty-state message="No tenés notificaciones por ahora.">
@@ -188,7 +176,7 @@
           [loading]="marcandoTodas()"
           (click)="marcarTodas()"
         >
-          {{ marcandoTodas() ? 'Marcando…' : 'Marcar todas como leídas' }}
+          {{ marcandoTodas() ? 'Marcando...' : 'Marcar todas como leídas' }}
         </button>
       </div>
     </section>
