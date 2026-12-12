@@ -354,6 +354,8 @@ export class NotificacionesCentro {
       this.acciones.abrirTurno(accion.turnoId, accion.scrollAResenia);
     } else if (accion.tipo === 'solicitud') {
       this.acciones.abrirSolicitud(accion.solicitudId);
+    } else if (accion.tipo === 'invitacion') {
+      this.acciones.abrirInvitacion(accion.solicitudId);
     }
   }
 

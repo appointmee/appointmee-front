@@ -222,6 +222,7 @@ describe('Centro de notificaciones (US-NOT-03)', () => {
     ['TURNOS', 'TURNO', { tipo: 'TURNO', turnoId: 41, scrollAResenia: false }],
     ['RESENAS', 'TURNO', { tipo: 'TURNO', turnoId: 41, scrollAResenia: true }],
     ['SOLICITUDES', 'SOLICITUD', { tipo: 'SOLICITUD', solicitudId: 41 }],
+    ['SOLICITUDES', 'SOLICITUD_EMPLEADO', { tipo: 'INVITACION', solicitudId: 41 }],
   ] as const)('abre el detalle de %s sin navegar', async (tipo, destinoTipo, accion) => {
     listar.mockReturnValue(of(pagina([{
       ...sinLeer, tipo, destinoTipo, destinoId: 41, leida: true,

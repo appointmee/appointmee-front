@@ -49,12 +49,17 @@ export function ariaNotificacion(notificacion: NotificacionDTO): string {
 export type AccionNotificacion =
   | { tipo: 'turno'; turnoId: number; scrollAResenia: boolean }
   | { tipo: 'solicitud'; solicitudId: number }
+  | { tipo: 'invitacion'; solicitudId: number }
   | { tipo: 'ninguna' };
 
 /** Determina la acción local al abrir una notificación. Nunca navega. */
 export function accionDeNotificacion(notificacion: NotificacionDTO): AccionNotificacion {
   const id = notificacion.destinoId ?? null;
   if (id === null) return { tipo: 'ninguna' };
+
+  if (notificacion.destinoTipo === 'SOLICITUD_EMPLEADO') {
+    return { tipo: 'invitacion', solicitudId: id };
+  }
 
   if (notificacion.tipo === 'SOLICITUDES' || notificacion.destinoTipo === 'SOLICITUD') {
     return { tipo: 'solicitud', solicitudId: id };

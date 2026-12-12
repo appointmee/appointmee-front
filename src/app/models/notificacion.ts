@@ -2,7 +2,7 @@
 export type TipoNotificacion = 'TURNOS' | 'SOLICITUDES' | 'RESENAS';
 
 /** Recurso concreto al que lleva una notificaci?n al abrirla. */
-export type TipoDestinoNotificacion = 'TURNO' | 'SOLICITUD';
+export type TipoDestinoNotificacion = 'TURNO' | 'SOLICITUD' | 'SOLICITUD_EMPLEADO';
 
 /** DTO de notificaci?n. */
 export interface NotificacionDTO {

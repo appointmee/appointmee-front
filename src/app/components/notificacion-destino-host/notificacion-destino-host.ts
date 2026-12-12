@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import type { Observable } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,18 +10,24 @@ import {
 } from '@angular/core';
 
 import { DsModalComponent } from '../../shared/ui/misc/misc.component';
+import { DsButtonComponent } from '../../shared/ui/button/button.component';
 import { TurnoDetalleModal } from '../turno-detalle-modal/turno-detalle-modal';
 import { SolicitudEmpleadorDetalle } from '../solicitud-empleador-detalle/solicitud-empleador-detalle';
+import { SolicitudEmpleadoDetalle } from '../solicitud-empleado-detalle/solicitud-empleado-detalle';
 import type { TurnoMiniDTO } from '../../models/turno';
 import type { SolicitudEmpleadorDetalleDTO } from '../../models/solicitud-empleador';
+import type { SolicitudEmpleadoDetalleDTO } from '../../models/solicitud-empleado';
 import { authService } from '../../services/auth-service';
 import { NotificacionAccionService } from '../../services/notificacion-accion.service';
 import { solicitudEmpleadorService } from '../../services/solicitud-empleador-service';
+import { solicitudEmpleadoService } from '../../services/solicitud-empleado-service';
+
+type SolicitudAbierta = { id: number; tipo: 'SOLICITUD' | 'INVITACION' };
 
 @Component({
   selector: 'app-notificacion-destino-host',
   standalone: true,
-  imports: [DsModalComponent, TurnoDetalleModal, SolicitudEmpleadorDetalle],
+  imports: [DsModalComponent, DsButtonComponent, TurnoDetalleModal, SolicitudEmpleadorDetalle, SolicitudEmpleadoDetalle],
   template: `
     <app-turno-detalle-modal
       [rol]="rolTurno()"
@@ -30,15 +37,15 @@ import { solicitudEmpleadorService } from '../../services/solicitud-empleador-se
     />
 
     <ds-modal
-      [open]="solicitudAbierta()"
-      ariaLabel="Detalle de solicitud"
+      [open]="solicitudAbierta() !== null"
+      [ariaLabel]="tituloSolicitud()"
       maxWidth="760px"
       (close)="cerrarSolicitud()"
     >
       <div class="notif-solicitud-modal">
         <header class="notif-solicitud-modal__header">
           <span class="notif-solicitud-modal__eyebrow">Solicitud</span>
-          <h2 class="notif-solicitud-modal__titulo">Detalle de la solicitud</h2>
+          <h2 class="notif-solicitud-modal__titulo">{{ tituloSolicitud() }}</h2>
           <button type="button" class="notif-solicitud-modal__cerrar" aria-label="Cerrar" (click)="cerrarSolicitud()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
@@ -51,8 +58,21 @@ import { solicitudEmpleadorService } from '../../services/solicitud-empleador-se
             <p>{{ errorSolicitud() }}</p>
             <button type="button" class="notif-solicitud-modal__reintentar" (click)="reintentarSolicitud()">Reintentar</button>
           </div>
+        } @else if (detalleInvitacion(); as detalle) {
+          <app-solicitud-empleado-detalle [detalle]="detalle" [tipo]="detalle.esInvitado ? 'recibida' : 'enviada'" />
         } @else if (detalleSolicitud(); as detalle) {
           <app-solicitud-empleador-detalle [detalle]="detalle" modo="usuario" />
+        }
+        @if (errorResolucion(); as error) {
+          <p role="alert">{{ error }}</p>
+        }
+        @if (puedeResolver() && !cargandoSolicitud() && !errorSolicitud()) {
+          <div class="notif-solicitud-modal__acciones" aria-label="Responder invitación">
+            <button dsButton type="button" [disabled]="resolviendo() !== null"
+              [loading]="resolviendo() === 'rechazar'" (click)="resolver('rechazar')">Rechazar</button>
+            <button dsButton type="button" variant="primary" [disabled]="resolviendo() !== null"
+              [loading]="resolviendo() === 'aprobar'" (click)="resolver('aprobar')">Aceptar invitación</button>
+          </div>
         }
       </div>
     </ds-modal>
@@ -68,6 +88,7 @@ import { solicitudEmpleadorService } from '../../services/solicitud-empleador-se
     .notif-solicitud-modal__estado { padding: 18px 6px; color: var(--muted, #556); }
     .notif-solicitud-modal__estado--error { color: #9a2f2f; }
     .notif-solicitud-modal__reintentar { margin-top:10px; padding: 8px 12px; border-radius: 10px; border:1px solid #d8b6b6; background:#fff; cursor:pointer; }
+    .notif-solicitud-modal__acciones { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -75,14 +96,25 @@ export class NotificacionDestinoHost {
   private readonly acciones = inject(NotificacionAccionService);
   private readonly auth = inject(authService);
   private readonly solicitudesApi = inject(solicitudEmpleadorService);
+  private readonly invitacionesApi = inject(solicitudEmpleadoService);
 
   protected readonly turno = signal<TurnoMiniDTO | null>(null);
   protected readonly scrollAResenia = signal(false);
-  protected readonly solicitudAbierta = signal(false);
+  protected readonly solicitudAbierta = signal<SolicitudAbierta | null>(null);
   protected readonly detalleSolicitud = signal<SolicitudEmpleadorDetalleDTO | null>(null);
+  protected readonly detalleInvitacion = signal<SolicitudEmpleadoDetalleDTO | null>(null);
   protected readonly cargandoSolicitud = signal(false);
   protected readonly errorSolicitud = signal<string | null>(null);
-  private solicitudIdActual: number | null = null;
+  protected readonly resolviendo = signal<'aprobar' | 'rechazar' | null>(null);
+  protected readonly errorResolucion = signal<string | null>(null);
+  protected readonly tituloSolicitud = computed(() =>
+    this.solicitudAbierta()?.tipo === 'INVITACION' ? 'Detalle de la invitación' : 'Detalle de la solicitud',
+  );
+  protected readonly puedeResolver = computed(() => {
+    const invitacion = this.detalleInvitacion();
+    return invitacion?.esInvitado === true && invitacion.estadoSolicitud === 'PENDIENTE'
+      && this.auth.tieneAlgunRol('CLIENTE');
+  });
 
   protected readonly rolTurno = computed<'CLIENTE' | 'EMPLEADO' | 'EMPLEADOR'>(() => {
     if (this.auth.tieneAlgunRol('EMPLEADOR')) return 'EMPLEADOR';
@@ -98,7 +130,7 @@ export class NotificacionDestinoHost {
       if (accion.tipo === 'TURNO') {
         this.abrirTurno(accion.turnoId, accion.scrollAResenia);
       } else {
-        this.abrirSolicitud(accion.solicitudId);
+        this.abrirSolicitud({ id: accion.solicitudId, tipo: accion.tipo });
       }
     });
   }
@@ -120,29 +152,35 @@ export class NotificacionDestinoHost {
     this.scrollAResenia.set(false);
   }
 
-  private abrirSolicitud(solicitudId: number): void {
+  private abrirSolicitud(solicitud: SolicitudAbierta): void {
     this.cerrarTurno();
-    this.solicitudIdActual = solicitudId;
-    this.solicitudAbierta.set(true);
-    this.cargarSolicitud(solicitudId);
+    this.cerrarSolicitud();
+    this.solicitudAbierta.set(solicitud);
+    this.cargarSolicitud(solicitud);
   }
 
   protected reintentarSolicitud(): void {
-    if (this.solicitudIdActual) this.cargarSolicitud(this.solicitudIdActual);
+    const solicitud = this.solicitudAbierta();
+    if (solicitud) this.cargarSolicitud(solicitud);
   }
 
-  private cargarSolicitud(id: number): void {
+  private cargarSolicitud(solicitud: SolicitudAbierta): void {
     this.cargandoSolicitud.set(true);
     this.errorSolicitud.set(null);
     this.detalleSolicitud.set(null);
-    this.solicitudesApi.verDetalle(id).subscribe({
+    this.detalleInvitacion.set(null);
+    const consulta: Observable<SolicitudEmpleadoDetalleDTO | SolicitudEmpleadorDetalleDTO> = solicitud.tipo === 'INVITACION'
+      ? this.invitacionesApi.verDetalle(solicitud.id)
+      : this.solicitudesApi.verDetalle(solicitud.id);
+    consulta.subscribe({
       next: (detalle) => {
-        if (this.solicitudIdActual !== id) return;
-        this.detalleSolicitud.set(detalle);
+        if (this.solicitudAbierta() !== solicitud) return;
+        if ('estadoSolicitud' in detalle) this.detalleInvitacion.set(detalle);
+        else this.detalleSolicitud.set(detalle);
         this.cargandoSolicitud.set(false);
       },
       error: (err: unknown) => {
-        if (this.solicitudIdActual !== id) return;
+        if (this.solicitudAbierta() !== solicitud) return;
         const status = err instanceof HttpErrorResponse ? err.status : 0;
         this.errorSolicitud.set(
           status === 403 ? 'No tenés permisos para ver esta solicitud.'
@@ -154,11 +192,33 @@ export class NotificacionDestinoHost {
     });
   }
 
+  protected resolver(accion: 'aprobar' | 'rechazar'): void {
+    const solicitud = this.solicitudAbierta();
+    if (!solicitud || !this.puedeResolver() || this.resolviendo()) return;
+    this.resolviendo.set(accion);
+    this.errorResolucion.set(null);
+    this.invitacionesApi[accion](solicitud.id).subscribe({
+      next: () => {
+        if (this.solicitudAbierta() !== solicitud) return;
+        this.resolviendo.set(null);
+        this.cargarSolicitud(solicitud);
+      },
+      error: (error: HttpErrorResponse) => {
+        if (this.solicitudAbierta() !== solicitud) return;
+        this.resolviendo.set(null);
+        this.errorResolucion.set('No pudimos resolver la invitación. Revisá su estado o intentá de nuevo.');
+        if (error.status === 409) this.cargarSolicitud(solicitud);
+      },
+    });
+  }
+
   protected cerrarSolicitud(): void {
-    this.solicitudAbierta.set(false);
+    this.solicitudAbierta.set(null);
     this.detalleSolicitud.set(null);
+    this.detalleInvitacion.set(null);
     this.errorSolicitud.set(null);
     this.cargandoSolicitud.set(false);
-    this.solicitudIdActual = null;
+    this.errorResolucion.set(null);
+    this.resolviendo.set(null);
   }
 }

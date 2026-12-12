@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 export type NotificacionDestinoAccion =
   | { tipo: 'TURNO'; turnoId: number; scrollAResenia: boolean }
-  | { tipo: 'SOLICITUD'; solicitudId: number };
+  | { tipo: 'SOLICITUD' | 'INVITACION'; solicitudId: number };
 
 @Injectable({ providedIn: 'root' })
 export class NotificacionAccionService {
@@ -14,6 +14,10 @@ export class NotificacionAccionService {
 
   abrirSolicitud(solicitudId: number): void {
     this.accion.set({ tipo: 'SOLICITUD', solicitudId });
+  }
+
+  abrirInvitacion(solicitudId: number): void {
+    this.accion.set({ tipo: 'INVITACION', solicitudId });
   }
 
   cerrar(): void {
