@@ -506,6 +506,7 @@ describe('TurnoDetalleModal', () => {
     (estado) => {
       abrirDetalleClienteConFecha(estado, fechaLocalEnHoras(-24));
       expect(botonResenia('Publicar reseña')).toBeUndefined();
+      expect(host.textContent).toContain('No se puede publicar una reseña porque el turno aún no ha finalizado');
     },
   );
 
@@ -517,6 +518,7 @@ describe('TurnoDetalleModal', () => {
       .flush({ ...DETALLE, estadoTurno: 'REALIZADO' });
     fixture.detectChanges();
     expect(botonResenia('Publicar reseña')).toBeUndefined();
+    expect(host.textContent).toContain('Todavía no se ha publicado una reseña');
   });
 
   it('no habilita el formulario usando el resumen si el detalle propio devuelve 403', () => {

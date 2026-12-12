@@ -353,6 +353,8 @@
                 <button dsButton type="button" variant="primary" (click)="abrirResenia()">Publicar reseña</button>
               }
             }
+          } @else if (detalleEstado() !== 'REALIZADO') {
+            <p class="resenia__vacia">No se puede publicar una reseña porque el turno aún no ha finalizado</p>
           } @else {
             <p class="resenia__vacia">Todavía no se ha publicado una reseña</p>
           }
