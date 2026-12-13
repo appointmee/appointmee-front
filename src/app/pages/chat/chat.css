@@ -89,27 +89,6 @@
 :host ::ng-deep .conversaciones__paginacion .ds-pagination {
   justify-content: space-between;
   gap: var(--space-1);
-  font-size: var(--font-size-xs);
-}
-
-:host ::ng-deep .conversaciones__paginacion .ds-pagination > button {
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-}
-
-:host ::ng-deep .conversaciones__paginacion .ds-pagination > button:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-:host ::ng-deep .conversaciones__paginacion .ds-pagination > button:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .conversacion {

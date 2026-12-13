@@ -198,46 +198,11 @@
   margin-top: var(--space-6);
 }
 
-/* El paginador compartido conserva sus controles; estos estilos se limitan a esta página. */
+/* El paginador compartido ya aporta los estilos de botones y resumen; la página
+   solo centra el bloque y ajusta la separación. */
 :host ::ng-deep .notificaciones__paginacion .ds-pagination {
   justify-content: center;
   gap: var(--space-3);
-}
-
-:host ::ng-deep .notificaciones__paginacion .ds-pagination > button {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
-}
-
-:host ::ng-deep .notificaciones__paginacion .ds-pagination > button:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-:host ::ng-deep .notificaciones__paginacion .ds-pagination > button:disabled {
-  background: transparent;
-  color: var(--muted);
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-:host ::ng-deep .notificaciones__paginacion .ds-pagination > [aria-live] {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .notificaciones__filtros {
@@ -340,8 +305,7 @@
 .notificaciones__volver:focus-visible,
 .notificaciones__filtros :is(select, button):focus-visible,
 .notificacion:focus-visible,
-.notificaciones__marcar:focus-visible,
-:host ::ng-deep .notificaciones__paginacion .ds-pagination > button:focus-visible {
+.notificaciones__marcar:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
