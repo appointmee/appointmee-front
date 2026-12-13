@@ -41,6 +41,46 @@
   stroke-linejoin: round;
 }
 
+.notificaciones__icono-envoltura {
+  --duracion-relleno: 360ms;
+  position: relative;
+  display: inline-flex;
+  transition: filter 180ms var(--ease);
+}
+
+.notificaciones__icono--relleno {
+  position: absolute;
+  inset: 0;
+  fill: var(--accent);
+  stroke: var(--accent);
+  pointer-events: none;
+  transition: clip-path var(--duracion-relleno) ease-in-out;
+}
+
+.notificaciones__icono--izq {
+  clip-path: inset(0 100% 0 0);
+}
+
+.notificaciones__icono--der {
+  clip-path: inset(0 0 0 100%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Un pequeño solapamiento evita una línea sin rellenar al juntarse los sectores. */
+  .notificaciones__campana:hover .notificaciones__icono--izq {
+    clip-path: inset(0 calc(50% - 0.5px) 0 0);
+  }
+
+  .notificaciones__campana:hover .notificaciones__icono--der {
+    clip-path: inset(0 0 0 calc(50% - 0.5px));
+  }
+
+  .notificaciones__campana:hover .notificaciones__icono-envoltura {
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 55%, transparent));
+    transition-delay: var(--duracion-relleno);
+  }
+}
+
 .notificaciones__contador {
   position: absolute;
   top: -6px;
@@ -412,6 +452,11 @@
   }
 
   .notificaciones__campana {
+    transition: none;
+  }
+
+  .notificaciones__icono--relleno,
+  .notificaciones__icono-envoltura {
     transition: none;
   }
 }
