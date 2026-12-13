@@ -231,7 +231,7 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ffdd8f, #f7c65a 55%, #e4ae3f);
+  background: var(--accent-gradient);
   color: #211704;
   font-size: 13px;
   font-weight: 700;
@@ -818,7 +818,7 @@
   padding: 11px 20px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: linear-gradient(135deg, #ffdd8f, #f7c65a 55%, #e4ae3f);
+  background: var(--accent-gradient);
   color: #211704;
   font-size: 14px;
   font-weight: 700;
@@ -1136,7 +1136,6 @@ form {
   border: 1px solid var(--line);
   border-radius: var(--radius-md, 0.5rem);
 }
-.modal__acciones { display: flex; flex-direction: row; gap: var(--space-3, 0.75rem); margin-top: var(--space-2, 0.5rem); }
 .error-general { margin-bottom: var(--space-3, 0.75rem); }
 
 /* Mensaje de error debajo del campo: en rojo y con tipografía pequeña. */

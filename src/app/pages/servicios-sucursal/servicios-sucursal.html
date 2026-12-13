@@ -251,7 +251,7 @@
     </section>
 
     <div class="modal__acciones">
-      <button type="button" class="boton boton--ghost" (click)="cerrarModal()">Cancelar</button>
+      <button dsButton type="button" (clicked)="cerrarModal()">Cancelar</button>
       <button dsButton variant="primary" type="submit" [disabled]="!puedeCrear()"
         [loading]="cargandoCreacion()">Crear servicio</button>
     </div>
