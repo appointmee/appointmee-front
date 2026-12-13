@@ -204,6 +204,86 @@ for (const width of ANCHO) {
 
 const angostos = [320, 390, 768];
 
+function estiloControl(control: HTMLElement) {
+  const estilo = getComputedStyle(control);
+  return {
+    fondo: estilo.backgroundColor,
+    borde: estilo.borderColor,
+    radio: estilo.borderRadius,
+    fuente: estilo.fontSize,
+    padding: estilo.padding,
+    alto: control.getBoundingClientRect().height,
+  };
+}
+
+for (const width of [320, 1280]) {
+  test(`filtros del mapa @ ${width}px reutilizan el estilo de administración`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await preparar(page, ['ADMINISTRADOR']);
+    await page.route(`${api}/sucursales/listar`, (route) => route.fulfill({
+      json: [{ ...sucursalMini, latitud: -34.6, longitud: -58.4 }],
+      headers: { 'access-control-allow-origin': 'http://127.0.0.1:4200' },
+    }));
+    await page.goto('/admin');
+    await page.getByRole('button', { name: /^Sucursales activas/ }).click();
+    const filtrosAdmin = page.locator('.sucursales-admin__filtros');
+    const busquedaAdmin = filtrosAdmin.getByRole('searchbox');
+    const categoriaAdmin = filtrosAdmin.getByRole('combobox');
+    await expect(categoriaAdmin).toBeVisible();
+    const estiloBusqueda = await busquedaAdmin.evaluate(estiloControl);
+    const estiloCategoria = await categoriaAdmin.evaluate(estiloControl);
+    const estiloBoton = await page.getByRole('button', { name: /^Ver detalle de sucursal/ }).evaluate(estiloControl);
+    await filtrosAdmin.screenshot({ path: testInfo.outputPath('sucursales-admin.png') });
+
+    await page.getByRole('button', { name: /^Usuarios/ }).click();
+    const filtrosUsuarios = page.locator('.usuarios-filtros');
+    await expect(filtrosUsuarios).toBeVisible();
+    expect(await filtrosUsuarios.getByRole('textbox', { name: 'Nombre', exact: true }).evaluate(estiloControl)).toEqual(estiloBusqueda);
+    await filtrosUsuarios.screenshot({ path: testInfo.outputPath('usuarios-admin.png') });
+
+    await page.goto('/mapa-sucursales');
+    const filtros = page.getByRole('search', { name: /Buscar y filtrar sucursales/ });
+    const busqueda = filtros.getByRole('searchbox');
+    const categoria = filtros.getByRole('combobox', { name: 'Categoría' });
+    const limpiarBusqueda = filtros.getByRole('button', { name: 'Limpiar búsqueda' });
+    const limpiarFiltros = filtros.getByRole('button', { name: 'Limpiar filtros' });
+    await expect(categoria).toBeVisible();
+    await page.mouse.move(0, 0);
+    expect(await busqueda.evaluate(estiloControl)).toEqual(estiloBusqueda);
+    expect(await categoria.evaluate(estiloControl)).toEqual(estiloCategoria);
+    expect(await limpiarFiltros.evaluate(estiloControl)).toEqual(estiloBoton);
+
+    const cajaBusqueda = (await busqueda.boundingBox())!;
+    const cajaCategoria = (await categoria.boundingBox())!;
+    if (width === 320) {
+      expect(cajaCategoria.x).toBe(cajaBusqueda.x);
+      expect(cajaCategoria.y).toBeGreaterThan(cajaBusqueda.y + cajaBusqueda.height);
+    } else {
+      expect(cajaCategoria.y).toBeCloseTo(cajaBusqueda.y, 0);
+      expect(cajaCategoria.x - cajaBusqueda.x - cajaBusqueda.width).toBeCloseTo(16, 0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await expect(page.getByText(/1 sucursales con ubicación registrada/)).toBeAttached();
+    await busqueda.fill('Otro nombre');
+    await busqueda.press('Enter');
+    await expect(page.getByText(/0 sucursales con ubicación registrada/)).toBeAttached();
+    await expect(busqueda).toHaveCSS('outline-width', '2px');
+    await limpiarFiltros.hover();
+    await expect(limpiarFiltros).not.toHaveCSS('background-color', estiloBoton.fondo);
+    await filtros.screenshot({ path: testInfo.outputPath('mapa-filtros.png') });
+
+    await limpiarBusqueda.click();
+    await expect(busqueda).toBeFocused();
+    await expect(page.getByText(/1 sucursales con ubicación registrada/)).toBeAttached();
+    await categoria.selectOption('BARBERIA');
+    await expect(page.getByText(/0 sucursales con ubicación registrada/)).toBeAttached();
+    await limpiarFiltros.click();
+    await expect(categoria).toHaveValue('');
+    await expect(page.getByText(/1 sucursales con ubicación registrada/)).toBeAttached();
+  });
+}
+
 for (const width of angostos) {
   test(`formulario de sucursal @ ${width}px mantiene controles táctiles`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
