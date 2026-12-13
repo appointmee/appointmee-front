@@ -10,15 +10,20 @@
       </p>
     </header>
 
-    <div class="mapa__controles" role="search" aria-label="Buscar y filtrar sucursales en el mapa">
-      <form class="busqueda" (submit)="onSearchSubmit($event)">
+    <form
+      class="mapa__controles"
+      role="search"
+      aria-label="Buscar y filtrar sucursales en el mapa"
+      (submit)="onSearchSubmit($event)"
+    >
+      <div class="mapa__campos">
         <ds-input
           label="Buscar sucursal"
           [error]="terminoMuyCorto() ? 'Escribí al menos 2 caracteres para buscar.' : ''"
         >
           <input
             #searchInput
-            class="busqueda__input"
+            class="ds-input busqueda__input"
             type="search"
             [value]="busqueda()"
             (input)="onSearchInput($event)"
@@ -28,55 +33,52 @@
             aria-label="Buscar sucursales por nombre"
           />
         </ds-input>
+        <ds-select
+          label="Categoría"
+          [value]="categoria() ?? ''"
+          (change)="onCategoriaChange($event)"
+        >
+          <option value="">Todas las categorías</option>
+          @for (categoria of categorias(); track categoria) {
+            <option [value]="categoria">{{ humanizarCategoria(categoria) }}</option>
+          }
+        </ds-select>
+      </div>
+
+      <div class="mapa__acciones-filtros">
         <button
           dsButton
           type="button"
-          size="sm"
-          class="busqueda__limpiar"
           [disabled]="!busqueda()"
           (click)="limpiarBusqueda()"
           aria-label="Limpiar búsqueda"
         >
           Limpiar búsqueda
         </button>
-      </form>
-
-      <ds-select
-        class="mapa__categoria"
-        label="Categoría"
-        [value]="categoria() ?? ''"
-        (change)="onCategoriaChange($event)"
-      >
-        <option value="">Todas las categorías</option>
-        @for (categoria of categorias(); track categoria) {
-          <option [value]="categoria">{{ humanizarCategoria(categoria) }}</option>
-        }
-      </ds-select>
-
-      <button
-        dsButton
-        type="button"
-        class="mapa__limpiar-filtros"
-        [disabled]="!busqueda() && !categoria()"
-        (click)="limpiarFiltros()"
-      >
-        Limpiar filtros
-      </button>
-
-      @if (!ubicacionCompartida()) {
         <button
           dsButton
           type="button"
-          variant="primary"
-          class="mapa__compartir-ubicacion"
-          [disabled]="!mapaListo()"
-          [loading]="cargandoUbicacion()"
-          (click)="abrirConfirmacionUbicacion()"
+          [disabled]="!busqueda() && !categoria()"
+          (click)="limpiarFiltros()"
         >
-          Compartir ubicación
+          Limpiar filtros
         </button>
-      }
-    </div>
+
+        @if (!ubicacionCompartida()) {
+          <button
+            dsButton
+            type="button"
+            variant="primary"
+            class="mapa__compartir-ubicacion"
+            [disabled]="!mapaListo()"
+            [loading]="cargandoUbicacion()"
+            (click)="abrirConfirmacionUbicacion()"
+          >
+            Compartir ubicación
+          </button>
+        }
+      </div>
+    </form>
 
     @if (avisoCategorias()) {
       <p class="mapa__aviso" role="status">{{ avisoCategorias() }}</p>

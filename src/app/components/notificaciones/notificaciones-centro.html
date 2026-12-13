@@ -11,9 +11,23 @@
     aria-controls="notificaciones-panel"
     [attr.aria-label]="ariaCampana()"
   >
-    <svg class="notificaciones__icono" viewBox="0 0 24 24" aria-hidden="true">
-      <path [attr.d]="iconos.campana" />
-    </svg>
+    <span class="notificaciones__icono-envoltura" aria-hidden="true">
+      <svg class="notificaciones__icono" viewBox="0 0 24 24">
+        <path [attr.d]="iconos.campana" />
+      </svg>
+      <svg
+        class="notificaciones__icono notificaciones__icono--relleno notificaciones__icono--izq"
+        viewBox="0 0 24 24"
+      >
+        <path [attr.d]="iconos.campana" />
+      </svg>
+      <svg
+        class="notificaciones__icono notificaciones__icono--relleno notificaciones__icono--der"
+        viewBox="0 0 24 24"
+      >
+        <path [attr.d]="iconos.campana" />
+      </svg>
+    </span>
     @if (noLeidas() > 0) {
       <span class="notificaciones__contador" aria-hidden="true">
         {{ noLeidas() > 99 ? '99+' : noLeidas() }}
