@@ -473,8 +473,11 @@ export class MapaSucursales implements AfterViewInit {
     raiz.setAttribute('aria-label', `Información de ${sucursal.nombre}`);
     raiz.style.cssText = [
       'display:grid',
+      'grid-template-columns:minmax(0,1fr)',
       'gap:var(--space-2)',
-      'max-width:17.5rem',
+      'box-sizing:border-box',
+      'max-width:min(100%, 17.5rem)',
+      'overflow-wrap:anywhere',
       'padding:var(--space-3)',
       'background-color:var(--surface)',
       'color:var(--text)',
@@ -589,8 +592,12 @@ export class MapaSucursales implements AfterViewInit {
     }
 
     const cuerpo = marco.querySelector<HTMLElement>('.gm-style-iw-d');
-    cuerpo?.style.setProperty('overflow', 'visible', 'important');
-    cuerpo?.style.setProperty('max-height', 'none', 'important');
+    // Conservá el límite que Maps calcula para el lienzo y permití llegar al
+    // final de la ficha cuando ese espacio no alcanza para todo el contenido.
+    cuerpo?.style.setProperty('overflow', 'auto', 'important');
+    if (cuerpo) {
+      cuerpo.tabIndex = 0;
+    }
 
     for (const adorno of marco.querySelectorAll<HTMLElement>(
       '.gm-style-iw-t, .gm-ui-hover-effect',
