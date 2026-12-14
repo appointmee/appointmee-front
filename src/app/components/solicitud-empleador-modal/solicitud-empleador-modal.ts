@@ -177,6 +177,16 @@ export class SolicitudEmpleadorModal {
     this.ultimaSugerencia = null;
   }
 
+  private descartarBusqueda(): void {
+    ++this.secuenciaBusqueda;
+    this.cancelarBusquedaPendiente();
+    this.buscandoDirecciones.set(false);
+    this.obteniendoDetalles.set(false);
+    this.cerrarPanel();
+    this.limpiarSesion();
+    this.ultimaConsulta = '';
+  }
+
   /** El usuario escribió en el buscador de direcciones. */
   protected onDireccionInput(event: Event): void {
     const texto = (event.target as HTMLInputElement).value;
@@ -191,9 +201,7 @@ export class SolicitudEmpleadorModal {
 
     const limpio = texto.trim();
     if (limpio.length < LONGITUD_MINIMA_DIRECCION) {
-      this.cerrarPanel();
-      this.limpiarSesion();
-      this.ultimaConsulta = '';
+      this.descartarBusqueda();
       return;
     }
 
@@ -212,7 +220,11 @@ export class SolicitudEmpleadorModal {
   /** Navegación accesible del combobox con flechas, Enter y Escape. */
   protected onDireccionKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
-      this.cerrarPanel();
+      if (this.listaAbierta() || this.temporizadorBusqueda !== null || this.buscandoDirecciones()) {
+        // Escape descarta primero el autocompletado, sin cancelar el diálogo nativo.
+        event.preventDefault();
+        this.descartarBusqueda();
+      }
       return;
     }
 
@@ -251,9 +263,12 @@ export class SolicitudEmpleadorModal {
       if (!this.sesion) {
         this.preparandoPlaces.set(true);
         try {
-          this.sesion = await this.lugares.iniciarSesion();
+          const sesion = await this.lugares.iniciarSesion();
+          if (secuencia !== this.secuenciaBusqueda) return;
+          this.sesion = sesion;
           this.placesNoDisponible.set(false);
         } catch {
+          if (secuencia !== this.secuenciaBusqueda) return;
           this.placesNoDisponible.set(true);
           this.errorUbicacion.set(
             'Google Places no está disponible. Probá de nuevo en unos instantes.',
@@ -261,7 +276,7 @@ export class SolicitudEmpleadorModal {
           this.cerrarPanel();
           return;
         } finally {
-          this.preparandoPlaces.set(false);
+          if (secuencia === this.secuenciaBusqueda) this.preparandoPlaces.set(false);
         }
       }
       if (secuencia !== this.secuenciaBusqueda) return;

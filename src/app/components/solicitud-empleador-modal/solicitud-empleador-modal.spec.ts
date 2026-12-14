@@ -337,6 +337,65 @@ describe('SolicitudEmpleadorModal · ubicaciones con Google Places', () => {
     expect(contador()).toBe('1/10');
   });
 
+  it('al vaciar la búsqueda ignora respuestas pendientes y conserva los demás datos', async () => {
+    const comentario = 'Un comentario suficientemente largo para la prueba.';
+    const confirmar = vi.fn();
+    const cerrar = vi.fn();
+    fixture.componentInstance.confirmar.subscribe(confirmar);
+    fixture.componentInstance.cerrar.subscribe(cerrar);
+    escribirComentario(comentario);
+    await buscar(DIRECCIONES[0]);
+    await elegirSugerencia();
+
+    const descartada = 'Av. descartada 123';
+    let responder!: (opciones: ReturnType<typeof sugerencia>[]) => void;
+    lugares.buscar.mockReturnValueOnce(new Promise((resolve) => { responder = resolve; }));
+    await buscar(descartada);
+    escribirDireccion('');
+    responder([sugerencia(descartada)]);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(cerrar).not.toHaveBeenCalled();
+    expect(raiz().querySelector('dialog')?.open).toBe(true);
+    expect(raiz().querySelector('textarea')?.value).toBe(comentario);
+    expect(raiz().querySelector('[role="option"]')).toBeNull();
+    expect(raiz().querySelector('#solicitud-direccion')?.getAttribute('aria-busy')).toBe('false');
+    expect(contador()).toBe('1/10');
+
+    await buscar(DIRECCIONES[1]);
+    await elegirSugerencia();
+    enviar();
+    expect(confirmar).toHaveBeenCalledWith({
+      motivo: comentario,
+      ubicaciones: DIRECCIONES.map((direccion) => ({
+        direccion,
+        latitud: -34.6037,
+        longitud: -58.3816,
+        googlePlaceId: sugerencia(direccion).id,
+      })),
+    });
+  });
+
+  it('Escape descarta las sugerencias antes de permitir el cierre intencional', async () => {
+    const cerrar = vi.fn();
+    fixture.componentInstance.cerrar.subscribe(cerrar);
+    await buscar(DIRECCIONES[0]);
+    const input = raiz().querySelector<HTMLInputElement>('#solicitud-direccion')!;
+    const escape = () => new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    });
+
+    expect(input.dispatchEvent(escape())).toBe(false);
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(cerrar).not.toHaveBeenCalled();
+
+    expect(input.dispatchEvent(escape())).toBe(true);
+    raiz().querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(cerrar).toHaveBeenCalledOnce();
+  });
+
   it('muestra error inline de Places y permite reintentar', async () => {
     lugares.iniciarSesion.mockRejectedValueOnce(new Error('sin configuración'));
     await buscar(DIRECCIONES[0]);

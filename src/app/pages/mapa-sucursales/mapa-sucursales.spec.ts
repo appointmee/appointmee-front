@@ -145,6 +145,7 @@ class VentanaFalsa {
     tarjeta.className = 'gm-style-iw-c';
     const cuerpo = documento.createElement('div');
     cuerpo.className = 'gm-style-iw-d';
+    cuerpo.style.maxHeight = '240px';
     cuerpo.append(this.contenido);
     tarjeta.append(cuerpo);
     marco.append(puntero, tarjeta);
@@ -445,7 +446,7 @@ describe('US-MAP-06 · Mapa global de sucursales', () => {
     expect(contenido.querySelector('[aria-label*="abiertos LU"]')).not.toBeNull();
   });
 
-  it('quita el marco blanco de Google y deja solo el panel negro', async () => {
+  it('quita el marco blanco sin anular el límite de altura ni recortar la ficha', async () => {
     await crear();
     await revelar();
 
@@ -461,7 +462,9 @@ describe('US-MAP-06 · Mapa global de sucursales', () => {
     expect(tarjeta.getAttribute('style')).toContain('background: transparent');
     expect(tarjeta.getAttribute('style')).toContain('box-shadow: none');
     expect(tarjeta.getAttribute('style')).toContain('padding: 0');
-    expect(cuerpo.getAttribute('style')).toContain('overflow: visible');
+    expect(cuerpo.style.overflow).toBe('auto');
+    expect(cuerpo.style.maxHeight).toBe('240px');
+    expect(cuerpo.tabIndex).toBe(0);
     expect(puntero.style.display).toBe('none');
   });
 
@@ -477,6 +480,9 @@ describe('US-MAP-06 · Mapa global de sucursales', () => {
     expect(contenido.textContent).not.toContain('🐝');
     expect(contenido.querySelector('img')?.alt).toBe('Sin imagen');
     expect(contenido.textContent).toContain('SA');
+    expect(Array.from(contenido.querySelectorAll('button'), (boton) => boton.textContent)).toEqual([
+      'Ver detalles', 'Cómo llegar',
+    ]);
   });
 
   it('abre Ver detalles y Cómo llegar con las coordenadas guardadas', async () => {
