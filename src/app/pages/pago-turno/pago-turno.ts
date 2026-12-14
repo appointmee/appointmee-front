@@ -76,6 +76,8 @@ export class PagoTurno {
   );
   private readonly fecha = this.route.snapshot.queryParamMap.get('fecha');
   private readonly hora = this.route.snapshot.queryParamMap.get('hora');
+  private turnoRegistrado = false;
+  private urlPago: string | null = null;
 
   protected readonly sucursal = signal<SucursalDetalleDTO | null>(null);
   protected readonly servicio = signal<ServicioDTO | null>(null);
@@ -175,21 +177,36 @@ export class PagoTurno {
     this.creandoPreferencia.set(true);
     this.errorPago.set(null);
 
+    let pestana: Window | null = null;
     try {
+      // Conservá el gesto del clic: registrar el turno y crear la preferencia
+      // pueden tardar más de lo que el navegador permite para abrir una pestaña.
+      pestana = window.open('about:blank', '_blank');
+      if (!pestana) {
+        throw new Error(
+          'El navegador bloqueó la pestaña de pago. Permití las ventanas emergentes y volvé a intentar.',
+        );
+      }
+      pestana.opener = null;
+
       let turnoId = this.turnoId();
       if (turnoId === null) {
         turnoId = await this.registrarYObtenerTurnoId();
         this.turnoId.set(turnoId);
       }
 
-      const url = await firstValueFrom(this.pagosApi.crearPreferencia(turnoId));
-
+      const url =
+        this.urlPago ?? (await firstValueFrom(this.pagosApi.crearPreferencia(turnoId)))?.trim();
       if (!url) {
-        throw new Error('El backend no devolvió una URL de pago válida.');
+        throw new Error('No pudimos obtener el enlace de pago.');
+      }
+      this.urlPago = url;
+      if (pestana.closed) {
+        throw new Error('Se cerró la pestaña de pago. Volvé a intentar para abrirla.');
       }
 
       this.guardarContextoPago(turnoId);
-      window.open(url, '_blank');
+      pestana.location.replace(url);
 
       // Se conserva el contexto en la pestaña original y se muestra el
       // resultado de la operación en una página independiente.
@@ -200,6 +217,7 @@ export class PagoTurno {
         },
       });
     } catch (error) {
+      pestana?.close();
       this.errorPago.set(this.mensajeError(error));
     } finally {
       this.creandoPreferencia.set(false);
@@ -250,13 +268,16 @@ export class PagoTurno {
     }
 
     const fechaHora = `${fecha}T${hora.slice(0, 5)}`;
-    await firstValueFrom(
-      this.turnosApi.registrar({
-        fechaHora,
-        empleadoId,
-        servicioId,
-      }),
-    );
+    if (!this.turnoRegistrado) {
+      await firstValueFrom(
+        this.turnosApi.registrar({
+          fechaHora,
+          empleadoId,
+          servicioId,
+        }),
+      );
+      this.turnoRegistrado = true;
+    }
 
     const turnos = await firstValueFrom(this.turnosApi.propios());
     const candidatos = (turnos ?? [])

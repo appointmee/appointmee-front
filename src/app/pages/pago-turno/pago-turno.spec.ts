@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { authService } from '../../services/auth-service';
 import { pagoService } from '../../services/pago-service';
@@ -12,6 +12,12 @@ describe('Pago del turno (US-PAGO-C08)', () => {
   let crearPreferencia: ReturnType<typeof vi.fn>;
   let autenticado: boolean;
   let abrir: ReturnType<typeof vi.spyOn>;
+  let pestana: {
+    opener: object | null;
+    closed: boolean;
+    close: ReturnType<typeof vi.fn>;
+    location: { replace: ReturnType<typeof vi.fn> };
+  };
   let navigate: ReturnType<typeof vi.spyOn>;
   let fixture: ReturnType<typeof TestBed.createComponent<PagoTurno>>;
 
@@ -55,7 +61,8 @@ describe('Pago del turno (US-PAGO-C08)', () => {
   beforeEach(() => {
     autenticado = true;
     sessionStorage.removeItem('appointmee.pago');
-    abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+    pestana = { opener: {}, closed: false, close: vi.fn(), location: { replace: vi.fn() } };
+    abrir = vi.spyOn(window, 'open').mockReturnValue(pestana as unknown as Window);
   });
 
   afterEach(() => {
@@ -64,15 +71,20 @@ describe('Pago del turno (US-PAGO-C08)', () => {
     sessionStorage.removeItem('appointmee.pago');
   });
 
-  it('abre el init_point sin cambiar la política de redirección', async () => {
-    await montar();
+  it('abre la pestaña con el clic y la dirige al init_point cuando llega la preferencia', async () => {
+    const respuesta = new Subject<string>();
+    await montar(respuesta);
 
     botonPagar().click();
+    expect(abrir).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(pestana.opener).toBeNull();
+    expect(pestana.location.replace).not.toHaveBeenCalled();
+    respuesta.next(initPoint);
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(crearPreferencia).toHaveBeenCalledWith(55);
-    expect(abrir).toHaveBeenCalledWith(initPoint, '_blank');
+    expect(pestana.location.replace).toHaveBeenCalledWith(initPoint);
     expect(sessionStorage.getItem('appointmee.pago')).toContain('55');
     expect(navigate).toHaveBeenCalledWith(['/pago/resultado'], {
       queryParams: { turnoId: 55, sucursalId: 1 },
@@ -101,8 +113,42 @@ describe('Pago del turno (US-PAGO-C08)', () => {
     expect(html().querySelector('[role="alert"]')?.textContent).toContain(
       'El turno ya no está disponible para pagar.',
     );
-    expect(abrir).not.toHaveBeenCalled();
+    expect(pestana.location.replace).not.toHaveBeenCalled();
+    expect(pestana.close).toHaveBeenCalledOnce();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('avisa si el navegador bloquea la pestaña y no pide una preferencia', async () => {
+    abrir.mockReturnValue(null);
+    await montar();
+
+    botonPagar().click();
+    fixture.detectChanges();
+
+    expect(html().querySelector('[role="alert"]')?.textContent).toContain('bloqueó la pestaña');
+    expect(crearPreferencia).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('reutiliza la preferencia si se cierra la pestaña antes de recibir el enlace', async () => {
+    const respuesta = new Subject<string>();
+    await montar(respuesta);
+
+    botonPagar().click();
+    pestana.closed = true;
+    respuesta.next(initPoint);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+
+    const nuevaPestana = { ...pestana, closed: false };
+    abrir.mockReturnValueOnce(nuevaPestana);
+    botonPagar().click();
+    await fixture.whenStable();
+
+    expect(crearPreferencia).toHaveBeenCalledOnce();
+    expect(nuevaPestana.location.replace).toHaveBeenCalledOnce();
+    expect(nuevaPestana.location.replace).toHaveBeenCalledWith(initPoint);
   });
 
   it('exige sesión antes de abrir el checkout', async () => {

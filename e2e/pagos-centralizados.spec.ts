@@ -36,13 +36,7 @@ async function sesion(page: Page, roles: string[], email: string): Promise<void>
     localStorage.setItem('refreshToken', 'refresh-e2e-only');
     localStorage.setItem('email', emailInyectado);
     localStorage.setItem('appointmee.sesion-iniciada-en', String(Date.now()));
-    const ventana = window as unknown as { __checkoutUrls?: string[]; __roles?: string[] };
-    ventana.__checkoutUrls = [];
-    ventana.__roles = rolesInyectados;
-    window.open = ((url?: string | URL) => {
-      ventana.__checkoutUrls?.push(String(url));
-      return null;
-    }) as typeof window.open;
+    (window as unknown as { __roles?: string[] }).__roles = rolesInyectados;
   }, { roles, email });
 }
 
@@ -103,31 +97,67 @@ async function mockearApi(
   });
 }
 
-test('el checkout abre el link de Mercado Pago y muestra el resultado del turno', async ({ page }) => {
+test('el checkout recién reservado abre una sola pestaña y muestra el resultado del turno', async ({ page, context }) => {
   await sesionCliente(page);
   await mockearApi(page);
+  await context.route(initPoint, (route) => route.fulfill({ body: 'Checkout simulado' }));
+  await page.route(`${api}/servicios/listar/sucursal/1`, (route) =>
+    json(route, 200, [turnoConfirmado.servicio]));
+  let registros = 0;
+  let busquedas = 0;
+  let preferencias = 0;
+  await page.route(`${api}/turnos/registrar`, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    registros++;
+    return texto(route, 200, 'Turno registrado');
+  });
+  await page.route(`${api}/turnos/propios`, (route) => {
+    busquedas++;
+    if (busquedas === 1) return json(route, 200, []);
+    return json(route, 200, [{
+      id: 55,
+      fechaTurno: turnoConfirmado.fechaHora,
+      nombreServicio: turnoConfirmado.servicio.nombre,
+      estadoTurno: 'PENDIENTE',
+    }]);
+  });
+  let liberarPreferencia!: () => void;
+  const esperaPreferencia = new Promise<void>((resolve) => { liberarPreferencia = resolve; });
+  await page.route(`${api}/pagos/55`, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    preferencias++;
+    await esperaPreferencia;
+    return texto(route, 200, initPoint);
+  });
 
   await page.goto(
-    '/sucursal/1/servicios/3/turnos/pago?turnoId=55&fecha=2030-12-20&hora=09%3A00%3A00',
+    '/sucursal/1/servicios/3/turnos/pago?empleadoId=7&fecha=2030-12-20&hora=09%3A00%3A00',
   );
-  await expect(page.getByRole('heading', { name: 'Enlace de pago' })).toBeVisible();
+  const pagar = page.getByRole('button', { name: /Pagar con Mercado Pago/ });
+  await pagar.click();
+  await expect(page.getByRole('alert')).toContainText('no se pudo identificar');
 
-  await page.getByRole('button', { name: /Pagar con Mercado Pago/ }).click();
-
-  await expect.poll(() =>
-    page.evaluate(() => (window as unknown as { __checkoutUrls?: string[] }).__checkoutUrls?.length ?? 0),
-  ).toBe(1);
-  const urls = await page.evaluate(
-    () => (window as unknown as { __checkoutUrls?: string[] }).__checkoutUrls ?? [],
-  );
-  expect(urls[0]).toBe(initPoint);
+  const nuevaPestana = context.waitForEvent('page');
+  await pagar.dblclick();
+  const checkout = await nuevaPestana;
+  try {
+    expect(checkout.url()).toBe('about:blank');
+    expect(await checkout.evaluate(() => window.opener)).toBeNull();
+    expect(registros).toBe(1);
+    await expect.poll(() => preferencias).toBe(1);
+    expect(context.pages()).toHaveLength(2);
+  } finally {
+    liberarPreferencia();
+  }
+  await expect(checkout).toHaveURL(initPoint);
+  await expect(checkout.getByText('Checkout simulado')).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('appointmee.pago'))).toContain('55');
   await expect(page).toHaveURL(/\/pago\/resultado\?turnoId=55&sucursalId=1/);
   await expect(page.getByRole('heading', { name: /Pago aprobado/ })).toBeVisible();
   await expect(page.getByText('Confirmado', { exact: true })).toBeVisible();
 });
 
-test('checkout rechazado por el backend muestra el error inline y no abre el init_point', async ({ page }) => {
+test('checkout rechazado por el backend muestra el error inline y cierra la pestaña provisional', async ({ page, context }) => {
   await sesionCliente(page);
   await mockearApi(page, 409);
 
@@ -137,8 +167,5 @@ test('checkout rechazado por el backend muestra el error inline y no abre el ini
   await page.getByRole('button', { name: /Pagar con Mercado Pago/ }).click();
 
   await expect(page.getByRole('alert')).toContainText('El turno ya no está disponible para pagar.');
-  const urls = await page.evaluate(
-    () => (window as unknown as { __checkoutUrls?: string[] }).__checkoutUrls ?? [],
-  );
-  expect(urls).toEqual([]);
+  await expect.poll(() => context.pages().length).toBe(1);
 });
